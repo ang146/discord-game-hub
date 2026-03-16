@@ -34,6 +34,8 @@ export function calcBotMove(ctx: BotContext): BotMove {
       return normalMove(ctx);
     case "hard":
       return hardMove(ctx);
+    case "professional":
+      return professionalMove(ctx);
     default:
       return easyMove(ctx);
   }
@@ -359,6 +361,7 @@ function freeTurnPlay(
   return { action: "play", cards: [nonPower[0] ?? sorted[0]] };
 }
 
+/** When we have a seed card forced (e.g. 3♦), extend into a pair/combo if possible */
 function playWithContext(
   sorted: Card[],
   profile: HandProfile,
@@ -403,4 +406,291 @@ function pickBest5Card(fiveCards: Card[][]): Card[] | null {
   });
 
   return parsed[0].cards;
+}
+
+// ─── Professional bot ──────────────────────────────────────────────────────────
+// Builds a probability model of what each opponent holds based on deck tracking.
+// Uses this to make precise decisions on when to pass, block, hoard, and strike.
+
+// Full deck for reference
+const ALL_CARDS: Card[] = RANKS.flatMap((rank) =>
+  SUITS.map((suit) => ({ rank, suit })),
+);
+
+type OpponentModel = {
+  userId: string;
+  count: number;
+  /** Probability 0–1 that this opponent holds each unseen card */
+  holdProb: Map<string, number>;
+};
+
+/**
+ * Build probability model for each opponent.
+ * Unseen cards = full deck minus played (centerPile) minus own hand.
+ * Each unseen card is distributed across opponents proportionally by hand size.
+ */
+function buildOpponentModels(
+  ctx: BotContext,
+  selfUserId: string,
+): OpponentModel[] {
+  const seen = playedCards(ctx);
+  const ownKeys = new Set(ctx.hand.map((c) => `${c.rank}${c.suit}`));
+
+  // Cards neither played nor in own hand — must be held by opponents
+  const unseen = ALL_CARDS.filter((c) => {
+    const key = `${c.rank}${c.suit}`;
+    return !seen.has(key) && !ownKeys.has(key);
+  });
+
+  const opponents = ctx.opponentCounts.filter((o) => o.userId !== selfUserId);
+  const totalOppCards = opponents.reduce((s, o) => s + o.count, 0);
+
+  return opponents.map((opp) => {
+    const holdProb = new Map<string, number>();
+    // Probability this opponent holds a specific unseen card =
+    // their card count / total opponent cards (uniform prior)
+    const prob = totalOppCards > 0 ? opp.count / totalOppCards : 0;
+    for (const c of unseen) {
+      holdProb.set(`${c.rank}${c.suit}`, prob);
+    }
+    return { userId: opp.userId, count: opp.count, holdProb };
+  });
+}
+
+/**
+ * Probability that ANY opponent holds a specific card.
+ */
+function anyoneHoldsProb(models: OpponentModel[], card: Card): number {
+  const key = `${card.rank}${card.suit}`;
+  // P(at least one holds it) = 1 - P(none hold it)
+  const pNone = models.reduce((acc, m) => {
+    const p = m.holdProb.get(key) ?? 0;
+    return acc * (1 - p);
+  }, 1);
+  return 1 - pNone;
+}
+
+/**
+ * Expected number of opponents who can beat a given card.
+ * For each unseen card that beats `card`, sum probabilities across opponents.
+ */
+function expectedBeatersCount(
+  models: OpponentModel[],
+  card: Card,
+  seen: Set<string>,
+  ownHand: Card[],
+): number {
+  const ownKeys = new Set(ownHand.map((c) => `${c.rank}${c.suit}`));
+
+  // Cards that beat `card` and are still out there
+  const beaters = ALL_CARDS.filter((c) => {
+    const key = `${c.rank}${c.suit}`;
+    return compareCards(c, card) > 0 && !seen.has(key) && !ownKeys.has(key);
+  });
+
+  // For each beater, sum probability across all opponents
+  return beaters.reduce((total, beater) => {
+    const key = `${beater.rank}${beater.suit}`;
+    const probAnyHolds = models.reduce((acc, m) => {
+      return acc + (m.holdProb.get(key) ?? 0);
+    }, 0);
+    return total + probAnyHolds;
+  }, 0);
+}
+
+/**
+ * Probability that the next player specifically can beat `card`.
+ * Uses the model for the opponent with the smallest index in turn order
+ * who comes after the bot — approximated as the opponent with most cards
+ * when turn order isn't available.
+ */
+function nextPlayerCanBeatProb(
+  models: OpponentModel[],
+  card: Card,
+  seen: Set<string>,
+  ownHand: Card[],
+): number {
+  if (models.length === 0) return 0;
+  // Use the first opponent model as "next player"
+  const next = models[0];
+  const ownKeys = new Set(ownHand.map((c) => `${c.rank}${c.suit}`));
+
+  const beaters = ALL_CARDS.filter((c) => {
+    const key = `${c.rank}${c.suit}`;
+    return compareCards(c, card) > 0 && !seen.has(key) && !ownKeys.has(key);
+  });
+
+  // Expected beaters the next player holds
+  return beaters.reduce((total, beater) => {
+    return total + (next.holdProb.get(`${beater.rank}${beater.suit}`) ?? 0);
+  }, 0);
+}
+
+/**
+ * Estimate probability opponent with `count` cards holds a winning combo
+ * (i.e. can clear their hand in one play — 1 card left means they win next turn).
+ */
+function opponentWinThreat(model: OpponentModel, seen: Set<string>): number {
+  if (model.count > 5) return 0;
+  // Higher threat the fewer cards they have
+  return model.count <= 1
+    ? 1.0
+    : model.count <= 2
+      ? 0.7
+      : model.count <= 3
+        ? 0.4
+        : 0.15;
+}
+
+function professionalMove(ctx: BotContext): BotMove {
+  const { hand, lastPlayed, isFirstTurn } = ctx;
+  const sorted = sortCards(hand);
+  const profile = analyseHand(hand);
+  const seen = playedCards(ctx);
+  const minOpp = minOpponentCount(ctx);
+
+  // We need a userId for self — approximate: the userId NOT in opponentCounts
+  // In practice bots.ts passes all players including self; self is the one
+  // whose count matches hand.length
+  const selfEntry = ctx.opponentCounts.find((o) => o.count === hand.length);
+  const selfId = selfEntry?.userId ?? "";
+  const models = buildOpponentModels(ctx, selfId);
+
+  // Highest threat opponent
+  const maxThreat = models.reduce((max, m) => {
+    const t = opponentWinThreat(m, seen);
+    return t > max ? t : max;
+  }, 0);
+
+  // 2s still unseen (not in pile, not in own hand)
+  const iHoldTwos = hand.filter(isPower);
+  const unseenTwos = SUITS.map((s) => ({
+    rank: "2" as Rank,
+    suit: s,
+  })).filter(
+    (c) => !seen.has(`2${c.suit}`) && !iHoldTwos.some((h) => h.suit === c.suit),
+  );
+  const twoScarce = unseenTwos.length <= iHoldTwos.length;
+
+  // ── Free turn ────────────────────────────────────────────────────────────
+  if (!lastPlayed || lastPlayed.length === 0) {
+    if (isFirstTurn) {
+      const seed = sorted.find((c) => c.rank === "3" && c.suit === "♦");
+      if (seed) return playWithContext(sorted, profile, seed);
+    }
+
+    // Endgame — clear fast
+    if (hand.length <= 2) return { action: "play", cards: [sorted[0]] };
+
+    // Immediate threat — play strongest available to block
+    if (maxThreat >= 0.7) {
+      // Try to play a 5-card combo to clear multiple cards and dominate
+      const best5 = pickBest5Card(profile.fiveCards);
+      if (best5) return { action: "play", cards: best5 };
+      // Or play our strongest non-2 single to control
+      const nonPower = sorted.filter((c) => !isPower(c));
+      const strongest = nonPower.at(-1);
+      if (strongest) return { action: "play", cards: [strongest] };
+    }
+
+    const strategy = chooseStrategy(profile, hand.length);
+
+    // Probability-informed lead: pick a card that's unlikely to be beaten
+    if (strategy === "single" && sorted.length > 1) {
+      const nonPower = sorted.filter((c) => !isPower(c));
+      // Find the lowest card where expected beaters < 0.5 (safe lead)
+      const safeLead = nonPower.find(
+        (c) => expectedBeatersCount(models, c, seen, hand) < 0.5,
+      );
+      if (safeLead) return { action: "play", cards: [safeLead] };
+    }
+
+    // Combo fishing: if opponents likely can't respond with 5-card combos
+    if (profile.fiveCards.length >= 1) {
+      const best5 = pickBest5Card(profile.fiveCards);
+      if (best5) return { action: "play", cards: best5 };
+    }
+
+    return freeTurnPlay(sorted, profile, strategy);
+  }
+
+  // ── Must beat previous ───────────────────────────────────────────────────
+  const prev = parseCombo(lastPlayed);
+  if (isError(prev)) return { action: "pass" };
+
+  // Absolute threat — someone about to win, beat at all costs
+  if (maxThreat >= 0.9) {
+    const biggest = [...sorted].reverse().find((c) => {
+      if (prev.type !== "single") return false;
+      return (
+        compareCards(
+          c,
+          (prev as Extract<ParsedCombo, { type: "single" }>).card,
+        ) > 0
+      );
+    });
+    if (biggest) return { action: "play", cards: [biggest] };
+    const emergency = smallestBeating(sorted, prev);
+    if (emergency) return emergency;
+  }
+
+  // Probability-informed pass decision:
+  // If next player has very low probability of beating this card,
+  // it's safe to pass and let the constraint continue
+  if (prev.type === "single") {
+    const prevCard = (prev as Extract<ParsedCombo, { type: "single" }>).card;
+    const nextBeatProb = nextPlayerCanBeatProb(models, prevCard, seen, hand);
+
+    // If next player is unlikely to beat it, pass — let them struggle
+    if (nextBeatProb < 0.3 && maxThreat < 0.5) {
+      // But only pass if we're not the last chance to block a threat
+      const nonTwoBeater = sorted
+        .filter((c) => !isPower(c))
+        .find((c) => compareCards(c, prevCard) > 0);
+      if (nonTwoBeater && hand.length > 4) {
+        return { action: "pass" };
+      }
+    }
+
+    // 2 management — precise hoarding
+    // Only use a 2 if: threat is high OR no other beater exists OR twos are abundant
+    const nonTwoBeater = sorted
+      .filter((c) => !isPower(c))
+      .find((c) => compareCards(c, prevCard) > 0);
+    if (nonTwoBeater) return { action: "play", cards: [nonTwoBeater] };
+
+    const shouldUseTwoThreshold = maxThreat >= 0.4 || twoScarce;
+    if (shouldUseTwoThreshold) {
+      const twoBeater = sorted.find(
+        (c) => isPower(c) && compareCards(c, prevCard) > 0,
+      );
+      if (twoBeater) return { action: "play", cards: [twoBeater] };
+    }
+
+    return { action: "pass" };
+  }
+
+  // For pairs/triples: beat if we can do so without burning our best combos
+  if (prev.type === "pair" || prev.type === "triple") {
+    const size = prev.type === "pair" ? 2 : 3;
+    const beater = findSmallestBeatingCombo(sorted, size as 2 | 3, prev);
+
+    if (beater) {
+      // Check if beating here is worth it — if next player is dangerous, beat
+      if (maxThreat >= 0.4) return { action: "play", cards: beater };
+      // Otherwise only beat if we have plenty of combos left
+      if (profile.pairs.length >= 2 || profile.fiveCards.length >= 1) {
+        return { action: "play", cards: beater };
+      }
+      // Conserve the combo — pass
+      return { action: "pass" };
+    }
+    return { action: "pass" };
+  }
+
+  // 5-card combos — always beat if possible (5-card combos are hard to beat)
+  const fiveBeater = findSmallestBeating5Card(sorted, prev);
+  if (fiveBeater) return { action: "play", cards: fiveBeater };
+
+  return { action: "pass" };
 }

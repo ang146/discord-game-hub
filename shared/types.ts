@@ -94,7 +94,7 @@ export type RoomState = {
   lastWinnerUserId: string | null;
 };
 
-export type BotLevel = "easy" | "normal" | "hard";
+export type BotLevel = "easy" | "normal" | "hard" | "professional";
 
 // ─── Socket payloads ─────────────────────────────────────────────────────────
 
