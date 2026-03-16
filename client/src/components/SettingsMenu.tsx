@@ -18,6 +18,7 @@ const BOT_LEVELS: { value: BotLevel; label: string; desc: string }[] = [
   { value: 'easy',   label: 'Easy',   desc: 'Plays smallest valid move' },
   { value: 'normal', label: 'Normal', desc: 'Prefers combos, reads opponent counts' },
   { value: 'hard',   label: 'Hard',   desc: 'Tracks history, hoards 2s, blocks' },
+  { value: 'professional', label: 'Professional', desc: 'Unbeatable — reads the deck, calculates odds' },
 ];
 
 export function SettingsMenu({ isOpen, selectedGame, botsEnabled = false, botLevel = 'easy', isHost = false, onSelectGame, onToggleBots, onSetBotLevel, onClose }: Props) {
