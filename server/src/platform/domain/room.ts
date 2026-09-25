@@ -1,0 +1,346 @@
+import {
+  assertValidGameDefinition,
+  type GameDefinition,
+  type GameRuntime,
+} from "./game";
+
+export type RoomStatus = "WAITING" | "STARTING" | "IN_PLAY";
+export type RoomMemberRole = "SEATED_PLAYER" | "SPECTATOR";
+export type JoinPreference = "AUTO_SEAT" | "SPECTATE";
+export type PreGameConfiguration = Readonly<Record<string, unknown>>;
+
+export type HumanMemberIdentity = Readonly<{
+  memberId: string;
+  displayName: string;
+}>;
+
+export type RoomMember = HumanMemberIdentity &
+  Readonly<{
+    joinedOrder: number;
+    role: RoomMemberRole;
+    seatNumber: number | null;
+  }>;
+
+export type RoomSeat = Readonly<{
+  seatNumber: number;
+  memberId: string | null;
+  seatedOrder: number | null;
+}>;
+
+export type CreateRoomInput = Readonly<{
+  roomId: string;
+  name: string;
+  creator: HumanMemberIdentity;
+  selectedGame: GameDefinition;
+}>;
+
+type StoredMember = HumanMemberIdentity & {
+  joinedOrder: number;
+};
+
+type StoredSeat = {
+  seatNumber: number;
+  memberId: string | null;
+  seatedOrder: number | null;
+};
+
+export class Room {
+  readonly roomId: string;
+  readonly name: string;
+
+  private memberRecords: StoredMember[] = [];
+  private seatRecords: StoredSeat[] = [];
+  private readyMemberIds = new Set<string>();
+  private nextJoinOrder = 1;
+  private nextSeatedOrder = 1;
+  private currentHostMemberId: string | null;
+  private currentSelectedGame: GameDefinition;
+  private currentPreGameConfiguration: PreGameConfiguration = {};
+  private currentStatus: RoomStatus = "WAITING";
+  private currentActiveGame: GameRuntime | null = null;
+
+  constructor(input: CreateRoomInput) {
+    if (!input.roomId.trim()) throw new Error("Room ID is required");
+    if (!input.name.trim()) throw new Error("Room name is required");
+    assertValidGameDefinition(input.selectedGame);
+    assertValidMember(input.creator);
+
+    this.roomId = input.roomId;
+    this.name = input.name;
+    this.currentSelectedGame = input.selectedGame;
+    this.currentHostMemberId = input.creator.memberId;
+    this.seatRecords = createEmptySeats(input.selectedGame.maxPlayers);
+
+    this.addMember(input.creator, "AUTO_SEAT");
+  }
+
+  get hostMemberId(): string | null {
+    return this.currentHostMemberId;
+  }
+
+  get selectedGame(): GameDefinition {
+    return this.currentSelectedGame;
+  }
+
+  get preGameConfiguration(): PreGameConfiguration {
+    return this.currentPreGameConfiguration;
+  }
+
+  get status(): RoomStatus {
+    return this.currentStatus;
+  }
+
+  get activeGame(): GameRuntime | null {
+    return this.currentActiveGame;
+  }
+
+  get members(): readonly RoomMember[] {
+    return this.memberRecords.map((member) => this.toMemberView(member));
+  }
+
+  get seats(): readonly RoomSeat[] {
+    return this.seatRecords.map((seat) => ({ ...seat }));
+  }
+
+  get seatedMembers(): readonly RoomMember[] {
+    return this.members.filter((member) => member.role === "SEATED_PLAYER");
+  }
+
+  get spectators(): readonly RoomMember[] {
+    return this.members.filter((member) => member.role === "SPECTATOR");
+  }
+
+  get isEmpty(): boolean {
+    return this.memberRecords.length === 0;
+  }
+
+  getMember(memberId: string): RoomMember | undefined {
+    const member = this.memberRecords.find((candidate) => candidate.memberId === memberId);
+    return member ? this.toMemberView(member) : undefined;
+  }
+
+  addMember(identity: HumanMemberIdentity, preference: JoinPreference): RoomMember {
+    this.assertWaiting();
+    assertValidMember(identity);
+    if (this.getStoredMember(identity.memberId)) {
+      throw new Error(`Member ${identity.memberId} already belongs to room ${this.roomId}`);
+    }
+
+    const member: StoredMember = {
+      ...identity,
+      joinedOrder: this.nextJoinOrder++,
+    };
+    this.memberRecords.push(member);
+
+    if (preference === "AUTO_SEAT") this.assignAvailableSeat(member.memberId);
+
+    return this.toMemberView(member);
+  }
+
+  moveToSpectator(memberId: string): void {
+    this.assertWaiting();
+    this.requireMember(memberId);
+    const seat = this.seatRecords.find((candidate) => candidate.memberId === memberId);
+    if (!seat) throw new Error(`Member ${memberId} is already a spectator`);
+
+    clearSeat(seat);
+    this.readyMemberIds.delete(memberId);
+  }
+
+  takeAvailableSeat(memberId: string): number {
+    this.assertWaiting();
+    this.requireMember(memberId);
+    if (this.seatRecords.some((seat) => seat.memberId === memberId)) {
+      throw new Error(`Member ${memberId} is already seated`);
+    }
+
+    const seat = this.assignAvailableSeat(memberId);
+    if (!seat) throw new Error(`Room ${this.roomId} has no available seat`);
+    return seat.seatNumber;
+  }
+
+  transferHost(requestingHostId: string, newHostId: string): void {
+    if (this.currentHostMemberId !== requestingHostId) {
+      throw new Error("Only the current host may transfer host ownership");
+    }
+    this.requireMember(newHostId);
+    this.currentHostMemberId = newHostId;
+  }
+
+  leave(memberId: string): void {
+    const member = this.requireMember(memberId);
+    const occupiedSeat = this.seatRecords.find((seat) => seat.memberId === memberId);
+
+    if (occupiedSeat) clearSeat(occupiedSeat);
+    this.readyMemberIds.delete(memberId);
+    this.memberRecords = this.memberRecords.filter((candidate) => candidate !== member);
+
+    if (this.currentStatus === "STARTING" && occupiedSeat) this.currentStatus = "WAITING";
+
+    if (this.currentHostMemberId === memberId) {
+      this.currentHostMemberId = this.oldestRemainingMember()?.memberId ?? null;
+    }
+  }
+
+  selectGame(requestingHostId: string, game: GameDefinition): void {
+    this.requireHost(requestingHostId);
+    this.assertWaiting();
+    assertValidGameDefinition(game);
+
+    this.currentSelectedGame = game;
+    this.currentPreGameConfiguration = {};
+    this.readyMemberIds.clear();
+    this.resizeSeats(game.maxPlayers);
+  }
+
+  updatePreGameConfiguration(
+    requestingHostId: string,
+    configuration: PreGameConfiguration,
+  ): void {
+    this.requireHost(requestingHostId);
+    this.assertWaiting();
+    this.currentPreGameConfiguration = { ...configuration };
+    this.readyMemberIds.clear();
+  }
+
+  setReady(memberId: string, ready: boolean): void {
+    if (this.currentStatus === "IN_PLAY") {
+      throw new Error("Pre-game readiness is unavailable while a game is in play");
+    }
+    this.requireMember(memberId);
+    if (!this.seatRecords.some((seat) => seat.memberId === memberId)) {
+      throw new Error("Only seated members have pre-game ready state");
+    }
+
+    if (ready) {
+      this.readyMemberIds.add(memberId);
+    } else {
+      this.readyMemberIds.delete(memberId);
+      if (this.currentStatus === "STARTING") this.currentStatus = "WAITING";
+    }
+  }
+
+  isReady(memberId: string): boolean {
+    return this.readyMemberIds.has(memberId);
+  }
+
+  canStart(): boolean {
+    const seated = this.seatedMembers;
+    return (
+      this.currentStatus === "WAITING" &&
+      this.currentActiveGame === null &&
+      seated.length >= this.currentSelectedGame.minPlayers &&
+      seated.every((member) => this.readyMemberIds.has(member.memberId))
+    );
+  }
+
+  beginStarting(requestingHostId: string): void {
+    this.requireHost(requestingHostId);
+    if (!this.canStart()) throw new Error("Room is not ready to start");
+    this.currentStatus = "STARTING";
+  }
+
+  activateGame(runtime: GameRuntime): void {
+    if (this.currentStatus !== "STARTING") {
+      throw new Error("Room must be starting before a game runtime is activated");
+    }
+    if (runtime.gameId !== this.currentSelectedGame.gameId) {
+      throw new Error("Game runtime does not match the selected game");
+    }
+
+    this.currentActiveGame = runtime;
+    this.currentStatus = "IN_PLAY";
+  }
+
+  private toMemberView(member: StoredMember): RoomMember {
+    const seat = this.seatRecords.find((candidate) => candidate.memberId === member.memberId);
+    return {
+      ...member,
+      role: seat ? "SEATED_PLAYER" : "SPECTATOR",
+      seatNumber: seat?.seatNumber ?? null,
+    };
+  }
+
+  private getStoredMember(memberId: string): StoredMember | undefined {
+    return this.memberRecords.find((member) => member.memberId === memberId);
+  }
+
+  private requireMember(memberId: string): StoredMember {
+    const member = this.getStoredMember(memberId);
+    if (!member) throw new Error(`Member ${memberId} does not belong to room ${this.roomId}`);
+    return member;
+  }
+
+  private requireHost(memberId: string): void {
+    if (this.currentHostMemberId !== memberId) throw new Error("Only the host may perform this action");
+  }
+
+  private assertWaiting(): void {
+    if (this.currentStatus !== "WAITING") throw new Error("Room setup may only change while waiting");
+  }
+
+  private assignAvailableSeat(memberId: string): StoredSeat | undefined {
+    const seat = this.seatRecords.find((candidate) => candidate.memberId === null);
+    if (!seat) return undefined;
+
+    seat.memberId = memberId;
+    seat.seatedOrder = this.nextSeatedOrder++;
+    return seat;
+  }
+
+  private oldestRemainingMember(): StoredMember | undefined {
+    return [...this.memberRecords].sort((a, b) => a.joinedOrder - b.joinedOrder)[0];
+  }
+
+  private resizeSeats(maxPlayers: number): void {
+    if (maxPlayers >= this.seatRecords.length) {
+      for (let seatNumber = this.seatRecords.length + 1; seatNumber <= maxPlayers; seatNumber++) {
+        this.seatRecords.push({ seatNumber, memberId: null, seatedOrder: null });
+      }
+      return;
+    }
+
+    const occupied = this.seatRecords.filter((seat) => seat.memberId !== null);
+    const overflowCount = Math.max(0, occupied.length - maxPlayers);
+    const movedToSpectator = [...occupied]
+      .sort((a, b) => (b.seatedOrder ?? 0) - (a.seatedOrder ?? 0))
+      .slice(0, overflowCount);
+    const movedIds = new Set(movedToSpectator.map((seat) => seat.memberId as string));
+
+    for (const memberId of movedIds) this.readyMemberIds.delete(memberId);
+
+    const retainedInRange = this.seatRecords
+      .slice(0, maxPlayers)
+      .map((seat) => (movedIds.has(seat.memberId ?? "") ? emptySeat(seat.seatNumber) : { ...seat }));
+    const retainedOutOfRange = this.seatRecords
+      .slice(maxPlayers)
+      .filter((seat) => seat.memberId !== null && !movedIds.has(seat.memberId));
+
+    for (const displacedSeat of retainedOutOfRange) {
+      const destination = retainedInRange.find((seat) => seat.memberId === null);
+      if (!destination) throw new Error("Unable to retain seated member while resizing room seats");
+      destination.memberId = displacedSeat.memberId;
+      destination.seatedOrder = displacedSeat.seatedOrder;
+    }
+
+    this.seatRecords = retainedInRange;
+  }
+}
+
+function assertValidMember(member: HumanMemberIdentity): void {
+  if (!member.memberId.trim()) throw new Error("Member ID is required");
+  if (!member.displayName.trim()) throw new Error("Member display name is required");
+}
+
+function createEmptySeats(count: number): StoredSeat[] {
+  return Array.from({ length: count }, (_, index) => emptySeat(index + 1));
+}
+
+function emptySeat(seatNumber: number): StoredSeat {
+  return { seatNumber, memberId: null, seatedOrder: null };
+}
+
+function clearSeat(seat: StoredSeat): void {
+  seat.memberId = null;
+  seat.seatedOrder = null;
+}

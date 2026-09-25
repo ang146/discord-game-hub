@@ -1,0 +1,33 @@
+export type GameDefinition = Readonly<{
+  gameId: string;
+  displayName: string;
+  minPlayers: number;
+  maxPlayers: number;
+}>;
+
+export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
+  gameId: "big-two",
+  displayName: "Big Two",
+  minPlayers: 2,
+  maxPlayers: 4,
+});
+
+/**
+ * The platform only needs to identify the runtime it wraps. Game-specific
+ * state and behavior belong to the concrete runtime, not to Room.
+ */
+export interface GameRuntime {
+  readonly runtimeId: string;
+  readonly gameId: string;
+}
+
+export function assertValidGameDefinition(game: GameDefinition): void {
+  if (!game.gameId.trim()) throw new Error("Game ID is required");
+  if (!game.displayName.trim()) throw new Error("Game display name is required");
+  if (!Number.isInteger(game.minPlayers) || game.minPlayers < 1) {
+    throw new Error("Game minimum players must be a positive integer");
+  }
+  if (!Number.isInteger(game.maxPlayers) || game.maxPlayers < game.minPlayers) {
+    throw new Error("Game maximum players must be an integer at least as large as its minimum");
+  }
+}
