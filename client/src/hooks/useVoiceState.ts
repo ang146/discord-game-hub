@@ -67,8 +67,8 @@ export function useVoiceState(sdk: DiscordSDK | null): Set<string> {
     return () => {
       active = false;
       // Unsubscribe on cleanup — best effort
-      sdk!.unsubscribe('SPEAKING_START', onSpeakingStart).catch(() => {});
-      sdk!.unsubscribe('SPEAKING_STOP', onSpeakingStop).catch(() => {});
+      sdk!.unsubscribe('SPEAKING_START', onSpeakingStart, { channel_id: channelId }).catch(() => {});
+      sdk!.unsubscribe('SPEAKING_STOP', onSpeakingStop, { channel_id: channelId }).catch(() => {});
     };
   }, [sdk]);
 

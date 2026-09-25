@@ -6,19 +6,20 @@ type Props = {
   gameOver:    GameOverPayload;
   voteUpdate:  VoteUpdatePayload;
   gamePlayers: Player[];
-  userId:      string;
   onVote:      (choice: VoteChoice) => void;
 };
 
-export function EndGameOverlay({ gameOver, voteUpdate, gamePlayers, userId, onVote }: Props) {
+export function EndGameOverlay({ gameOver, voteUpdate, gamePlayers, onVote }: Props) {
   const [myVote,   setMyVote]   = useState<VoteChoice | null>(null);
   const [timeLeft, setTimeLeft] = useState(voteUpdate.timeoutSeconds);
+  const [previousTimeout, setPreviousTimeout] = useState(voteUpdate.timeoutSeconds);
+
+  if (voteUpdate.timeoutSeconds !== previousTimeout) {
+    setPreviousTimeout(voteUpdate.timeoutSeconds);
+    setTimeLeft(voteUpdate.timeoutSeconds);
+  }
 
   // Countdown ticker
-  useEffect(() => {
-    setTimeLeft(voteUpdate.timeoutSeconds);
-  }, [voteUpdate.timeoutSeconds]);
-
   useEffect(() => {
     if (timeLeft <= 0) return;
     const t = setTimeout(() => setTimeLeft(t => Math.max(0, t - 1)), 1000);

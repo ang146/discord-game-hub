@@ -70,7 +70,10 @@ export function BigTwoGame({
 
   const speaking    = useVoiceState(sdk);
   const gameInfo    = GAMES.find(g => g.id === roomState.selectedGame)!;
-  const gamePlayers = roomState.gamePlayers ?? [];
+  const gamePlayers = useMemo(
+    () => roomState.gamePlayers ?? [],
+    [roomState.gamePlayers],
+  );
 
   // ── Sync displayHand with server hand ─────────────────────────────────────
   const activeHand = displayHand ?? hand;
@@ -378,7 +381,6 @@ export function BigTwoGame({
           gameOver={gameOver}
           voteUpdate={voteUpdate}
           gamePlayers={gamePlayers}
-          userId={userId}
           onVote={vote}
         />
       )}

@@ -9,7 +9,9 @@
     "install:all": "npm install && npm install --workspace=client && npm install --workspace=server",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:typecheck": "tsc -p tsconfig.test.json"
+    "test:typecheck": "tsc -p tsconfig.test.json",
+    "typecheck": "npm run test:typecheck && npm run typecheck --workspace=server && npm run typecheck --workspace=client",
+    "lint": "npm run lint --workspace=client"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
