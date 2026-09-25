@@ -1,0 +1,217 @@
+# AGENTS.md
+
+## Project
+
+This repository is a Discord Embedded Activity for a server-authoritative multiplayer tabletop game platform.
+
+The current implemented game is Big Two.
+
+The V2 direction is **not** to add features directly onto the old single-room Big Two architecture. The platform is being reorganized around:
+
+```text
+Discord Guild
+    ↓
+Lobby
+    ↓
+Room
+    ↓
+Game Runtime
+```
+
+Before making architectural or lifecycle changes, read:
+
+1. `docs/PRODUCT-VISION.md`
+2. `docs/ARCHITECTURE-V2.md`
+3. `docs/FUTURE-FEATURES.md`
+
+`ARCHITECTURE-V2.md` is the architectural contract.
+
+`PRODUCT-VISION.md` explains the product intent.
+
+`FUTURE-FEATURES.md` is an idea backlog and **must not be treated as a list of approved requirements**.
+
+## Core rules
+
+### Keep Lobby, Room, and Game separate
+
+- Lobby manages guild-scoped Room discovery/creation.
+- Room manages membership, host, seats, spectators, selected game, pre-game configuration, and pre-game ready/start state.
+- Game Runtime manages gameplay rules/state/lifecycle.
+
+A Room can exist without a Game Runtime.
+
+Selecting a game is not the same as starting a game.
+
+### Initial V2 supports only Big Two
+
+Do not build speculative abstractions for future games unless a current task explicitly requires them.
+
+Prefer the smallest architecture that cleanly supports the current Room model and Big Two.
+
+### Do not over-engineer
+
+Avoid generic framework layers solely because the product may support many games later.
+
+Do not create universal abstractions for cards, decks, boards, dice, tokens, phases, capabilities, or lifecycle strategies until multiple real implementations justify them.
+
+### Preserve tested Big Two logic
+
+Existing pure Big Two logic and tests are valuable migration boundaries.
+
+Do not rewrite working/tested rules simply to fit a new architecture.
+
+Refactor/move them behind the V2 Game Runtime boundary incrementally.
+
+### Server authority
+
+The server owns authoritative Room and Game state.
+
+Never trust the client to assign itself host, seat, game state, cards/private state, ready authority, or permissions.
+
+Private information must not be sent to unauthorized clients.
+
+### Seat ownership
+
+Seats belong to the Room.
+
+Game-specific player state belongs to the Game Runtime.
+
+Do not create competing authoritative participant rosters across Room and Game code.
+
+### Ready ownership
+
+Pre-game Room ready/start state belongs to the Room.
+
+Post-round continuation/readiness belongs to the active Game Runtime.
+
+Shared helper functions are fine; shared state ownership is not.
+
+### Leave is not disconnect
+
+Do not automatically model every transport disconnect as an explicit user leave.
+
+Reconnect/reservation behaviour may be implemented later, so keep the concepts separable.
+
+## Development discipline
+
+The project previously accumulated bugs through repeated feature additions without an automated safety net.
+
+Do not repeat that workflow.
+
+For non-trivial changes:
+
+1. inspect the relevant existing code;
+2. preserve current behaviour with tests where appropriate;
+3. make one focused change;
+4. add regression tests for fixed bugs;
+5. run relevant test/type/build checks;
+6. report pre-existing failures separately from failures introduced by the change.
+
+Do not silently fix unrelated issues in the same task.
+
+## Testing baseline
+
+The repository has an automated baseline for:
+
+- `shared/cardLogic.ts`
+- `server/src/botLogic.ts`
+
+Keep it green.
+
+Known defects may remain as TODO/skipped tests until their dedicated fix task.
+
+When changing gameplay rules, distinguish explicitly between intended rule change, bug fix, and current-behaviour characterization.
+
+Do not choose a different Big Two house ruleset without an explicit product decision.
+
+## Architecture migration style
+
+Preferred approach:
+
+> replace the platform shell behind tested boundaries
+
+Avoid:
+
+> delete everything and rewrite the whole repository at once
+
+The old Room/socket/game lifecycle code is not a compatibility contract if it conflicts with V2 architecture.
+
+Reusable game logic, tests, UI pieces, and assets should be retained where practical.
+
+## Persistence guidance
+
+PostgreSQL is the chosen durable database technology, but initial V2 does not require a database.
+
+Do not introduce PostgreSQL merely because it is the future database choice.
+
+The immediate priority is the Lobby → Room → Game Runtime architecture and Big Two migration. In-memory Lobby/Room/Game state is acceptable during this phase.
+
+When persistence is introduced later:
+
+- keep persistence concerns outside pure game-rule logic;
+- do not make every live gameplay action database-driven without a concrete requirement;
+- do not add Redis or distributed state infrastructure unless real scaling requirements justify it;
+- defer ORM/schema/migration choices until the persistence task is explicitly started.
+
+Pure client preferences may remain local until server synchronization is required.
+
+---
+
+## Reports
+
+Codex/investigation reports belong under:
+
+```text
+codex-reports/
+```
+
+This directory is intentionally ignored by Git.
+
+Use sequential prefixes:
+
+```text
+001-...
+002-...
+003-...
+```
+
+Reports are work records, not permanent architecture/product truth.
+
+Permanent project documentation belongs under `docs/` and should be committed.
+
+## Branch/task scope
+
+Use focused branches/tasks.
+
+Examples:
+
+```text
+feat/testing-baseline
+chore/build-baseline
+feat/v2-room-model
+feat/v2-lobby
+feat/v2-big-two-runtime
+fix/...
+```
+
+Do not combine unrelated lifecycle, deployment, UI, and gameplay work in one large change unless explicitly requested.
+
+## When requirements are unclear
+
+Do not invent major product behaviour.
+
+For architecture-sensitive questions, consult the docs first.
+
+If the docs intentionally defer a decision, keep the implementation focused on the current requirement rather than designing a large speculative framework.
+
+If a task genuinely requires a deferred product decision, surface that decision clearly rather than silently choosing one.
+
+## Documentation updates
+
+When an approved architectural decision changes, update `docs/ARCHITECTURE-V2.md`.
+
+When product intent changes, update `docs/PRODUCT-VISION.md`.
+
+When an idea is added without commitment, update `docs/FUTURE-FEATURES.md`.
+
+Do not promote an item from Future Features into architecture merely because it appears in that file.
