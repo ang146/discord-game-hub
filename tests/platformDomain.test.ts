@@ -11,14 +11,14 @@ import {
 const FIVE_SEAT_GAME: GameDefinition = {
   gameId: "test-five-seat",
   displayName: "Five Seat Test Definition",
-  minPlayers: 2,
+  minHumanPlayers: 2,
   maxPlayers: 5,
 };
 
 const THREE_SEAT_GAME: GameDefinition = {
   gameId: "test-three-seat",
   displayName: "Three Seat Test Definition",
-  minPlayers: 2,
+  minHumanPlayers: 2,
   maxPlayers: 3,
 };
 
@@ -255,26 +255,47 @@ describe("Selected game and seat chronology", () => {
 describe("Pre-game readiness", () => {
   test("spectators are excluded from the ready/start requirement", () => {
     const subject = room();
-    subject.addMember(member("second"), "AUTO_SEAT");
     subject.addMember(member("watcher"), "SPECTATE");
     subject.setReady("creator", true);
-    subject.setReady("second", true);
 
     expect(subject.canStart()).toBe(true);
     expect(() => subject.setReady("watcher", true)).toThrow("Only seated members");
   });
 
-  test("all seated humans ready at or above the game minimum can start", () => {
+  test("one ready seated human meets Big Two's minimum human-player requirement", () => {
+    const subject = room();
+    subject.setReady("creator", true);
+
+    expect(subject.canStart()).toBe(true);
+    expect(subject.status).toBe("WAITING");
+    expect(subject.activeGame).toBeNull();
+  });
+
+  test("every seated human must be ready when more than the minimum are seated", () => {
     const subject = room();
     subject.addMember(member("second"), "AUTO_SEAT");
     subject.setReady("creator", true);
+
+    expect(subject.canStart()).toBe(false);
+
+    subject.setReady("second", true);
+
+    expect(subject.canStart()).toBe(true);
+  });
+
+  test("a game may require more than one seated human", () => {
+    const subject = room(THREE_SEAT_GAME);
+    subject.setReady("creator", true);
+    expect(subject.canStart()).toBe(false);
+
+    subject.addMember(member("second"), "AUTO_SEAT");
     subject.setReady("second", true);
 
     expect(subject.canStart()).toBe(true);
   });
 
   test("unready and seated-member leave each make canStart false", () => {
-    const subject = room();
+    const subject = room(THREE_SEAT_GAME);
     subject.addMember(member("second"), "AUTO_SEAT");
     subject.setReady("creator", true);
     subject.setReady("second", true);
@@ -303,10 +324,7 @@ describe("optional Game Runtime boundary", () => {
     }
 
     const subject = room();
-    subject.addMember(member("second"), "AUTO_SEAT");
     subject.setReady("creator", true);
-    subject.setReady("second", true);
-    subject.beginStarting("creator");
     const runtime: TestRuntime = {
       runtimeId: "runtime-1",
       gameId: "big-two",

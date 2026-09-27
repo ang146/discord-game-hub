@@ -111,12 +111,10 @@ The Room must not contain Big Two-specific runtime data such as hands, pile stat
 
 ## Room lifecycle
 
-The exact enum may evolve, but the conceptual lifecycle is:
+The Room lifecycle should stay deliberately small:
 
 ```text
 WAITING
-   ↓
-STARTING
    ↓
 IN_PLAY
 ```
@@ -127,21 +125,22 @@ IN_PLAY
 - host may change selected game;
 - host may change editable game settings;
 - users may move between seats and spectator state;
-- pre-game ready state is active.
+- pre-game ready state is active;
+- a short start countdown may be running.
 
-### STARTING
+The start countdown is **not** a separate Room lifecycle state.
 
-- all required seated humans have become ready;
-- a short start countdown is active;
-- a Game Runtime has not yet started.
+While the countdown is active, the Room is still `WAITING` because no Game Runtime exists yet.
 
-A relevant setup change may cancel the countdown and return the Room to `WAITING`.
+A relevant setup change may cancel the countdown while the Room remains `WAITING`.
 
 ### IN_PLAY
 
 - the Room owns/wraps one active Game Runtime;
 - gameplay lifecycle is owned by that Game Runtime;
 - pre-game Room configuration that was snapshotted for the Game Runtime is no longer editable for the running game.
+
+The transition to `IN_PLAY` happens when the countdown completes and the Game Runtime is successfully created.
 
 ## Selected game vs active Game Runtime
 
@@ -193,7 +192,8 @@ It may provide information such as:
 
 - stable game ID;
 - display name;
-- minimum/maximum players;
+- minimum human players required to start (`minHumanPlayers`);
+- maximum player seats (`maxPlayers`);
 - preview theme;
 - preview table style;
 - preview seat anchors/layout;
@@ -205,6 +205,35 @@ The Game Definition is **not** the running game.
 Avoid building an oversized capability framework for hypothetical future games.
 
 Only add fields when a real game/Room requirement needs them.
+
+### Player-count semantics
+
+`minHumanPlayers` means the minimum number of **human seated players** required before the Room may start the selected game.
+
+It does not include bots.
+
+Examples:
+
+```text
+Big Two:
+minHumanPlayers = 1
+maxPlayers = 4
+```
+
+A single human may therefore start Big Two if the configured bot policy fills the remaining seats.
+
+Another game may require more humans, for example:
+
+```text
+Poker:
+minHumanPlayers = 2
+```
+
+`maxPlayers` represents the maximum number of player seats for the selected game, not the maximum total Room membership.
+
+All currently seated humans must be ready before start, regardless of whether the number of seated humans is only the minimum or greater than the minimum.
+
+Bot fill policy is separate from Room readiness and should not change the meaning of `minHumanPlayers`.
 
 ## Room preview
 
@@ -381,23 +410,28 @@ The first V2 implementation does not need full reconnect support, but the archit
 
 The initial Room ready system belongs to the Room, not to Big Two.
 
-All required seated human players must be ready before the Room starts the active Game Runtime.
+The Room may begin the start countdown when:
 
-Bots are treated as ready.
+- the number of seated humans is at least the selected game's `minHumanPlayers`;
+- every currently seated human is ready.
+
+Bots do not participate in human ready checks. Bot fill policy is separate and may fill remaining game seats later.
 
 ```text
 WAITING
     ↓
-all required humans ready
-    ↓
-STARTING
+seatedHumans >= minHumanPlayers
+and every seated human is ready
     ↓
 5 second countdown
+(Room remains WAITING)
     ↓
-IN_PLAY + create Game Runtime
+create Game Runtime
+    ↓
+IN_PLAY
 ```
 
-During `STARTING`, relevant setup changes may cancel the countdown.
+While the countdown is running, relevant setup changes may cancel it without introducing a separate `STARTING` Room status.
 
 Examples include:
 
@@ -567,21 +601,92 @@ The networking layer should translate authenticated/authorized client requests i
 
 This boundary is important so that Big Two rules and later Room logic can be tested without running Discord.
 
-## Reconnect: planned, not initial scope
+## Player presence and reconnect
 
-Reconnect support should be possible later.
+Connection lifecycle should be centralized through an application-wide `PlayerPresenceManager` (or equivalently named presence service).
 
-The intended concept is:
+This service owns **connection presence only**. It may track information such as:
 
-1. user disconnects;
-2. Room temporarily reserves membership/seat;
-3. matching user reconnects before timeout and resumes;
-4. timeout expires and the Room releases/removes the user;
-5. subsequent Game-specific behaviour is handled according to the active Game Runtime.
+```text
+userId
+→ active connection IDs
+→ connected / disconnected
+→ disconnect timestamp
+→ reconnect grace/reservation expiry
+```
 
-Initial V2 does not need to implement the complete policy.
+It must not own:
 
-Do not over-design timeout values, host behaviour, or game replacement behaviour yet.
+- Room seats;
+- Room host state;
+- spectator state;
+- game hands/cards;
+- turns;
+- game-specific player state.
+
+The service should conceptually support presence events such as:
+
+```text
+playerDisconnected
+playerReconnected
+playerDisconnectExpired
+```
+
+Room and active Game Runtime code may subscribe/listen to these events and perform their own follow-up behaviour.
+
+For example:
+
+```text
+PlayerPresenceManager
+        │
+        ├── playerDisconnected(user)
+        │        ├── Room keeps membership/seat reserved
+        │        └── Game Runtime keeps its player state and applies game-specific handling
+        │
+        ├── playerReconnected(user)
+        │        ├── Room restores connected presence without changing the seat
+        │        └── Game Runtime resumes according to its own rules
+        │
+        └── playerDisconnectExpired(user)
+                 ├── Room may finally release/remove the member/seat
+                 └── Game Runtime handles the resulting roster consequence
+```
+
+A transport-level socket disconnect must not immediately mean that the user is disconnected if another active connection for the same user still exists.
+
+A practical presence model may therefore track:
+
+```text
+Map<UserId, Set<ConnectionId>>
+```
+
+and emit a true disconnect transition only when the final active connection disappears.
+
+The presence service should be application-wide through dependency injection/composition rather than a hidden imported global singleton. This keeps tests and ownership boundaries explicit.
+
+### Reconnect reservation
+
+The intended lifecycle is:
+
+```text
+CONNECTED
+    ↓ final connection disappears
+DISCONNECTED_RESERVED
+    ↓
+reconnected → CONNECTED
+or
+grace timeout → reservation expires
+```
+
+During `DISCONNECTED_RESERVED`:
+
+- the Room keeps the member and their seat reserved;
+- an active Game Runtime keeps that player's game-specific state;
+- neither Room nor Game treats the disconnect as an explicit leave.
+
+Initial V2 does not need to implement the complete reconnect policy immediately, but the architecture should preserve this boundary.
+
+Do not over-design the exact grace duration, host policy, or game-specific timeout consequence before the reconnect task begins.
 
 ## Current implementation strategy
 
@@ -621,7 +726,7 @@ Room membership/host/seats/spectators
         ↓
 selected Game Definition + Room preview boundary
         ↓
-pre-game ready/start lifecycle
+pre-game ready/countdown lifecycle
         ↓
 BigTwoGame runtime boundary
         ↓
@@ -652,16 +757,18 @@ These rules should be treated as the V2 contract unless this document is deliber
 14. The Room seat roster is authoritative for participation identity.
 15. Host ownership is a Room concern.
 16. Bots cannot become host.
-17. Pre-game ready/start state is owned by the Room.
+17. Pre-game ready/countdown state is owned by the Room; the countdown does not require a separate `STARTING` Room status.
 18. Post-round/gameplay continuation is owned by the Game Runtime.
 19. Shared helper code may be reused across ready/countdown systems without merging their state ownership.
 20. A Game Runtime may span multiple rounds.
 21. Explicit leave and disconnect are different concepts.
-22. Empty Rooms are destroyed when no human member/reservation remains.
-23. The server is authoritative.
-24. Discord/Socket.IO transport details should not be embedded in pure game rules.
-25. Initial V2 supports only Big Two.
-26. Future-game abstractions are added only when real requirements justify them.
+22. Disconnect reserves Room membership/seat and active Game participant state until reconnect reservation expires.
+23. Connection presence is an application-wide concern and must not own Room seats or Game-specific state.
+24. Empty Rooms are destroyed when no human member/reservation remains.
+25. The server is authoritative.
+26. Discord/Socket.IO transport details should not be embedded in pure game rules.
+27. Initial V2 supports only Big Two.
+28. Future-game abstractions are added only when real requirements justify them.
 
 ## Deferred decisions
 

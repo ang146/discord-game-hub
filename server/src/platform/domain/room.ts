@@ -4,7 +4,7 @@ import {
   type GameRuntime,
 } from "./game";
 
-export type RoomStatus = "WAITING" | "STARTING" | "IN_PLAY";
+export type RoomStatus = "WAITING" | "IN_PLAY";
 export type RoomMemberRole = "SEATED_PLAYER" | "SPECTATOR";
 export type JoinPreference = "AUTO_SEAT" | "SPECTATE";
 export type PreGameConfiguration = Readonly<Record<string, unknown>>;
@@ -175,8 +175,6 @@ export class Room {
     this.readyMemberIds.delete(memberId);
     this.memberRecords = this.memberRecords.filter((candidate) => candidate !== member);
 
-    if (this.currentStatus === "STARTING" && occupiedSeat) this.currentStatus = "WAITING";
-
     if (this.currentHostMemberId === memberId) {
       this.currentHostMemberId = this.oldestRemainingMember()?.memberId ?? null;
     }
@@ -216,7 +214,6 @@ export class Room {
       this.readyMemberIds.add(memberId);
     } else {
       this.readyMemberIds.delete(memberId);
-      if (this.currentStatus === "STARTING") this.currentStatus = "WAITING";
     }
   }
 
@@ -229,21 +226,13 @@ export class Room {
     return (
       this.currentStatus === "WAITING" &&
       this.currentActiveGame === null &&
-      seated.length >= this.currentSelectedGame.minPlayers &&
+      seated.length >= this.currentSelectedGame.minHumanPlayers &&
       seated.every((member) => this.readyMemberIds.has(member.memberId))
     );
   }
 
-  beginStarting(requestingHostId: string): void {
-    this.requireHost(requestingHostId);
-    if (!this.canStart()) throw new Error("Room is not ready to start");
-    this.currentStatus = "STARTING";
-  }
-
   activateGame(runtime: GameRuntime): void {
-    if (this.currentStatus !== "STARTING") {
-      throw new Error("Room must be starting before a game runtime is activated");
-    }
+    if (!this.canStart()) throw new Error("Room is not ready to start");
     if (runtime.gameId !== this.currentSelectedGame.gameId) {
       throw new Error("Game runtime does not match the selected game");
     }
