@@ -42,7 +42,7 @@ Before implementing a large item, decide whether it belongs in the current miles
 - Table/seat layout changes when selected game changes.
 - Host-editable pre-game settings.
 - Pre-game ready state.
-- 5-second start countdown when all required humans are ready.
+- 5-second start countdown when at least `minHumanPlayers` are seated and all seated humans are ready; the Room remains `WAITING` until the Game Runtime is created.
 - Cancel pre-game countdown on relevant setup changes.
 
 ### Planned / ideas
@@ -67,15 +67,20 @@ Potential techniques:
 - animated game-theme transitions;
 - data-driven seat anchor positions.
 
-## Reconnect / connection lifecycle
+## Reconnect / player presence
 
-Deferred but architecturally planned:
+Architecturally planned:
 
-- Distinguish explicit leave from disconnect.
-- Reserve Room membership/seat for a grace period after disconnect.
-- Restore seat/member state if the same user reconnects.
-- Release reservation after timeout.
-- Decide later: grace period length, host handling, active-game behaviour, and bot/substitute behaviour after timeout.
+- Introduce an application-wide `PlayerPresenceManager` / presence service for connection-state tracking.
+- Track a user's active connection IDs rather than treating each socket independently.
+- Emit/dispatch presence transitions such as disconnect, reconnect, and reservation expiry.
+- Allow Room and active Game Runtime code to react independently to those presence events.
+- Keep Room membership/seat reserved during the reconnect grace period.
+- Keep active Game Runtime player state reserved during the reconnect grace period.
+- Restore the existing Room seat and game participant state when the same user reconnects.
+- Release/remove the reservation only after timeout according to Room and game-specific rules.
+- Keep presence management separate from Room seat ownership and game-specific player state.
+- Decide later: exact grace period length, host handling, active-game behaviour after expiry, and bot/substitute behaviour.
 
 ## Spectators
 

@@ -128,9 +128,11 @@ Room UI
 ├── Spectators
 └── Ready state
         ↓
-All required seated humans ready
+At least minHumanPlayers seated
+and all seated humans ready
         ↓
 5 second start countdown
+(Room remains waiting)
         ↓
 Room enters IN_PLAY
         ↓

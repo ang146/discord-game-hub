@@ -80,17 +80,43 @@ Do not create competing authoritative participant rosters across Room and Game c
 
 ### Ready ownership
 
-Pre-game Room ready/start state belongs to the Room.
+Pre-game Room ready/countdown state belongs to the Room.
 
 Post-round continuation/readiness belongs to the active Game Runtime.
 
 Shared helper functions are fine; shared state ownership is not.
 
+### Room lifecycle stays small
+
+Use `WAITING` and `IN_PLAY` as the core Room lifecycle states.
+
+A pre-game countdown does not require a separate `STARTING` status. The Room remains `WAITING` until the active Game Runtime is actually created.
+
+### Player-count semantics
+
+Game Definition should use `minHumanPlayers` for the minimum number of seated humans required to start.
+
+All currently seated humans must be ready.
+
+Bots are not counted toward `minHumanPlayers`; bot fill policy is separate.
+
+`maxPlayers` is the game player-seat capacity, not total Room membership.
+
 ### Leave is not disconnect
 
 Do not automatically model every transport disconnect as an explicit user leave.
 
-Reconnect/reservation behaviour may be implemented later, so keep the concepts separable.
+An explicit Room leave removes the member according to Room/game lifecycle rules.
+
+A temporary disconnect should preserve the user's Room membership/seat and active Game participant state for a reconnect grace period.
+
+Connection presence should be centralized in an application-wide `PlayerPresenceManager` / presence service that tracks connection state and emits presence transitions. It must not own Room seats or game-specific player state.
+
+Prefer explicit dependency injection/composition over an imported hidden global singleton.
+
+Room and Game Runtime code may react independently to presence events.
+
+Do not invent the exact reconnect timeout or expiry policy unless the current task explicitly covers reconnect behaviour.
 
 ## Development discipline
 
@@ -108,6 +134,14 @@ For non-trivial changes:
 6. report pre-existing failures separately from failures introduced by the change.
 
 Do not silently fix unrelated issues in the same task.
+
+### Git commits
+
+Do **not** create Git commits unless the user explicitly asks you to commit.
+
+Leave completed changes in the working tree for manual review.
+
+A report/final response may suggest a commit message, but must not run `git commit` by default.
 
 ## Testing baseline
 
