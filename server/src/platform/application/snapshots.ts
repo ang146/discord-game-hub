@@ -1,0 +1,150 @@
+import type { GameDefinition, Lobby, Room, RoomMember, RoomStatus } from "../domain";
+
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonObject | readonly JsonValue[];
+export type JsonObject = Readonly<{ [key: string]: JsonValue }>;
+
+export type GameDefinitionSnapshot = Readonly<{
+  gameId: string;
+  displayName: string;
+  minHumanPlayers: number;
+  maxPlayers: number;
+}>;
+
+export type RoomMemberSnapshot = Readonly<{
+  userId: string;
+  displayName: string;
+  role: "SEATED_PLAYER" | "SPECTATOR";
+  seatNumber: number | null;
+  ready: boolean;
+}>;
+
+export type RoomSeatSnapshot = Readonly<{
+  seatNumber: number;
+  userId: string | null;
+}>;
+
+export type RoomSnapshot = Readonly<{
+  roomId: string;
+  name: string;
+  status: RoomStatus;
+  hostUserId: string | null;
+  selectedGame: GameDefinitionSnapshot;
+  preGameConfiguration: JsonObject;
+  members: readonly RoomMemberSnapshot[];
+  seats: readonly RoomSeatSnapshot[];
+  spectators: readonly RoomMemberSnapshot[];
+  readyUserIds: readonly string[];
+  canStart: boolean;
+  hasActiveGame: boolean;
+  activeGameGameId: string | null;
+}>;
+
+export type RoomSummarySnapshot = Readonly<{
+  roomId: string;
+  name: string;
+  status: RoomStatus;
+  hostUserId: string | null;
+  selectedGame: GameDefinitionSnapshot;
+  seatedHumanCount: number;
+  seatCapacity: number;
+  spectatorCount: number;
+  totalHumanMemberCount: number;
+  canStart: boolean;
+  hasActiveGame: boolean;
+}>;
+
+export type LobbySnapshot = Readonly<{
+  guildId: string;
+  rooms: readonly RoomSummarySnapshot[];
+}>;
+
+export function toRoomSnapshot(room: Room): RoomSnapshot {
+  const members = [...room.members]
+    .sort((a, b) => a.joinedOrder - b.joinedOrder)
+    .map((member) => toMemberSnapshot(room, member));
+  const spectators = [...room.spectators]
+    .sort((a, b) => a.joinedOrder - b.joinedOrder)
+    .map((member) => toMemberSnapshot(room, member));
+
+  return {
+    roomId: room.roomId,
+    name: room.name,
+    status: room.status,
+    hostUserId: room.hostMemberId,
+    selectedGame: toGameDefinitionSnapshot(room.selectedGame),
+    preGameConfiguration: cloneJsonObject(room.preGameConfiguration),
+    members,
+    seats: [...room.seats]
+      .sort((a, b) => a.seatNumber - b.seatNumber)
+      .map((seat) => ({ seatNumber: seat.seatNumber, userId: seat.memberId })),
+    spectators,
+    readyUserIds: members.filter((member) => member.ready).map((member) => member.userId),
+    canStart: room.canStart(),
+    hasActiveGame: room.activeGame !== null,
+    activeGameGameId: room.activeGame?.gameId ?? null,
+  };
+}
+
+export function toLobbySnapshot(lobby: Lobby): LobbySnapshot {
+  return {
+    guildId: lobby.guildId,
+    rooms: lobby.listRooms().map(toRoomSummarySnapshot),
+  };
+}
+
+export function cloneJsonObject(value: Readonly<Record<string, unknown>>): JsonObject {
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [key, cloneJsonValue(entry)]),
+  );
+}
+
+function toRoomSummarySnapshot(room: Room): RoomSummarySnapshot {
+  return {
+    roomId: room.roomId,
+    name: room.name,
+    status: room.status,
+    hostUserId: room.hostMemberId,
+    selectedGame: toGameDefinitionSnapshot(room.selectedGame),
+    seatedHumanCount: room.seatedMembers.length,
+    seatCapacity: room.seats.length,
+    spectatorCount: room.spectators.length,
+    totalHumanMemberCount: room.members.length,
+    canStart: room.canStart(),
+    hasActiveGame: room.activeGame !== null,
+  };
+}
+
+function toGameDefinitionSnapshot(game: GameDefinition): GameDefinitionSnapshot {
+  return {
+    gameId: game.gameId,
+    displayName: game.displayName,
+    minHumanPlayers: game.minHumanPlayers,
+    maxPlayers: game.maxPlayers,
+  };
+}
+
+function toMemberSnapshot(room: Room, member: RoomMember): RoomMemberSnapshot {
+  return {
+    userId: member.memberId,
+    displayName: member.displayName,
+    role: member.role,
+    seatNumber: member.seatNumber,
+    ready: room.isReady(member.memberId),
+  };
+}
+
+function cloneJsonValue(value: unknown): JsonValue {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return value.map(cloneJsonValue);
+
+  if (typeof value === "object") {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype === Object.prototype || prototype === null) {
+      return cloneJsonObject(value as Readonly<Record<string, unknown>>);
+    }
+  }
+
+  throw new Error("Pre-game configuration must contain only JSON-safe values");
+}
