@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   PlatformApplication,
   PlatformApplicationError,
@@ -34,6 +34,20 @@ function createRoom(
   });
 }
 
+function getLobbyRegistry(application: PlatformApplication): Map<string, Lobby> {
+  return (
+    application as unknown as {
+      readonly lobbiesByGuildId: Map<string, Lobby>;
+    }
+  ).lobbiesByGuildId;
+}
+
+function getDomainRoom(application: PlatformApplication): Room {
+  const room = getLobbyRegistry(application).get("guild-a")?.findRoom("room-1");
+  if (!room) throw new Error("Expected test Room to exist");
+  return room;
+}
+
 function expectApplicationError(
   operation: () => unknown,
   code: PlatformApplicationErrorCode,
@@ -63,6 +77,16 @@ describe("guild-scoped Lobby registry", () => {
       guildId: "guild-b",
       rooms: [],
     });
+  });
+
+  test("listing an unseen guild is read-only and does not persist a Lobby", () => {
+    const application = new PlatformApplication();
+
+    expect(application.listRooms({ guildId: "unseen-guild" })).toEqual({
+      guildId: "unseen-guild",
+      rooms: [],
+    });
+    expect(getLobbyRegistry(application).has("unseen-guild")).toBe(false);
   });
 
   test("multiple Rooms can exist in one guild", () => {
@@ -473,6 +497,43 @@ describe("Room application commands", () => {
 
     expect(result.roomRemoved).toBe(false);
     expect(result.room?.hostUserId).toBe("oldest");
+    expect(result.room?.status).toBe("WAITING");
+  });
+
+  test("explicit leave during IN_PLAY is rejected without mutating Room or runtime state", () => {
+    const application = new PlatformApplication();
+    createRoom(application);
+    application.setReady({
+      guildId: "guild-a",
+      roomId: "room-1",
+      userId: "host",
+      ready: true,
+    });
+    const domainRoom = getDomainRoom(application);
+    const runtime: GameRuntime & { readonly secret: string } = {
+      runtimeId: "runtime-1",
+      gameId: "big-two",
+      secret: "unchanged-private-state",
+    };
+    domainRoom.activateGame(runtime);
+    const before = application.getRoom({ guildId: "guild-a", roomId: "room-1" });
+
+    expectApplicationError(
+      () =>
+        application.leaveRoom({
+          guildId: "guild-a",
+          roomId: "room-1",
+          userId: "host",
+        }),
+      "INVALID_OPERATION",
+    );
+
+    const after = application.getRoom({ guildId: "guild-a", roomId: "room-1" });
+    expect(after.members).toEqual(before.members);
+    expect(after.seats).toEqual(before.seats);
+    expect(after.hostUserId).toBe(before.hostUserId);
+    expect(domainRoom.activeGame).toBe(runtime);
+    expect(runtime.secret).toBe("unchanged-private-state");
   });
 
   test("the final explicit leave removes the empty Room from its Lobby", () => {
@@ -573,5 +634,29 @@ describe("stable application errors", () => {
         }),
       "INVALID_GAME",
     );
+  });
+
+  test("unexpected domain errors propagate without being disguised", () => {
+    const application = new PlatformApplication();
+    createRoom(application);
+    const domainRoom = getDomainRoom(application);
+    const unexpectedError = new TypeError("unexpected domain failure");
+    vi.spyOn(domainRoom, "leave").mockImplementation(() => {
+      throw unexpectedError;
+    });
+
+    let caught: unknown;
+    try {
+      application.leaveRoom({
+        guildId: "guild-a",
+        roomId: "room-1",
+        userId: "host",
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBe(unexpectedError);
+    expect(caught).not.toBeInstanceOf(PlatformApplicationError);
   });
 });

@@ -93,19 +93,22 @@ export class PlatformApplication {
     }
 
     const selectedGame = this.resolveGame(command.gameId ?? this.defaultGameId);
-    const room = this.runDomainOperation(() =>
-      lobby.createRoom({
-        roomId: command.roomId,
-        name: command.roomName,
-        creator: toMemberIdentity(command.userId, command.displayName),
-        selectedGame,
-      }),
-    );
+    const room = lobby.createRoom({
+      roomId: command.roomId,
+      name: command.roomName,
+      creator: toMemberIdentity(command.userId, command.displayName),
+      selectedGame,
+    });
     return toRoomSnapshot(room);
   }
 
   listRooms(command: Readonly<{ guildId: string }>): LobbySnapshot {
-    return toLobbySnapshot(this.resolveLobby(command.guildId));
+    this.requireGuildId(command.guildId);
+
+    const lobby = this.lobbiesByGuildId.get(command.guildId);
+    return lobby === undefined
+      ? { guildId: command.guildId, rooms: [] }
+      : toLobbySnapshot(lobby);
   }
 
   getRoom(command: Readonly<{ guildId: string; roomId: string }>): RoomSnapshot {
@@ -121,12 +124,10 @@ export class PlatformApplication {
       );
     }
 
-    this.runDomainOperation(() =>
-      lobby.joinRoom(
-        command.roomId,
-        toMemberIdentity(command.userId, command.displayName),
-        command.preference,
-      ),
+    lobby.joinRoom(
+      command.roomId,
+      toMemberIdentity(command.userId, command.displayName),
+      command.preference,
     );
     return toRoomSnapshot(this.requireRoom(command.guildId, command.roomId));
   }
@@ -136,9 +137,16 @@ export class PlatformApplication {
     const room = this.requireRoom(command.guildId, command.roomId);
     this.requireMember(room, command.userId);
 
-    this.runDomainOperation(() => room.leave(command.userId));
+    if (room.status === "IN_PLAY") {
+      throw new PlatformApplicationError(
+        "INVALID_OPERATION",
+        "Cannot explicitly leave a Room while its Game Runtime is active",
+      );
+    }
+
+    room.leave(command.userId);
     if (room.isEmpty) {
-      this.runDomainOperation(() => lobby.removeEmptyRoom(command.roomId));
+      lobby.removeEmptyRoom(command.roomId);
       return { roomRemoved: true, room: null };
     }
     return { roomRemoved: false, room: toRoomSnapshot(room) };
@@ -154,7 +162,7 @@ export class PlatformApplication {
       throw new PlatformApplicationError("SEAT_UNAVAILABLE", "Room has no available seat");
     }
 
-    this.runDomainOperation(() => room.takeAvailableSeat(command.userId));
+    room.takeAvailableSeat(command.userId);
     return toRoomSnapshot(room);
   }
 
@@ -165,14 +173,14 @@ export class PlatformApplication {
       throw new PlatformApplicationError("INVALID_OPERATION", "User is already a spectator");
     }
 
-    this.runDomainOperation(() => room.moveToSpectator(command.userId));
+    room.moveToSpectator(command.userId);
     return toRoomSnapshot(room);
   }
 
   setReady(command: SetReadyCommand): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
     this.requireMember(room, command.userId);
-    this.runDomainOperation(() => room.setReady(command.userId, command.ready));
+    room.setReady(command.userId, command.ready);
     return toRoomSnapshot(room);
   }
 
@@ -181,9 +189,7 @@ export class PlatformApplication {
     this.requireHost(room, command.userId);
     this.requireMember(room, command.newHostUserId);
 
-    this.runDomainOperation(() =>
-      room.transferHost(command.userId, command.newHostUserId),
-    );
+    room.transferHost(command.userId, command.newHostUserId);
     return toRoomSnapshot(room);
   }
 
@@ -192,27 +198,21 @@ export class PlatformApplication {
     this.requireHost(room, command.userId);
     const game = this.resolveGame(command.gameId);
 
-    this.runDomainOperation(() => room.selectGame(command.userId, game));
+    room.selectGame(command.userId, game);
     return toRoomSnapshot(room);
   }
 
   updatePreGameConfig(command: UpdatePreGameConfigCommand): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
     this.requireHost(room, command.userId);
-    const configuration = this.runDomainOperation(() =>
-      cloneJsonObject(command.configuration),
-    );
+    const configuration = cloneJsonObject(command.configuration);
 
-    this.runDomainOperation(() =>
-      room.updatePreGameConfiguration(command.userId, configuration),
-    );
+    room.updatePreGameConfiguration(command.userId, configuration);
     return toRoomSnapshot(room);
   }
 
   private resolveLobby(guildId: string): Lobby {
-    if (!guildId.trim()) {
-      throw new PlatformApplicationError("INVALID_OPERATION", "Guild ID is required");
-    }
+    this.requireGuildId(guildId);
 
     const existing = this.lobbiesByGuildId.get(guildId);
     if (existing) return existing;
@@ -220,6 +220,12 @@ export class PlatformApplication {
     const lobby = new Lobby(guildId);
     this.lobbiesByGuildId.set(guildId, lobby);
     return lobby;
+  }
+
+  private requireGuildId(guildId: string): void {
+    if (!guildId.trim()) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Guild ID is required");
+    }
   }
 
   private requireLobbyWithRoom(guildId: string, roomId: string): Lobby {
@@ -280,17 +286,6 @@ export class PlatformApplication {
     return lobby.listRooms().find((room) => room.getMember(userId));
   }
 
-  private runDomainOperation<T>(operation: () => T): T {
-    try {
-      return operation();
-    } catch (error) {
-      if (error instanceof PlatformApplicationError) throw error;
-      throw new PlatformApplicationError(
-        "INVALID_OPERATION",
-        error instanceof Error ? error.message : "Domain operation failed",
-      );
-    }
-  }
 }
 
 function toMemberIdentity(userId: string, displayName: string): HumanMemberIdentity {
