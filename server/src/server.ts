@@ -4,6 +4,11 @@ import http from 'http';
 import { Server } from 'socket.io';
 import { createAuthRouter } from './auth';
 import { registerSocketHandlers } from './socketHandlers';
+import { PlatformApplication } from './platform/application';
+import {
+  registerV2SocketAdapter,
+  unavailableTrustedSocketContext,
+} from './platform/transport/socket';
 
 dotenv.config({ path: '../.env' });
 
@@ -21,8 +26,12 @@ app.use(createAuthRouter(CLIENT_ID, CLIENT_SECRET));
 
 const server = http.createServer(app);
 const io     = new Server(server, { cors: { origin: '*' } });
+const platformApplication = new PlatformApplication();
 
 registerSocketHandlers(io);
+registerV2SocketAdapter(io, platformApplication, {
+  resolveTrustedContext: unavailableTrustedSocketContext,
+});
 
 server.listen(PORT, () => {
   console.log(`\n[server] Running at http://localhost:${PORT}\n`);
