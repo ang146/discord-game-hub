@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   getV2ErrorMessage,
+  V2ClientError,
+  type V2ConnectionState,
   type V2SocketClient,
 } from "./v2SocketClient";
 import { createDefaultV2SocketClient } from "./defaultClient";
@@ -11,17 +13,21 @@ import type {
   V2RoomSnapshot,
 } from "./types";
 import {
+  handleV2PlatformConnectionState,
   initialV2PlatformDataState,
   reduceV2PlatformDataState,
+  V2PlatformConnectionLifecycle,
 } from "./platformState";
 
 export type V2PlatformState = Readonly<{
   lobby: V2LobbySnapshot | null;
   room: V2RoomSnapshot | null;
+  connectionState: V2ConnectionState;
   isBusy: boolean;
   errorMessage: string | null;
   refreshLobby: () => Promise<void>;
   refreshRoom: () => Promise<void>;
+  retry: () => void;
   createRoom: (request: V2CreateRoomRequest) => Promise<void>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;
   leaveRoom: () => Promise<void>;
@@ -41,10 +47,25 @@ export function useV2Platform(
     reduceV2PlatformDataState,
     initialV2PlatformDataState,
   );
+  const [connectionState, setConnectionState] = useState(
+    () => activeClient.getConnectionState(),
+  );
   const [isBusy, setIsBusy] = useState(false);
+  const pendingOperations = useRef(0);
+  const lobbyRefreshInFlight = useRef<Promise<void> | null>(null);
+  const roomRefreshInFlight = useRef<Promise<void> | null>(null);
+  const currentRoomRef = useRef(state.room);
+  currentRoomRef.current = state.room;
+  const connectionLifecycleRef = useRef<V2PlatformConnectionLifecycle | null>(null);
+  if (connectionLifecycleRef.current === null) {
+    connectionLifecycleRef.current = new V2PlatformConnectionLifecycle(
+      activeClient.getConnectionState(),
+    );
+  }
 
   const perform = useCallback(
     async <T,>(operation: () => Promise<T>): Promise<T | undefined> => {
+      pendingOperations.current += 1;
       setIsBusy(true);
       dispatch({ type: "request-started" });
       try {
@@ -53,23 +74,49 @@ export function useV2Platform(
         dispatch({ type: "request-failed", message: getV2ErrorMessage(error) });
         return undefined;
       } finally {
-        setIsBusy(false);
+        pendingOperations.current = Math.max(0, pendingOperations.current - 1);
+        setIsBusy(pendingOperations.current > 0);
       }
     },
     [],
   );
 
-  const refreshLobby = useCallback(async () => {
-    const snapshot = await perform(() => activeClient.listRooms());
-    if (snapshot) dispatch({ type: "lobby-loaded", snapshot });
+  const refreshLobby = useCallback(() => {
+    if (activeClient.getConnectionState() !== "READY") return Promise.resolve();
+    if (lobbyRefreshInFlight.current) return lobbyRefreshInFlight.current;
+
+    const request = perform(() => activeClient.listRooms()).then((snapshot) => {
+      if (snapshot) dispatch({ type: "lobby-loaded", snapshot });
+    });
+    const trackedRequest = request.finally(() => {
+      if (lobbyRefreshInFlight.current === trackedRequest) {
+        lobbyRefreshInFlight.current = null;
+      }
+    });
+    lobbyRefreshInFlight.current = trackedRequest;
+    return trackedRequest;
   }, [activeClient, perform]);
 
-  const refreshRoom = useCallback(async () => {
-    const currentRoom = state.room;
-    if (!currentRoom) return;
-    const snapshot = await perform(() => activeClient.getRoom(currentRoom.roomId));
-    if (snapshot) dispatch({ type: "room-loaded", snapshot });
-  }, [activeClient, perform, state.room]);
+  const refreshRoom = useCallback(() => {
+    const currentRoom = currentRoomRef.current;
+    if (!currentRoom || activeClient.getConnectionState() !== "READY") {
+      return Promise.resolve();
+    }
+    if (roomRefreshInFlight.current) return roomRefreshInFlight.current;
+
+    const request = perform(() => activeClient.getRoom(currentRoom.roomId)).then(
+      (snapshot) => {
+        if (snapshot) dispatch({ type: "room-loaded", snapshot });
+      },
+    );
+    const trackedRequest = request.finally(() => {
+      if (roomRefreshInFlight.current === trackedRequest) {
+        roomRefreshInFlight.current = null;
+      }
+    });
+    roomRefreshInFlight.current = trackedRequest;
+    return trackedRequest;
+  }, [activeClient, perform]);
 
   const createRoom = useCallback(
     async (request: V2CreateRoomRequest) => {
@@ -130,17 +177,52 @@ export function useV2Platform(
     [activeClient, updateRoom],
   );
 
+  const refreshCurrentSnapshot = useCallback(() => {
+    if (currentRoomRef.current) void refreshRoom();
+    else void refreshLobby();
+  }, [refreshLobby, refreshRoom]);
+
   useEffect(() => {
-    void refreshLobby();
-  }, [refreshLobby]);
+    const unsubscribe = activeClient.subscribeConnectionState((nextState) => {
+      handleV2PlatformConnectionState(
+        connectionLifecycleRef.current!,
+        nextState,
+        currentRoomRef.current !== null,
+        {
+          onStateChange: setConnectionState,
+          onConnectionFailed: () => {
+            dispatch({
+              type: "request-failed",
+              message: getV2ErrorMessage(
+                new V2ClientError("SOCKET_UNAVAILABLE", "Socket disconnected"),
+              ),
+            });
+          },
+          refreshLobby: () => { void refreshLobby(); },
+          refreshRoom: () => { void refreshRoom(); },
+        },
+      );
+    });
+    return unsubscribe;
+  }, [activeClient, refreshLobby, refreshRoom]);
+
+  const retry = useCallback(() => {
+    if (activeClient.getConnectionState() !== "READY") {
+      activeClient.retryConnection();
+      return;
+    }
+    refreshCurrentSnapshot();
+  }, [activeClient, refreshCurrentSnapshot]);
 
   return {
     lobby: state.lobby,
     room: state.room,
+    connectionState,
     isBusy,
     errorMessage: state.errorMessage,
     refreshLobby,
     refreshRoom,
+    retry,
     createRoom,
     joinRoom,
     leaveRoom,

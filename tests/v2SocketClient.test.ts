@@ -9,17 +9,59 @@ import {
 import type { V2TransportResponse } from "../client/src/v2/types";
 import {
   initialV2PlatformDataState,
+  isCreateRoomEnabled,
+  handleV2PlatformConnectionState,
   reduceV2PlatformDataState,
+  V2PlatformConnectionLifecycle,
 } from "../client/src/v2/platformState";
 import type { V2LobbySnapshot, V2RoomSnapshot } from "../client/src/v2/types";
 
 class FakeSocket implements V2SocketLike {
   connected = true;
+  connectCalls = 0;
   readonly emitted: Array<{
     event: string;
     payload: unknown;
     acknowledge: (response: unknown) => void;
   }> = [];
+  private readonly listeners = new Map<string, Set<() => void>>();
+  readonly io = {
+    on: (_event: "reconnect_failed", listener: () => void) => {
+      this.addListener("reconnect_failed", listener);
+    },
+    off: (_event: "reconnect_failed", listener: () => void) => {
+      this.removeListener("reconnect_failed", listener);
+    },
+  };
+
+  on(event: "connect" | "disconnect", listener: () => void): this {
+    this.addListener(event, listener);
+    return this;
+  }
+
+  off(event: "connect" | "disconnect", listener: () => void): this {
+    this.removeListener(event, listener);
+    return this;
+  }
+
+  connect(): this {
+    this.connectCalls += 1;
+    return this;
+  }
+
+  fireConnect(): void {
+    this.connected = true;
+    this.fire("connect");
+  }
+
+  fireDisconnect(): void {
+    this.connected = false;
+    this.fire("disconnect");
+  }
+
+  fireReconnectFailed(): void {
+    this.fire("reconnect_failed");
+  }
 
   emit(
     event: string,
@@ -34,6 +76,20 @@ class FakeSocket implements V2SocketLike {
     const request = this.emitted[index];
     if (!request) throw new Error("No request is waiting for a response");
     request.acknowledge(response);
+  }
+
+  private addListener(event: string, listener: () => void): void {
+    const listeners = this.listeners.get(event) ?? new Set<() => void>();
+    listeners.add(listener);
+    this.listeners.set(event, listeners);
+  }
+
+  private removeListener(event: string, listener: () => void): void {
+    this.listeners.get(event)?.delete(listener);
+  }
+
+  private fire(event: string): void {
+    for (const listener of this.listeners.get(event) ?? []) listener();
   }
 }
 
@@ -220,5 +276,203 @@ describe("V2 snapshot-driven view state", () => {
     });
 
     expect(state.lobby).toBe(lobbySnapshot);
+  });
+
+  test("a successful follow-up request clears an earlier connection error", () => {
+    const failed = reduceV2PlatformDataState(initialV2PlatformDataState, {
+      type: "request-failed",
+      message: "Not connected to the server",
+    });
+    const started = reduceV2PlatformDataState(failed, { type: "request-started" });
+    const succeeded = reduceV2PlatformDataState(started, {
+      type: "lobby-loaded",
+      snapshot: lobbySnapshot,
+    });
+
+    expect(succeeded.errorMessage).toBeNull();
+  });
+});
+
+describe("V2 connection readiness and Lobby actions", () => {
+  function watchConnection(
+    socket: FakeSocket,
+    handlers: {
+      refreshLobby: () => void;
+      refreshRoom: () => void;
+      onConnectionFailed: () => void;
+      onStateChange: (state: "CONNECTING" | "READY" | "DISCONNECTED") => void;
+      hasRoom: () => boolean;
+    },
+    client = createV2SocketClient(socket),
+    lifecycle = new V2PlatformConnectionLifecycle(client.getConnectionState()),
+  ) {
+    const unsubscribe = client.subscribeConnectionState((nextState) => {
+      handleV2PlatformConnectionState(lifecycle, nextState, handlers.hasRoom(), {
+        refreshLobby: handlers.refreshLobby,
+        refreshRoom: handlers.refreshRoom,
+        onConnectionFailed: handlers.onConnectionFailed,
+        onStateChange: handlers.onStateChange,
+      });
+    });
+    return { client, lifecycle, unsubscribe };
+  }
+
+  function createHandlers(overrides: Partial<{
+    refreshLobby: () => void;
+    refreshRoom: () => void;
+    onConnectionFailed: () => void;
+    onStateChange: (state: "CONNECTING" | "READY" | "DISCONNECTED") => void;
+    hasRoom: () => boolean;
+  }> = {}) {
+    return {
+      refreshLobby: () => undefined,
+      refreshRoom: () => undefined,
+      onConnectionFailed: () => undefined,
+      onStateChange: () => undefined,
+      hasRoom: () => false,
+      ...overrides,
+    };
+  }
+
+  test("initial connection remains transitional instead of surfacing unavailable", () => {
+    const socket = new FakeSocket();
+    socket.connected = false;
+    const refreshLobby = { calls: 0 };
+    const failures = { calls: 0 };
+    const handlers = createHandlers({
+      refreshLobby: () => { refreshLobby.calls += 1; },
+      onConnectionFailed: () => { failures.calls += 1; },
+    });
+
+    const { client } = watchConnection(socket, handlers);
+
+    expect(client.getConnectionState()).toBe("CONNECTING");
+    expect(refreshLobby.calls).toBe(0);
+    expect(failures.calls).toBe(0);
+    expect(socket.emitted).toHaveLength(0);
+  });
+
+  test("initial Lobby refresh starts automatically when the transport becomes ready", () => {
+    const socket = new FakeSocket();
+    socket.connected = false;
+    const refreshLobby = { calls: 0 };
+    watchConnection(socket, createHandlers({
+      refreshLobby: () => { refreshLobby.calls += 1; },
+    }));
+
+    socket.fireConnect();
+
+    expect(refreshLobby.calls).toBe(1);
+  });
+
+  test("Strict Mode effect replay and duplicate ready notifications do not duplicate initial load", () => {
+    const socket = new FakeSocket();
+    const refreshLobby = { calls: 0 };
+    const handlers = createHandlers({
+      refreshLobby: () => { refreshLobby.calls += 1; },
+    });
+    const client = createV2SocketClient(socket);
+    const lifecycle = new V2PlatformConnectionLifecycle(client.getConnectionState());
+    const first = watchConnection(socket, handlers, client, lifecycle);
+
+    first.unsubscribe();
+    watchConnection(socket, handlers, client, lifecycle);
+    socket.fireConnect();
+
+    expect(refreshLobby.calls).toBe(1);
+  });
+
+  test("terminal initial connect failure surfaces an error only after connecting ends", () => {
+    const socket = new FakeSocket();
+    socket.connected = false;
+    const failures = { calls: 0 };
+    watchConnection(socket, createHandlers({
+      onConnectionFailed: () => { failures.calls += 1; },
+    }));
+
+    expect(failures.calls).toBe(0);
+    socket.fireReconnectFailed();
+    expect(failures.calls).toBe(1);
+  });
+
+  test("a real disconnect after readiness is surfaced and the transport can be retried", () => {
+    const socket = new FakeSocket();
+    const failures = { calls: 0 };
+    const { client } = watchConnection(socket, createHandlers({
+      onConnectionFailed: () => { failures.calls += 1; },
+    }));
+
+    socket.fireDisconnect();
+
+    expect(failures.calls).toBe(1);
+    expect(client.getConnectionState()).toBe("DISCONNECTED");
+    client.retryConnection();
+    expect(socket.connectCalls).toBe(1);
+    expect(client.getConnectionState()).toBe("CONNECTING");
+  });
+
+  test("Create Room requires ready transport, an idle client, and a trimmed name", () => {
+    expect(isCreateRoomEnabled("READY", false, "")).toBe(false);
+    expect(isCreateRoomEnabled("READY", false, "   \t ")).toBe(false);
+    expect(isCreateRoomEnabled("CONNECTING", false, "Friday Table")).toBe(false);
+    expect(isCreateRoomEnabled("DISCONNECTED", false, "Friday Table")).toBe(false);
+    expect(isCreateRoomEnabled("READY", true, "Friday Table")).toBe(false);
+    expect(isCreateRoomEnabled("READY", false, "  Friday Table  ")).toBe(true);
+  });
+
+  test("recovered startup error no longer blocks Create after successful Lobby load", () => {
+    const failed = reduceV2PlatformDataState(initialV2PlatformDataState, {
+      type: "request-failed",
+      message: "Not connected to the server",
+    });
+    const started = reduceV2PlatformDataState(failed, { type: "request-started" });
+    const recovered = reduceV2PlatformDataState(started, {
+      type: "lobby-loaded",
+      snapshot: lobbySnapshot,
+    });
+
+    expect(recovered.errorMessage).toBeNull();
+    expect(isCreateRoomEnabled("READY", false, "Friday Table")).toBe(true);
+  });
+
+  test("reconnection refreshes the current Room snapshot and does not issue a leave", () => {
+    const socket = new FakeSocket();
+    socket.connected = false;
+    const lobbyRefreshes = { calls: 0 };
+    const roomRefreshes = { calls: 0 };
+    const leaveCalls = { calls: 0 };
+    const hasRoom = { current: false };
+    const handlers = createHandlers({
+      refreshLobby: () => { lobbyRefreshes.calls += 1; },
+      refreshRoom: () => { roomRefreshes.calls += 1; },
+      hasRoom: () => hasRoom.current,
+    });
+    watchConnection(socket, handlers);
+
+    socket.fireConnect();
+    hasRoom.current = true;
+    socket.fireDisconnect();
+    socket.fireConnect();
+
+    expect(lobbyRefreshes.calls).toBe(1);
+    expect(roomRefreshes.calls).toBe(1);
+    expect(leaveCalls.calls).toBe(0);
+    expect(socket.emitted).toHaveLength(0);
+  });
+
+  test("reconnection refreshes the Lobby when no Room is open", () => {
+    const socket = new FakeSocket();
+    socket.connected = false;
+    const lobbyRefreshes = { calls: 0 };
+    watchConnection(socket, createHandlers({
+      refreshLobby: () => { lobbyRefreshes.calls += 1; },
+      hasRoom: () => false,
+    }));
+
+    socket.fireConnect();
+    socket.fireDisconnect();
+    socket.fireConnect();
+
+    expect(lobbyRefreshes.calls).toBe(2);
   });
 });

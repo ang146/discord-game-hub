@@ -1,4 +1,5 @@
 import type { V2LobbySnapshot, V2RoomSnapshot } from "./types";
+import type { V2ConnectionState } from "./v2SocketClient";
 
 export type V2PlatformDataState = Readonly<{
   lobby: V2LobbySnapshot | null;
@@ -18,6 +19,75 @@ export const initialV2PlatformDataState: V2PlatformDataState = {
   room: null,
   errorMessage: null,
 };
+
+export type V2PlatformRefreshTarget = "LOBBY" | "ROOM";
+
+export type V2PlatformConnectionEffects = Readonly<{
+  refreshTarget: V2PlatformRefreshTarget | null;
+  connectionFailed: boolean;
+}>;
+
+/** Coordinates first-load and reconnect refreshes without depending on React. */
+export class V2PlatformConnectionLifecycle {
+  private currentState: V2ConnectionState;
+  private initialLobbyRefreshRequested = false;
+  private reportedDisconnected = false;
+
+  constructor(initialState: V2ConnectionState) {
+    this.currentState = initialState;
+  }
+
+  transition(
+    nextState: V2ConnectionState,
+    hasCurrentRoom: boolean,
+  ): V2PlatformConnectionEffects {
+    const previousState = this.currentState;
+    this.currentState = nextState;
+    let refreshTarget: V2PlatformRefreshTarget | null = null;
+    let connectionFailed = false;
+
+    if (nextState === "DISCONNECTED") {
+      if (!this.reportedDisconnected) connectionFailed = true;
+      this.reportedDisconnected = true;
+    } else if (nextState === "READY") {
+      this.reportedDisconnected = false;
+      if (!this.initialLobbyRefreshRequested) {
+        this.initialLobbyRefreshRequested = true;
+        refreshTarget = "LOBBY";
+      } else if (previousState === "DISCONNECTED") {
+        refreshTarget = hasCurrentRoom ? "ROOM" : "LOBBY";
+      }
+    }
+
+    return { refreshTarget, connectionFailed };
+  }
+}
+
+export function handleV2PlatformConnectionState(
+  lifecycle: V2PlatformConnectionLifecycle,
+  nextState: V2ConnectionState,
+  hasCurrentRoom: boolean,
+  actions: Readonly<{
+    onStateChange: (state: V2ConnectionState) => void;
+    onConnectionFailed: () => void;
+    refreshLobby: () => void;
+    refreshRoom: () => void;
+  }>,
+): void {
+  const effects = lifecycle.transition(nextState, hasCurrentRoom);
+  actions.onStateChange(nextState);
+  if (effects.connectionFailed) actions.onConnectionFailed();
+  if (effects.refreshTarget === "LOBBY") actions.refreshLobby();
+  if (effects.refreshTarget === "ROOM") actions.refreshRoom();
+}
+
+export function isCreateRoomEnabled(
+  connectionState: V2ConnectionState,
+  isBusy: boolean,
+  roomName: string,
+): boolean {
+  return connectionState === "READY" && !isBusy && roomName.trim().length > 0;
+}
 
 export function reduceV2PlatformDataState(
   state: V2PlatformDataState,
