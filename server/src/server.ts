@@ -3,12 +3,14 @@ import dotenv from 'dotenv';
 import http from 'http';
 import { Server } from 'socket.io';
 import { createAuthRouter } from './auth';
+import {
+  registerV2SocketSessionAuthentication,
+  resolveV2SocketContext,
+  V2SessionStore,
+} from './auth/session';
 import { registerSocketHandlers } from './socketHandlers';
 import { PlatformApplication } from './platform/application';
-import {
-  registerV2SocketAdapter,
-  unavailableTrustedSocketContext,
-} from './platform/transport/socket';
+import { registerV2SocketAdapter } from './platform/transport/socket';
 
 dotenv.config({ path: '../.env' });
 
@@ -22,15 +24,17 @@ if (!CLIENT_ID || !CLIENT_SECRET) {
 
 const app    = express();
 app.use(express.json());
-app.use(createAuthRouter(CLIENT_ID, CLIENT_SECRET));
+const v2Sessions = new V2SessionStore();
+app.use(createAuthRouter(CLIENT_ID, CLIENT_SECRET, v2Sessions));
 
 const server = http.createServer(app);
 const io     = new Server(server, { cors: { origin: '*' } });
 const platformApplication = new PlatformApplication();
 
+registerV2SocketSessionAuthentication(io, v2Sessions);
 registerSocketHandlers(io);
 registerV2SocketAdapter(io, platformApplication, {
-  resolveTrustedContext: unavailableTrustedSocketContext,
+  resolveTrustedContext: resolveV2SocketContext,
 });
 
 server.listen(PORT, () => {
