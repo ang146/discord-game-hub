@@ -40,8 +40,8 @@ export function V2PlatformPage({ userId, displayName }: Props) {
           <button
             type="button"
             className={styles.dismissButton}
-            onClick={platform.room ? platform.refreshRoom : platform.refreshLobby}
-            disabled={platform.isBusy}
+            onClick={platform.retry}
+            disabled={platform.isBusy || platform.connectionState === "CONNECTING"}
           >
             Retry
           </button>
@@ -63,6 +63,7 @@ export function V2PlatformPage({ userId, displayName }: Props) {
       ) : (
         <V2LobbyView
           lobby={platform.lobby}
+          connectionState={platform.connectionState}
           hasError={platform.errorMessage !== null}
           isBusy={platform.isBusy}
           roomName={roomName}

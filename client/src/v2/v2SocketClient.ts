@@ -14,12 +14,21 @@ export { V2_SOCKET_EVENTS as V2_CLIENT_EVENTS };
 
 export interface V2SocketLike {
   readonly connected: boolean;
+  on(event: "connect" | "disconnect", listener: () => void): unknown;
+  off(event: "connect" | "disconnect", listener: () => void): unknown;
+  readonly io: Readonly<{
+    on(event: "reconnect_failed", listener: () => void): unknown;
+    off(event: "reconnect_failed", listener: () => void): unknown;
+  }>;
+  connect(): unknown;
   emit(
     event: string,
     payload: unknown,
     acknowledge: (response: unknown) => void,
   ): unknown;
 }
+
+export type V2ConnectionState = "CONNECTING" | "READY" | "DISCONNECTED";
 
 export class V2ClientError extends Error {
   readonly code: V2TransportErrorCode;
@@ -35,6 +44,11 @@ export class V2ClientError extends Error {
 }
 
 export interface V2SocketClient {
+  getConnectionState(): V2ConnectionState;
+  subscribeConnectionState(
+    listener: (state: V2ConnectionState) => void,
+  ): () => void;
+  retryConnection(): void;
   listRooms(): Promise<V2LobbySnapshot>;
   getRoom(roomId: string): Promise<V2RoomSnapshot>;
   createRoom(request: V2CreateRoomRequest): Promise<V2RoomSnapshot>;
@@ -69,7 +83,70 @@ const TRANSPORT_ERROR_CODES = new Set<V2TransportErrorCode>([
 export function createV2SocketClient(
   socket: V2SocketLike,
 ): V2SocketClient {
+  let connectionState: V2ConnectionState = socket.connected ? "READY" : "CONNECTING";
+  let hasConnected = socket.connected;
+  let isListening = false;
+  const connectionListeners = new Set<(state: V2ConnectionState) => void>();
+
+  const publishConnectionState = (nextState: V2ConnectionState) => {
+    if (connectionState === nextState) return;
+    connectionState = nextState;
+    for (const listener of connectionListeners) listener(connectionState);
+  };
+  const onConnect = () => {
+    hasConnected = true;
+    publishConnectionState("READY");
+  };
+  const onDisconnect = () => {
+    publishConnectionState(hasConnected ? "DISCONNECTED" : "CONNECTING");
+  };
+  const onReconnectFailed = () => publishConnectionState("DISCONNECTED");
+
+  const attachConnectionListeners = () => {
+    if (isListening) return;
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.io.on("reconnect_failed", onReconnectFailed);
+    isListening = true;
+  };
+  const detachConnectionListeners = () => {
+    if (!isListening) return;
+    socket.off("connect", onConnect);
+    socket.off("disconnect", onDisconnect);
+    socket.io.off("reconnect_failed", onReconnectFailed);
+    isListening = false;
+  };
+
   return {
+    getConnectionState: () => {
+      if (socket.connected) {
+        hasConnected = true;
+        connectionState = "READY";
+      } else if (connectionState === "READY") {
+        connectionState = "DISCONNECTED";
+      }
+      return connectionState;
+    },
+    subscribeConnectionState: (listener) => {
+      attachConnectionListeners();
+      if (socket.connected) {
+        hasConnected = true;
+        publishConnectionState("READY");
+      } else if (connectionState === "READY") {
+        publishConnectionState("DISCONNECTED");
+      }
+      connectionListeners.add(listener);
+      listener(connectionState);
+      return () => {
+        connectionListeners.delete(listener);
+        if (connectionListeners.size === 0) detachConnectionListeners();
+      };
+    },
+    retryConnection: () => {
+      if (socket.connected) return;
+      publishConnectionState("CONNECTING");
+      socket.connect();
+    },
     listRooms: () => request(socket, V2_SOCKET_EVENTS.LIST_ROOMS, {}, "Could not load Rooms"),
     getRoom: (roomId) =>
       request(socket, V2_SOCKET_EVENTS.GET_ROOM, { roomId }, "Could not load Room"),

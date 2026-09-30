@@ -1,9 +1,12 @@
 import type { FormEvent } from "react";
 import type { V2LobbySnapshot } from "./types";
+import { isCreateRoomEnabled } from "./platformState";
+import type { V2ConnectionState } from "./v2SocketClient";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
   lobby: V2LobbySnapshot | null;
+  connectionState: V2ConnectionState;
   hasError: boolean;
   isBusy: boolean;
   roomName: string;
@@ -16,6 +19,7 @@ type Props = Readonly<{
 
 export function V2LobbyView({
   lobby,
+  connectionState,
   hasError,
   isBusy,
   roomName,
@@ -42,7 +46,7 @@ export function V2LobbyView({
           type="button"
           className={styles.secondaryButton}
           onClick={() => void onRefresh()}
-          disabled={isBusy}
+          disabled={isBusy || connectionState !== "READY"}
         >
           {isBusy ? "Loading…" : "Refresh Rooms"}
         </button>
@@ -75,7 +79,7 @@ export function V2LobbyView({
         <button
           className={styles.primaryButton}
           type="submit"
-          disabled={isBusy || roomName.trim().length === 0}
+          disabled={!isCreateRoomEnabled(connectionState, isBusy, roomName)}
         >
           Create Room
         </button>
@@ -100,7 +104,11 @@ export function V2LobbyView({
           <div className={styles.emptyState}>
             <span className={styles.emptyIcon}>⌕</span>
             <h4>Loading guild Rooms</h4>
-            <p>Room listings will appear when the server responds.</p>
+            <p>
+              {connectionState === "CONNECTING"
+                ? "Connecting to server…"
+                : "Room listings will appear when the server responds."}
+            </p>
           </div>
         ) : lobby.rooms.length === 0 ? (
           <div className={styles.emptyState}>
@@ -133,7 +141,7 @@ export function V2LobbyView({
                     type="button"
                     className={styles.primaryButton}
                     onClick={() => void onJoin(room.roomId)}
-                    disabled={isBusy}
+                    disabled={isBusy || connectionState !== "READY"}
                   >
                     Join
                   </button>
@@ -141,7 +149,7 @@ export function V2LobbyView({
                     type="button"
                     className={styles.secondaryButton}
                     onClick={() => void onSpectate(room.roomId)}
-                    disabled={isBusy}
+                    disabled={isBusy || connectionState !== "READY"}
                   >
                     Spectate
                   </button>
