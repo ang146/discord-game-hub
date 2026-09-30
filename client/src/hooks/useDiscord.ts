@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DiscordSDK } from '@discord/embedded-app-sdk';
+import { setV2SocketSessionToken } from '../lib/socket';
 
 export type DiscordAuthState =
   | { status: 'loading' }
@@ -38,7 +39,7 @@ export function useDiscord(): DiscordAuthState {
         const res = await fetch('/api/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({ code, guildId: discordSdk.guildId }),
         });
 
         if (!res.ok) {
@@ -46,10 +47,18 @@ export function useDiscord(): DiscordAuthState {
           throw new Error(`Token exchange failed (${res.status}): ${body}`);
         }
 
-        const { access_token } = (await res.json()) as { access_token: string };
+        const { access_token, v2_session_token } = (await res.json()) as {
+          access_token: string;
+          v2_session_token: string;
+        };
+        if (!access_token || !v2_session_token) {
+          throw new Error('Discord authentication did not return a server session');
+        }
 
         const auth = await discordSdk.commands.authenticate({ access_token });
         if (!auth) throw new Error('Authentication returned null');
+
+        setV2SocketSessionToken(v2_session_token);
 
         const userId = auth.user.id;
         const displayName = auth.user.global_name ?? auth.user.username;
