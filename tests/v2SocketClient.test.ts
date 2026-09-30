@@ -1,0 +1,224 @@
+import { describe, expect, test } from "vitest";
+import { V2_SOCKET_EVENTS } from "../shared/v2SocketEvents";
+import {
+  createV2SocketClient,
+  getV2ErrorMessage,
+  V2ClientError,
+  type V2SocketLike,
+} from "../client/src/v2/v2SocketClient";
+import type { V2TransportResponse } from "../client/src/v2/types";
+import {
+  initialV2PlatformDataState,
+  reduceV2PlatformDataState,
+} from "../client/src/v2/platformState";
+import type { V2LobbySnapshot, V2RoomSnapshot } from "../client/src/v2/types";
+
+class FakeSocket implements V2SocketLike {
+  connected = true;
+  readonly emitted: Array<{
+    event: string;
+    payload: unknown;
+    acknowledge: (response: unknown) => void;
+  }> = [];
+
+  emit(
+    event: string,
+    payload: unknown,
+    acknowledge: (response: unknown) => void,
+  ): this {
+    this.emitted.push({ event, payload, acknowledge });
+    return this;
+  }
+
+  respond<T>(response: V2TransportResponse<T>, index = this.emitted.length - 1): void {
+    const request = this.emitted[index];
+    if (!request) throw new Error("No request is waiting for a response");
+    request.acknowledge(response);
+  }
+}
+
+const lobbySnapshot: V2LobbySnapshot = {
+  guildId: "guild-a",
+  rooms: [],
+};
+
+const roomSnapshot: V2RoomSnapshot = {
+  roomId: "room-1",
+  name: "Friday Table",
+  status: "WAITING",
+  hostUserId: "host",
+  selectedGame: {
+    gameId: "big-two",
+    displayName: "Big Two",
+    minHumanPlayers: 1,
+    maxPlayers: 4,
+  },
+  preGameConfiguration: {},
+  members: [],
+  seats: [],
+  spectators: [],
+  readyUserIds: [],
+  canStart: false,
+  hasActiveGame: false,
+  activeGameGameId: null,
+};
+
+describe("V2 client transport API", () => {
+  test("uses the shared event contract and omits client identity fields", async () => {
+    const socket = new FakeSocket();
+    const client = createV2SocketClient(socket);
+    const result = client.listRooms();
+
+    expect(socket.emitted[0]).toMatchObject({
+      event: V2_SOCKET_EVENTS.LIST_ROOMS,
+      payload: {},
+    });
+    expect(socket.emitted[0].payload).not.toHaveProperty("userId");
+    expect(socket.emitted[0].payload).not.toHaveProperty("guildId");
+    socket.respond({ ok: true, data: { guildId: "guild-a", rooms: [] } });
+    await expect(result).resolves.toEqual({ guildId: "guild-a", rooms: [] });
+  });
+
+  test("createRoom and joinRoom send operation-only payloads", async () => {
+    const socket = new FakeSocket();
+    const client = createV2SocketClient(socket);
+    const created = client.createRoom({ roomId: "r-1", roomName: "Friday" });
+    socket.respond({ ok: true, data: { roomId: "r-1" } });
+    await created;
+    const joined = client.joinRoom("r-1", "AUTO_SEAT");
+    socket.respond({ ok: true, data: { roomId: "r-1" } });
+    await joined;
+    const spectated = client.joinRoom("r-2", "SPECTATE");
+
+    expect(socket.emitted.map(({ event, payload }) => ({ event, payload }))).toEqual([
+      {
+        event: V2_SOCKET_EVENTS.CREATE_ROOM,
+        payload: { roomId: "r-1", roomName: "Friday" },
+      },
+      {
+        event: V2_SOCKET_EVENTS.JOIN_ROOM,
+        payload: { roomId: "r-1", preference: "AUTO_SEAT" },
+      },
+      {
+        event: V2_SOCKET_EVENTS.JOIN_ROOM,
+        payload: { roomId: "r-2", preference: "SPECTATE" },
+      },
+    ]);
+    socket.respond({ ok: true, data: { roomId: "r-2" } });
+    await spectated;
+  });
+
+  test("exposes all supported operations through the transport wrapper", async () => {
+    const socket = new FakeSocket();
+    const client = createV2SocketClient(socket);
+    const operations = [
+      client.getRoom("r-1"),
+      client.leaveRoom("r-1"),
+      client.takeSeat("r-1"),
+      client.becomeSpectator("r-1"),
+      client.setReady("r-1", true),
+      client.transferHost("r-1", "member-2"),
+      client.changeSelectedGame("r-1", "big-two"),
+      client.updatePreGameConfig("r-1", { options: { table: "green" } }),
+    ];
+
+    expect(socket.emitted.map(({ event }) => event)).toEqual([
+      V2_SOCKET_EVENTS.GET_ROOM,
+      V2_SOCKET_EVENTS.LEAVE_ROOM,
+      V2_SOCKET_EVENTS.TAKE_SEAT,
+      V2_SOCKET_EVENTS.BECOME_SPECTATOR,
+      V2_SOCKET_EVENTS.SET_READY,
+      V2_SOCKET_EVENTS.TRANSFER_HOST,
+      V2_SOCKET_EVENTS.CHANGE_SELECTED_GAME,
+      V2_SOCKET_EVENTS.UPDATE_PRE_GAME_CONFIG,
+    ]);
+
+    for (const request of socket.emitted) {
+      request.acknowledge({ ok: true, data: {} });
+    }
+    await Promise.all(operations);
+  });
+
+  test("preserves stable application error codes", async () => {
+    const socket = new FakeSocket();
+    const client = createV2SocketClient(socket);
+    const request = client.getRoom("missing");
+    socket.respond({
+      ok: false,
+      error: { code: "ROOM_NOT_FOUND", message: "internal detail" },
+    });
+
+    await expect(request).rejects.toMatchObject({ code: "ROOM_NOT_FOUND" });
+  });
+
+  test("rejects requests while disconnected and maps the state to a user-safe message", async () => {
+    const socket = new FakeSocket();
+    socket.connected = false;
+    const client = createV2SocketClient(socket);
+
+    await expect(client.listRooms()).rejects.toMatchObject({
+      code: "SOCKET_UNAVAILABLE",
+    });
+    expect(socket.emitted).toHaveLength(0);
+    expect(
+      getV2ErrorMessage(new V2ClientError("AUTHENTICATION_REQUIRED", "secret")),
+    ).toContain("server verified Discord identity");
+  });
+
+  test("does not expose server message text in user-facing error mapping", () => {
+    const message = getV2ErrorMessage(
+      new V2ClientError("INTERNAL_ERROR", "private stack and database detail"),
+    );
+    expect(message).not.toContain("private stack");
+    expect(message).not.toContain("database");
+  });
+});
+
+describe("V2 snapshot-driven view state", () => {
+  test("create or join response snapshot enters Room view as returned", () => {
+    const state = reduceV2PlatformDataState(initialV2PlatformDataState, {
+      type: "room-loaded",
+      snapshot: roomSnapshot,
+    });
+
+    expect(state.room).toBe(roomSnapshot);
+  });
+
+  test("server response replaces the current ready state snapshot", () => {
+    const updatedRoom = { ...roomSnapshot, canStart: true };
+    const current = { ...initialV2PlatformDataState, room: roomSnapshot };
+    const state = reduceV2PlatformDataState(current, {
+      type: "room-loaded",
+      snapshot: updatedRoom,
+    });
+
+    expect(state.room?.canStart).toBe(true);
+  });
+
+  test("successful explicit leave clears Room and returns to Lobby state", () => {
+    const current = { ...initialV2PlatformDataState, room: roomSnapshot };
+    const state = reduceV2PlatformDataState(current, { type: "room-left" });
+
+    expect(state.room).toBeNull();
+  });
+
+  test("failed operation preserves the current Room snapshot", () => {
+    const current = { ...initialV2PlatformDataState, room: roomSnapshot };
+    const state = reduceV2PlatformDataState(current, {
+      type: "request-failed",
+      message: "Leave was rejected",
+    });
+
+    expect(state.room).toBe(roomSnapshot);
+    expect(state.errorMessage).toBe("Leave was rejected");
+  });
+
+  test("Lobby results are kept as server snapshots", () => {
+    const state = reduceV2PlatformDataState(initialV2PlatformDataState, {
+      type: "lobby-loaded",
+      snapshot: lobbySnapshot,
+    });
+
+    expect(state.lobby).toBe(lobbySnapshot);
+  });
+});

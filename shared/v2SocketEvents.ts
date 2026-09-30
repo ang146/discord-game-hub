@@ -1,0 +1,16 @@
+export const V2_SOCKET_EVENTS = Object.freeze({
+  LIST_ROOMS: "v2:lobby:list",
+  CREATE_ROOM: "v2:room:create",
+  GET_ROOM: "v2:room:get",
+  JOIN_ROOM: "v2:room:join",
+  LEAVE_ROOM: "v2:room:leave",
+  TAKE_SEAT: "v2:room:take-seat",
+  BECOME_SPECTATOR: "v2:room:spectate",
+  SET_READY: "v2:room:set-ready",
+  TRANSFER_HOST: "v2:room:transfer-host",
+  CHANGE_SELECTED_GAME: "v2:room:change-game",
+  UPDATE_PRE_GAME_CONFIG: "v2:room:update-config",
+} as const);
+
+export type V2SocketEventName =
+  (typeof V2_SOCKET_EVENTS)[keyof typeof V2_SOCKET_EVENTS];
