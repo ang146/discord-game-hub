@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { validatePlay } from "../../../shared/cardLogic";
 import type { BotLevel, Card, PlayedTurn, Player } from "../../../shared/types";
 import type { BigTwoRequest, BigTwoSnapshot } from "../../../shared/v2BigTwo";
-import { calcBotMove, type BotMove } from "../botLogic";
+import { calcBotMove, type BotContext, type BotMove } from "../botLogic";
+import { search } from "../botSearch";
 import { deal } from "../deal";
 import type { GameRuntime, Room } from "./domain";
 
@@ -25,6 +26,8 @@ export class BigTwoGame implements GameRuntime {
   private rosterChanged = false;
   private nextRoundAt: number | null = null;
   private botAt: number | null = null;
+  private pending?: NodeJS.Immediate;
+  private suggestion?: BotMove;
 
   constructor(
     private readonly room: Room,
@@ -77,8 +80,37 @@ export class BigTwoGame implements GameRuntime {
   }
 
   private scheduleBot(): void {
-    this.botAt = !this.intermission && this.players[this.current].type === "bot"
-      ? Date.now() + 1_200 : null;
+    this.cancelSearch();
+    this.botAt = null;
+    const player = this.players[this.current];
+    if (this.intermission || player.type !== "bot") return;
+    this.botAt = Date.now() + 1_200;
+    if (player.level !== "professional") return;
+    const ctx = this.botContext(player.level);
+    const simulation = search(ctx);
+    if (!simulation) return;
+    // Work during the existing thinking delay, yielding between small batches.
+    const batch = () => {
+      this.pending = undefined;
+      const more = simulation.batch();
+      this.suggestion = simulation.best();
+      if (more) this.pending = setImmediate(batch);
+    };
+    this.pending = setImmediate(batch);
+  }
+
+  cancelSearch(): void {
+    clearImmediate(this.pending);
+    this.pending = undefined;
+    this.suggestion = undefined;
+  }
+
+  private botContext(level: BotLevel): BotContext {
+    return {
+      hand: this.hands[this.current], lastPlayed: this.previous, isFirstTurn: this.first,
+      level, actorSeat: this.current, turnOrder: this.counts(),
+      passes: this.previous ? this.passes : 0, centerPile: this.history,
+    };
   }
 
   onSeatChange(): void {
@@ -152,11 +184,8 @@ export class BigTwoGame implements GameRuntime {
     const player = this.players[this.current];
     if (player.type !== "bot") return;
     const hand = this.hands[this.current];
-    const move = calcBotMove({
-      hand, lastPlayed: this.previous, isFirstTurn: this.first,
-      level: player.level, actorSeat: this.current, turnOrder: this.counts(),
-      passes: this.previous ? this.passes : 0, centerPile: this.history,
-    });
+    const move = this.suggestion ?? calcBotMove(this.botContext(
+      player.level === "professional" ? "hard" : player.level));
     if (!this.move(move)) {
       // A rejected strategy suggestion must never stall the table.
       const lead = this.first ? hand.find(c => c.rank === "3" && c.suit === "♦")! : hand[0];

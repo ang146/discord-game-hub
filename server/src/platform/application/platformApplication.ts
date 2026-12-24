@@ -74,6 +74,9 @@ export class PlatformApplication {
   }
 
   dispose(): void {
+    for (const room of this.timers.keys()) {
+      if (room.activeGame instanceof BigTwoGame) room.activeGame.cancelSearch();
+    }
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
     this.listeners.clear();
@@ -113,7 +116,10 @@ export class PlatformApplication {
   private changed(guildId: string, room: Room, viewerId?: string): RoomSnapshot {
     clearTimeout(this.timers.get(room));
     this.timers.delete(room);
-    if (room.activeGame && !room.seatedMembers.length) room.endGame();
+    if (room.activeGame && !room.seatedMembers.length) {
+      if (room.activeGame instanceof BigTwoGame) room.activeGame.cancelSearch();
+      room.endGame();
+    }
     room.updateCountdown(Date.now(), room.selectedGame.gameId === BIG_TWO_GAME_DEFINITION.gameId);
     const deadline = room.activeGame instanceof BigTwoGame ? room.activeGame.deadline : room.startsAt;
     if (deadline !== null && !room.isEmpty) {
