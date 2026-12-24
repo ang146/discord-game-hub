@@ -1,3 +1,4 @@
+import { V2Avatar } from "./V2Avatar";
 import { BOT_LEVELS, type BigTwoAction } from "../../../shared/v2BigTwo";
 import { Countdown, V2BigTwo } from "./V2BigTwo";
 import { useState } from "react";
@@ -78,9 +79,7 @@ export function V2RoomView({
         <ul className={styles.spectatorList}>
           {room.spectators.map((member) => (
             <li key={member.userId}>
-              <span className={styles.spectatorAvatar} aria-hidden="true">
-                {member.displayName.slice(0, 1).toUpperCase()}
-              </span>
+              <V2Avatar className={styles.spectatorAvatar} displayName={member.displayName} src={member.avatarUrl} />
               <span className={styles.spectatorName}>
                 {member.displayName}{member.userId === userId ? " · You" : ""}{member.disconnected ? " · Offline" : ""}
               </span>

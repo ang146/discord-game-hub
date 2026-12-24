@@ -19,6 +19,8 @@ import {
 } from '../server/src/platform/transport/socket';
 
 const DISCORD_USER_ID = '111111111111111111';
+const AVATAR_HASH = 'a_0123456789abcdef0123456789abcdef';
+const AVATAR_PATH = `/api/avatars/${DISCORD_USER_ID}/${AVATAR_HASH}.png`;
 const GUILD_ID = '222222222222222222';
 const DISCORD_ACCESS_TOKEN = 'discord-access-token-for-sdk';
 
@@ -78,7 +80,7 @@ function discordFetch(options: Readonly<{ guilds: readonly string[] }>) {
         id: DISCORD_USER_ID,
         username: 'verified-discord-user',
         global_name: 'Verified User',
-        avatar: 'a_1234',
+        avatar: AVATAR_HASH,
       });
     }
     if (url.startsWith('https://discord.com/api/users/@me/guilds')) {
@@ -170,7 +172,7 @@ describe('Discord OAuth to V2 Socket.IO authentication', () => {
       userId: DISCORD_USER_ID,
       guildId: GUILD_ID,
       displayName: 'Verified User',
-      avatarUrl: `https://cdn.discordapp.com/avatars/${DISCORD_USER_ID}/a_1234.png?size=128`,
+      avatarUrl: AVATAR_PATH,
     });
     expect(discordApi).toHaveBeenCalledTimes(3);
     expect(String(discordApi.mock.calls[0][1]?.body)).toContain('server-only-client-secret');
@@ -246,7 +248,7 @@ describe('V2 socket session binding', () => {
       userId: DISCORD_USER_ID,
       guildId: GUILD_ID,
       displayName: 'Verified User',
-      avatarUrl: `https://cdn.discordapp.com/avatars/${DISCORD_USER_ID}/a_1234.png?size=128`,
+      avatarUrl: AVATAR_PATH,
     });
     const response = socket.request<LobbySnapshot>(V2_SOCKET_EVENTS.LIST_ROOMS, {});
     expect(requireSuccess(response)).toEqual({ guildId: GUILD_ID, rooms: [] });
@@ -333,4 +335,24 @@ describe('V2 socket session binding', () => {
     expect(resolveV2SocketContext(reconnectedSocket as unknown as Socket)?.userId)
       .toBe(DISCORD_USER_ID);
   });
+});
+
+test("avatar requests stay on Discord's PNG endpoint without forwarding credentials", async () => {
+  const cdn = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+    new Response("image", { headers: { "Content-Type": "image/png" } }));
+  const app = express();
+  app.use(createAuthRouter('client', 'secret', new V2SessionStore(), { fetch: cdn }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  try {
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const response = await fetch(base + AVATAR_PATH, { headers: { authorization: "private" } });
+    expect(await response.text()).toBe("image");
+    expect(cdn.mock.calls[0][0]).toBe(`https://cdn.discordapp.com/avatars/${DISCORD_USER_ID}/${AVATAR_HASH}.png?size=128`);
+    expect(cdn.mock.calls[0][1]?.headers).toBeUndefined();
+    expect((await fetch(base + AVATAR_PATH.replace(AVATAR_HASH, "invalid"))).status).toBe(404);
+    expect(cdn).toHaveBeenCalledTimes(1);
+  } finally {
+    server.close();
+  }
 });

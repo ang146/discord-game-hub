@@ -101,8 +101,8 @@
 .avatar img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
 .player[aria-current="true"] .avatar { border-color: var(--mint); }
 .player strong { overflow-wrap: anywhere; }
-.player span { display: block; font-size: 0.9em; color: #bad0e7; }
-.player[aria-current="true"] span { color: var(--mint); }
+.player > div span { display: block; font-size: 0.9em; color: #bad0e7; }
+.player[aria-current="true"] > div span { color: var(--mint); }
 .player small {
   position: absolute;
   top: calc(100% + 0.5em);

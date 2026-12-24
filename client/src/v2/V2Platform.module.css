@@ -645,6 +645,13 @@
   font-size: 12px;
 }
 
+.avatarCircle img, .spectatorAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
 .memberName {
   max-width: 130px;
   overflow: hidden;

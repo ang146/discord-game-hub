@@ -1,3 +1,4 @@
+import { V2Avatar } from "./V2Avatar";
 import { useEffect, useState } from "react";
 import { Card } from "../components/game/Card";
 import { RANKS, SUITS, isError, parseCombo, sortCards, validatePlay, type Card as PlayingCard } from "../types";
@@ -71,10 +72,7 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onPlay, onSpectate,
               </div>
             )}
             <div className={styles.player} aria-current={!finished && player.userId === game.currentTurn}>
-              <div className={styles.avatar} aria-hidden="true">
-                {player.displayName.slice(0, 1).toUpperCase()}
-                {avatar && <img src={avatar} alt="" onError={event => { event.currentTarget.hidden = true; }} />}
-              </div>
+              <V2Avatar className={styles.avatar} displayName={player.displayName} src={avatar} />
               <div>
                 <strong title={player.displayName}>{index === self ? "You" : player.displayName}</strong>
                 <span>{count} {count === 1 ? "card" : "cards"}</span>

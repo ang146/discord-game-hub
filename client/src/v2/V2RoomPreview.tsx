@@ -1,3 +1,4 @@
+import { V2Avatar } from "./V2Avatar";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
 import styles from "./V2Platform.module.css";
@@ -30,9 +31,7 @@ export function V2RoomPreview({ room, currentUserId, currentSeatActions }: Props
                 role="group"
                 aria-label={`${member.displayName}'s seat`}
               >
-                <span className={styles.avatarCircle} aria-hidden="true">
-                  {member.displayName.slice(0, 1).toUpperCase()}
-                </span>
+                <V2Avatar className={styles.avatarCircle} displayName={member.displayName} src={member.avatarUrl} />
                 <span className={styles.memberName}>
                   {member.displayName}{member.userId === currentUserId ? " · You" : ""}
                 </span>

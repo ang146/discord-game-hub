@@ -16,6 +16,7 @@ export type GameDefinitionSnapshot = Readonly<{
 export type RoomMemberSnapshot = Readonly<{
   userId: string;
   displayName: string;
+  avatarUrl?: string;
   role: "SEATED_PLAYER" | "SPECTATOR";
   seatNumber: number | null;
   ready: boolean;
@@ -138,6 +139,7 @@ function toMemberSnapshot(room: Room, member: RoomMember): RoomMemberSnapshot {
   return {
     userId: member.memberId,
     displayName: member.displayName,
+    ...(member.avatarUrl && { avatarUrl: member.avatarUrl }),
     role: member.role,
     seatNumber: member.seatNumber,
     ready: room.isReady(member.memberId),
