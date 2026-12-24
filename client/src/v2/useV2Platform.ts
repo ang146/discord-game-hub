@@ -1,4 +1,5 @@
 import type { BigTwoAction } from "../../../shared/v2BigTwo";
+import type { BotLevel } from "../../../shared/types";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   getV2ErrorMessage,
@@ -29,7 +30,7 @@ export type V2PlatformState = Readonly<{
   errorMessage: string | null;
   refreshLobby: () => Promise<void>;
   play: (action: BigTwoAction) => Promise<void>;
-  setBotLevel: (level: string) => Promise<void>;
+  setBotLevel: (level: BotLevel) => Promise<void>;
   retry: () => void;
   createRoom: (request: V2CreateRoomRequest) => Promise<void>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;

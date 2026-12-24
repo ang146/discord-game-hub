@@ -94,7 +94,12 @@ export type RoomState = {
   lastWinnerUserId: string | null;
 };
 
-export type BotLevel = "easy" | "normal" | "hard" | "professional";
+export const BOT_LEVELS = ["easy", "normal", "hard"] as const;
+export type BotLevel = typeof BOT_LEVELS[number];
+
+export function isBotLevel(value: unknown): value is BotLevel {
+  return BOT_LEVELS.some(level => level === value);
+}
 
 // ─── Socket payloads ─────────────────────────────────────────────────────────
 

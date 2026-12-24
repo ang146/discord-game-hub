@@ -4,7 +4,7 @@ import { PlayerPresenceManager } from "../server/src/platform/application/player
 import { calcBotMove } from "../server/src/botLogic";
 import * as botSearch from "../server/src/botSearch";
 import { validatePlay } from "../shared/cardLogic";
-import { BIG_TWO_GAME_ID, type BigTwoRequest, type BigTwoSnapshot } from "../shared/v2BigTwo";
+import { BIG_TWO_GAME_ID, BOT_LEVELS, type BigTwoRequest, type BigTwoSnapshot } from "../shared/v2BigTwo";
 
 const host = { guildId: "guild", roomId: "table", userId: "alice", displayName: "Alice" };
 const guest = { ...host, userId: "bob", displayName: "Bob", preference: "AUTO_SEAT" } as const;
@@ -79,6 +79,16 @@ test("Big Two rejects invalid bot settings and defaults to Easy", () => {
   expect(() => app.updatePreGameConfig({ ...host, configuration: { botsEnabled: false } }))
     .toThrow("Invalid bot setting");
   expect(start().players[1]).toMatchObject({ type: "bot", level: "easy" });
+});
+
+test("a stale professional request is rejected without changing the level or countdown", () => {
+  app.updatePreGameConfig({ ...host, configuration: { botLevel: "normal" } });
+  const before = app.setReady({ ...host, ready: true });
+  expect(() => app.updatePreGameConfig({ ...host, configuration: { botLevel: "professional" } }))
+    .toThrow("Invalid bot setting");
+  expect(app.getRoom(host)).toMatchObject({
+    startsAt: before.startsAt, readyUserIds: [host.userId], preGameConfiguration: { botLevel: "normal" },
+  });
 });
 
 test("direct dispatch validates the Big Two envelope before changing game state", () => {
@@ -197,7 +207,7 @@ test("four private hands, opening, ownership, turn replay, three passes and free
   expect(() => bigTwo({ ...opening, cards: [free.hand[0]] })).toThrow();
 });
 
-test.each(["easy", "normal", "hard", "professional"])("%s bots finish a legal round and preserve winner priority", botLevel => {
+test.each(BOT_LEVELS)("%s bots finish a legal round and preserve winner priority", botLevel => {
   app.updatePreGameConfig({ ...host, configuration: { botLevel } });
   const game = start();
   expect(game.players.filter(p => p.type === "bot")).toHaveLength(3);
@@ -212,8 +222,34 @@ test.each(["easy", "normal", "hard", "professional"])("%s bots finish a legal ro
   });
 });
 
-test("Professional preserves a reserved hand through reconnect and finishes before the final leave", () => {
-  app.updatePreGameConfig({ ...host, configuration: { botLevel: "professional" } });
+test.each(["normal", "hard"])("%s uses its mapped strategy within the same bot delay", botLevel => {
+  app.updatePreGameConfig({ ...host, configuration: { botLevel } });
+  const random = vi.spyOn(Math, "random").mockImplementation(botSearch.seededRandom(243));
+  const search = vi.spyOn(botSearch, "search");
+  try {
+    const game = start();
+    expect(game.currentTurn).toBe("bot-1");
+    const simulation = search.mock.results[0]?.value;
+    if (botLevel === "hard") {
+      expect(simulation.completed()).toBe(0);
+    } else {
+      expect(search).not.toHaveBeenCalled();
+    }
+    vi.advanceTimersByTime(1199);
+    expect(app.getRoom(host).game?.turn).toBe(0);
+    if (botLevel === "hard") expect(simulation.completed()).toBe(96);
+    vi.advanceTimersByTime(1);
+    const played = app.getRoom(host).game!.centerPile[0].cards;
+    expect(played.map(card => card.rank)).toEqual(botLevel === "hard"
+      ? ["3", "4", "5", "6", "7"] : ["A", "2", "3", "4", "5"]);
+  } finally {
+    search.mockRestore();
+    random.mockRestore();
+  }
+});
+
+test("Hard preserves a reserved hand through reconnect and finishes before the final leave", () => {
+  app.updatePreGameConfig({ ...host, configuration: { botLevel: "hard" } });
   const disconnect = presence.connect(host, "first");
   const initial = start();
   disconnect();
@@ -225,8 +261,8 @@ test("Professional preserves a reserved hand through reconnect and finishes befo
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test.each(["leave", "dispose"])("Professional receives only public state and its own hand, cancels on %s", stop => {
-  app.updatePreGameConfig({ ...host, configuration: { botLevel: "professional" } });
+test.each(["leave", "dispose"])("Hard receives only public state and its own hand, cancels on %s", stop => {
+  app.updatePreGameConfig({ ...host, configuration: { botLevel: "hard" } });
   const random = vi.spyOn(Math, "random").mockImplementation(botSearch.seededRandom(243));
   const search = vi.spyOn(botSearch, "search");
   try {
@@ -234,7 +270,7 @@ test.each(["leave", "dispose"])("Professional receives only public state and its
     expect(game.currentTurn).toBe("bot-1");
     const [ctx] = search.mock.calls[0];
     expect(ctx).toEqual({
-      level: "professional", actorSeat: 1, passes: 0, isFirstTurn: true,
+      level: "hard", actorSeat: 1, passes: 0, isFirstTurn: true,
       turnOrder: game.playerCardCounts, centerPile: [], lastPlayed: null, hand: expect.any(Array),
     });
     expect(ctx.hand).toHaveLength(13);

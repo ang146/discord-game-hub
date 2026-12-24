@@ -7,7 +7,7 @@ import type {
   PlayCardsPayload,
   VoteChoice,
 } from "../../shared/types";
-import { GAME_MAX_PLAYERS } from "../../shared/types";
+import { GAME_MAX_PLAYERS, isBotLevel } from "../../shared/types";
 import { validatePlay } from "../../shared/cardLogic";
 import {
   rooms,
@@ -138,11 +138,11 @@ export function registerSocketHandlers(io: Server): void {
       "room:set-bot-level",
       (payload: {
         roomId: string;
-        level: import("../../shared/types").BotLevel;
+        level: unknown;
       }) => {
         const { roomId, level } = payload;
         const room = rooms.get(roomId);
-        if (!room || room.hostUserId !== socket.data.userId) return;
+        if (!room || room.hostUserId !== socket.data.userId || !isBotLevel(level)) return;
         room.botLevel = level;
         broadcast(io, roomId);
       },

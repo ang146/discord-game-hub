@@ -8,7 +8,7 @@ import { cardKey, cards } from "./fixtures/cards";
 
 function opening(): BotContext {
   return {
-    level: "professional", actorSeat: 2, passes: 0, isFirstTurn: true,
+    level: "hard", actorSeat: 2, passes: 0, isFirstTurn: true,
     turnOrder: ["a", "b", "bot-2", "d"].map(userId => ({ userId, count: 13 })),
     hand: cards("3♦", "3♥", "4♣", "5♥", "6♦", "7♣", "7♠", "8♥", "J♦", "Q♠", "K♥", "A♦", "2♠"),
     lastPlayed: null, centerPile: [],
@@ -60,14 +60,16 @@ test("common-world estimates are reproducible, bounded and never pass or omit 3�
   expect(ctx).toEqual(before);
 });
 
-test("Professional can improve on the Hard lead and keep the ace and two", () => {
+test("Hard can improve on the Normal lead and keep the ace and two", () => {
   const ctx = opening();
   ctx.actorSeat = 1;
   ctx.hand = cards("8♦", "8♣", "6♠", "K♣", "3♦", "A♥", "7♣", "5♥", "2♦", "10♠", "9♣", "4♥", "4♦");
-  const hard = calcBotMove({ ...ctx, level: "hard" });
+  const normal = calcBotMove({ ...ctx, level: "normal" });
   const simulation = search(ctx)!;
   while (simulation.batch()) { /* compare the full budget */ }
-  expect(simulation.moves[0]).toEqual(hard);
+  expect(simulation.completed()).toBe(96);
+  expect(normal).toEqual({ action: "play", cards: cards("A♥", "2♦", "3♦", "4♦", "5♥") });
+  expect(simulation.moves[0]).toEqual(normal);
   expect(Math.max(...simulation.wins)).toBeGreaterThan(simulation.wins[0]);
   const move = calcBotMove(ctx);
   expect(move).toEqual(simulation.best());
@@ -81,11 +83,11 @@ test("the third pass returns a free lead to the correct seat across the wrap", (
   expect(rollout(plans, 3, 1, top, undefined, [1, 1, 1, 1])).toBe(1);
 });
 
-test("with no samples or inconsistent public counts Professional falls back to Hard", () => {
+test("with no samples or inconsistent public counts Hard falls back to Normal", () => {
   const ctx = opening();
-  const hard = () => calcBotMove({ ...ctx, level: "hard" });
-  expect(search(ctx, 0)!.best()).toEqual(hard());
+  const normal = () => calcBotMove({ ...ctx, level: "normal" });
+  expect(search(ctx, 0)!.best()).toEqual(normal());
   ctx.turnOrder[1].count--;
   expect(search(ctx)).toBeNull();
-  expect(calcBotMove(ctx)).toEqual(hard());
+  expect(calcBotMove(ctx)).toEqual(normal());
 });

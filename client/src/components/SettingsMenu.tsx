@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { GAMES, type GameId, type BotLevel } from '../types';
+import { BOT_LEVELS, GAMES, type GameId, type BotLevel } from '../types';
 import styles from '../styles/SettingsMenu.module.css';
 
 type Props = {
@@ -14,12 +14,11 @@ type Props = {
   onClose: () => void;
 };
 
-const BOT_LEVELS: { value: BotLevel; label: string; desc: string }[] = [
-  { value: 'easy',   label: 'Easy',   desc: 'Plays smallest valid move' },
-  { value: 'normal', label: 'Normal', desc: 'Prefers combos, reads opponent counts' },
-  { value: 'hard',   label: 'Hard',   desc: 'Tracks history, hoards 2s, blocks' },
-  { value: 'professional', label: 'Professional', desc: 'Unbeatable — reads the deck, calculates odds' },
-];
+const descriptions: Record<BotLevel, string> = {
+  easy: 'Plays the smallest valid move unless it can win',
+  normal: 'Plans combinations and tracks played cards',
+  hard: 'Simulates possible hands to compare plays',
+};
 
 export function SettingsMenu({ isOpen, selectedGame, botsEnabled = false, botLevel = 'easy', isHost = false, onSelectGame, onToggleBots, onSetBotLevel, onClose }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -110,14 +109,14 @@ export function SettingsMenu({ isOpen, selectedGame, botsEnabled = false, botLev
 
             {botsEnabled && onSetBotLevel && (
               <div className={styles.levelRow}>
-                {BOT_LEVELS.map(({ value, label, desc }) => (
+                {BOT_LEVELS.map(value => (
                   <button
                     key={value}
                     className={`${styles.levelOption} ${botLevel === value ? styles.levelOptionSelected : ''}`}
                     onClick={() => onSetBotLevel(value)}
                   >
-                    <span className={styles.levelLabel}>{label}</span>
-                    <span className={styles.levelDesc}>{desc}</span>
+                    <span className={styles.levelLabel}>{value[0].toUpperCase() + value.slice(1)}</span>
+                    <span className={styles.levelDesc}>{descriptions[value]}</span>
                   </button>
                 ))}
               </div>

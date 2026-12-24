@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { validatePlay } from "../../../shared/cardLogic";
-import type { BotLevel, Card, PlayedTurn, Player } from "../../../shared/types";
-import { BIG_TWO_GAME_ID, BOT_LEVELS, type BigTwoSnapshot } from "../../../shared/v2BigTwo";
+import { isBotLevel, type BotLevel, type Card, type PlayedTurn, type Player } from "../../../shared/types";
+import { BIG_TWO_GAME_ID, type BigTwoSnapshot } from "../../../shared/v2BigTwo";
 import { readBigTwoRequest } from "./bigTwoRequest";
 import { calcBotMove, type BotContext, type BotMove } from "../botLogic";
 import { search } from "../botSearch";
@@ -21,13 +21,13 @@ export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
 export const bigTwoRegistration: GameRegistration<BigTwoSnapshot> = {
   definition: BIG_TWO_GAME_DEFINITION,
   configurationError({ botsEnabled, botLevel }) {
-    if (botsEnabled !== undefined || (botLevel !== undefined && !BOT_LEVELS.some(level => level === botLevel))) {
+    if (botsEnabled !== undefined || (botLevel !== undefined && !isBotLevel(botLevel))) {
       return "Invalid bot setting";
     }
   },
   create(room) {
-    const botLevel = BOT_LEVELS.find(level => level === room.preGameConfiguration.botLevel) ?? "easy";
-    return new BigTwoGame(room, { botLevel });
+    const { botLevel } = room.preGameConfiguration;
+    return new BigTwoGame(room, { botLevel: isBotLevel(botLevel) ? botLevel : "easy" });
   },
 };
 
@@ -111,7 +111,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     const player = this.players[this.current];
     if (this.intermission || player.type !== "bot") return;
     this.botAt = Date.now() + 1_200;
-    if (player.level !== "professional") return;
+    if (player.level !== "hard") return;
     const ctx = this.botContext(player.level);
     const simulation = search(ctx);
     if (!simulation) return;
@@ -217,7 +217,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     if (player.type !== "bot") return;
     const hand = this.hands[this.current];
     const move = this.suggestion ?? calcBotMove(this.botContext(
-      player.level === "professional" ? "hard" : player.level));
+      player.level === "hard" ? "normal" : player.level));
     if (!this.move(move)) {
       // A rejected strategy suggestion must never stall the table.
       const lead = this.first ? hand.find(c => c.rank === "3" && c.suit === "♦")! : hand[0];
