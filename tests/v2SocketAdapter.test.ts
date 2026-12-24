@@ -258,6 +258,11 @@ describe("V2 Socket.IO payload validation", () => {
 
   test.each([
     ["missing roomId", V2_SOCKET_EVENTS.TAKE_SEAT, {}],
+    ["zero seat", V2_SOCKET_EVENTS.TAKE_SEAT, { roomId: "room-1", seatNumber: 0 }],
+    ["fractional seat", V2_SOCKET_EVENTS.TAKE_SEAT, { roomId: "room-1", seatNumber: 2.5 }],
+    ["string seat", V2_SOCKET_EVENTS.TAKE_SEAT, { roomId: "room-1", seatNumber: "2" }],
+    ["null seat", V2_SOCKET_EVENTS.TAKE_SEAT, { roomId: "room-1", seatNumber: null }],
+    ["forged occupant", V2_SOCKET_EVENTS.TAKE_SEAT, { roomId: "room-1", seatNumber: 2, userId: "other" }],
     ["empty roomId", V2_SOCKET_EVENTS.GET_ROOM, { roomId: "   " }],
     [
       "missing target host ID",

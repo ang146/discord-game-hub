@@ -44,7 +44,20 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     );
     await a.client.createRoom({ roomId, roomName: "Table" });
     await expect.poll(() => b.updates.at(-1)?.lobby.rooms[0]?.roomId).toBe(roomId);
-    for (const peer of [b, c, d]) await peer.client.joinRoom(roomId, "AUTO_SEAT");
+    for (const peer of [b, c]) await peer.client.joinRoom(roomId, "SPECTATE");
+    await expect(outsider.client.takeSeat(roomId, 4)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
+    await expect(a.client.takeSeat(roomId, 4)).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    await expect(b.client.takeSeat(roomId, 5)).rejects.toMatchObject({ code: "SEAT_UNAVAILABLE" });
+
+    const attempts = await Promise.allSettled([b.client.takeSeat(roomId, 4), c.client.takeSeat(roomId, 4)]);
+    const [winner, loser] = attempts[0].status === "fulfilled" ? [b, c] : [c, b];
+    expect(attempts.filter(result => result.status === "rejected"))
+      .toMatchObject([{ reason: { code: "SEAT_UNAVAILABLE" } }]);
+    const room = await a.client.getRoom(roomId);
+    expect(room.seats.map(seat => seat.userId)).toEqual(["a", null, null, winner.userId]);
+    expect(room.spectators.map(member => member.userId)).toEqual([loser.userId]);
+    expect((await loser.client.takeSeat(roomId)).seats[1].userId).toBe(loser.userId);
+    await d.client.joinRoom(roomId, "AUTO_SEAT");
     await watcher.client.joinRoom(roomId, "SPECTATE");
     await expect(outsider.client.getRoom(roomId)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
     const players = [a, b, c, d];

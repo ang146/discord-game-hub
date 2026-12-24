@@ -14,7 +14,7 @@ type Props = Readonly<{
   onPlay: (action: BigTwoAction) => Promise<void>;
   onSetBotLevel: (level: string) => Promise<void>;
   onLeave: () => Promise<void>;
-  onTakeSeat: () => Promise<void>;
+  onTakeSeat: (seatNumber?: number) => Promise<void>;
   onBecomeSpectator: () => Promise<void>;
   onSetReady: (ready: boolean) => Promise<void>;
   onTransferHost: (newHostUserId: string) => Promise<void>;
@@ -196,6 +196,9 @@ export function V2RoomView({
                 room={room}
                 currentUserId={userId}
                 currentSeatActions={currentSeatActions}
+                onChooseSeat={room.status === "WAITING" && currentMember?.role === "SPECTATOR"
+                  ? onTakeSeat : undefined}
+                isBusy={isBusy}
               />
             ) : (
               <div className={styles.unsupportedPreview}>

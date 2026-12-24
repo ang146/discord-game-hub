@@ -22,6 +22,8 @@ export type RoomRequest = Readonly<{
   roomId: string;
 }>;
 
+export type TakeSeatRequest = RoomRequest & Readonly<{ seatNumber?: number }>;
+
 export type JoinRoomRequest = RoomRequest &
   Readonly<{
     preference: "AUTO_SEAT" | "SPECTATE";
