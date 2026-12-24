@@ -20,15 +20,33 @@ class Policy(nn.Module):
         return scores.masked_fill(~legal, -torch.inf), self.value(context).squeeze(-1)
 
 
+class StrategyPolicy(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.state = nn.Sequential(nn.Linear(444, 512), nn.SiLU(), nn.Linear(512, 512), nn.SiLU())
+        self.context = nn.Linear(512, 256)
+        self.action = nn.Linear(89, 256, bias=False)
+        self.score = nn.Sequential(nn.SiLU(), nn.Linear(256, 1))
+        self.value = nn.Linear(512, 1)
+
+    def forward(self, states, candidates, legal):
+        state = self.state(states)
+        # Equivalent to a joint linear layer on [state, action], without
+        # repeating the large state projection for each legal candidate.
+        joint = self.context(state).unsqueeze(1) + self.action(candidates)
+        scores = self.score(joint).squeeze(-1)
+        return scores.masked_fill(~legal, -torch.inf), self.value(state).squeeze(-1)
+
+
 def batch(observations, device):
     width = max(len(o["candidates"]) for o in observations)
     states = torch.tensor([o["state"] for o in observations], dtype=torch.float32)
-    candidates = torch.zeros(len(observations), width, 63)
+    if any(not o["candidates"] for o in observations):
+        raise ValueError("No legal candidates")
+    candidates = torch.zeros(len(observations), width, len(observations[0]["candidates"][0]))
     legal = torch.zeros(len(observations), width, dtype=torch.bool)
     for i, obs in enumerate(observations):
         n = len(obs["candidates"])
-        if not n:
-            raise ValueError("No legal candidates")
         candidates[i, :n] = torch.tensor(obs["candidates"], dtype=torch.float32)
         legal[i, :n] = True
     return states.to(device), candidates.to(device), legal.to(device)
@@ -44,12 +62,15 @@ class Decision:
 
 
 class Learner:
-    def __init__(self, device, seed):
+    def __init__(self, device, seed, version=1):
+        if version not in (1, 2):
+            raise ValueError("Unknown training checkpoint version")
+        self.version = version
         self.device = device
         self.seed = seed
         self.games = self.updates = 0
         torch.manual_seed(seed)
-        self.model = Policy().to(device)
+        self.model = (Policy() if version == 1 else StrategyPolicy()).to(device)
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=0.0005)
 
     @torch.no_grad()
@@ -103,7 +124,7 @@ class Learner:
     def save(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         temp = path.with_name(path.name + ".tmp")
-        torch.save(dict(version=1, model=self.model.state_dict(), optimizer=self.optimizer.state_dict(),
+        torch.save(dict(version=self.version, model=self.model.state_dict(), optimizer=self.optimizer.state_dict(),
                         seed=self.seed, games=self.games, updates=self.updates, cpu=torch.get_rng_state(),
                         cuda=torch.cuda.get_rng_state() if self.device == "cuda" else None), temp)
         temp.replace(path)
@@ -111,9 +132,7 @@ class Learner:
     @classmethod
     def load(cls, path, device):
         data = torch.load(path, map_location="cpu", weights_only=True)
-        if data["version"] != 1:
-            raise ValueError("Unknown training checkpoint")
-        learner = cls(device, data["seed"])
+        learner = cls(device, data["seed"], data["version"])
         learner.model.load_state_dict(data["model"])
         learner.optimizer.load_state_dict(data["optimizer"])
         learner.games, learner.updates = data["games"], data["updates"]

@@ -20,8 +20,13 @@ class TrainingTest(unittest.TestCase):
         self.assertEqual(streams[1][8:], seeds(33, 1, 8, 8))
 
     def test_mask_and_no_cross_actor_context(self):
-        learner = Learner("cpu", 17)
-        with Bridge() as env:
+        for version in (1, 2):
+            with self.subTest(version=version):
+                self.check_mask(version)
+
+    def check_mask(self, version):
+        learner = Learner("cpu", 17, version)
+        with Bridge(version=version) as env:
             obs = env.request(seeds=[1, 2])
         obs[0]["candidates"] = obs[0]["candidates"][:1]
         obs[1]["candidates"] *= 2
@@ -61,8 +66,13 @@ class TrainingTest(unittest.TestCase):
             self.assertEqual(result["remaining"].index(0), result["winner"])
 
     def test_complete_returns_updates_and_resume(self):
-        learner = Learner("cpu", 17)
-        with Bridge() as env, TemporaryDirectory() as tmp:
+        for version in (1, 2):
+            with self.subTest(version=version):
+                self.check_resume(version)
+
+    def check_resume(self, version):
+        learner = Learner("cpu", 17, version)
+        with Bridge(version=version) as env, TemporaryDirectory() as tmp:
             def weights(model):
                 return torch.nn.utils.parameters_to_vector(model.parameters()).detach().clone()
 
@@ -95,6 +105,7 @@ class TrainingTest(unittest.TestCase):
 
             actions, expected = advance(learner)
             resumed = Learner.load(path, "cpu")
+            self.assertEqual(resumed.version, version)
             self.assertEqual((resumed.seed, resumed.games, resumed.updates), (17, 1, 1))
             actual, trained = advance(resumed)
             self.assertEqual(actions, actual)

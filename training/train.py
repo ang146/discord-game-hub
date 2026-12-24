@@ -86,6 +86,8 @@ def main():
     parser.add_argument("--path", type=Path, default=Path("training/runs/smoke.pt"))
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--policy-version", type=int, choices=(1, 2),
+                        help="fresh training defaults to 1, eval and resume follow the checkpoint")
     parser.add_argument("--reward", choices=("winner", "rank"), default="winner",
                         help="terminal reward mode, also specify when resuming")
     parser.add_argument("--seed", type=int, default=1307)
@@ -107,13 +109,15 @@ def main():
     start = perf_counter()
     torch.set_num_threads(1)
     learner = (Learner.load(args.path, args.device) if args.resume or args.mode == "eval"
-               else Learner(args.device, args.seed))
+               else Learner(args.device, args.seed, args.policy_version or 1))
+    if args.policy_version and args.policy_version != learner.version:
+        parser.error("Requested policy version differs from checkpoint")
     gpu = args.device == "cuda"
-    log("start", device=args.device, gpu=torch.cuda.get_device_name() if gpu else None,
+    log("start", device=args.device, version=learner.version, gpu=torch.cuda.get_device_name() if gpu else None,
         torch=torch.__version__, seed=learner.seed, parameters=sum(p.numel() for p in learner.model.parameters()),
         checkpoint=str(args.path), updates=learner.updates, opponents=args.opponents, reward=args.reward,
         batch=args.batch, demos=args.demos if not args.resume and args.mode == "train" else 0)
-    with Bridge(args.reward) as env:
+    with Bridge(args.reward, learner.version) as env:
         if args.mode == "eval":
             evaluate(env, learner, args, "evaluation")
         else:
