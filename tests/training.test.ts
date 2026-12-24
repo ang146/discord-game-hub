@@ -1,8 +1,41 @@
 import { expect, test, vi } from "vitest";
-import { createRound, Episode } from "../training/environment";
+import { createRound, Episode, terminalOutcome } from "../training/environment";
 import { combinations, validatePlay } from "../shared/cardLogic";
 import { strength } from "../server/src/botModel";
 import * as deals from "../server/src/deal";
+
+test.each([
+  { counts: [8, 2, 0, 4], ranks: [4, 2, 1, 3], rewards: [-1, 1, 5, 0] },
+  { counts: [2, 0, 9, 2], ranks: [2.5, 1, 4, 2.5], rewards: [0.5, 5, -1, 0.5] },
+  { counts: [0, 7, 1, 7], ranks: [1, 3.5, 2, 3.5], rewards: [5, -0.5, 1, -0.5] },
+  { counts: [4, 4, 4, 0], ranks: [3, 3, 3, 1], rewards: [0, 0, 0, 5] },
+])("terminal ranking by remaining cards $counts", ({ counts, ranks, rewards }) => {
+  const winner = counts.indexOf(0);
+  const outcome = { winner, remaining: counts, ranks };
+  expect(terminalOutcome(counts, "rank")).toEqual({ outcome, rewards });
+  expect(terminalOutcome(counts)).toEqual({ outcome, rewards: counts.map(n => n ? -1 : 3) });
+});
+
+test("switching terminal payouts preserves observations and zero intermediate rewards", () => {
+  const standard = new Episode(82);
+  const ranked = new Episode(82, "rank");
+  for (;;) {
+    expect(ranked.observation).toEqual(standard.observation);
+    const { seat } = ranked.observation;
+    const a = standard.step("easy");
+    const b = ranked.step("easy");
+    if (a.next === null && b.next === null) {
+      expect(b.outcome).toEqual(a.outcome);
+      expect(a.outcome.winner).toBe(seat);
+      expect(b.rewards[seat]).toBe(5);
+      expect(a.rewards[seat]).toBe(3);
+      break;
+    }
+    expect(b).toEqual(a);
+    expect(b.rewards).toEqual([0, 0, 0, 0]);
+    expect(b).not.toHaveProperty("outcome");
+  }
+});
 
 test("different hidden deals produce identical actor observations, including candidates", () => {
   const game = createRound(72);

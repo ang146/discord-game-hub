@@ -75,12 +75,29 @@ export function createRound(seed: number) {
   }
 }
 
+type RewardMode = "winner" | "rank";
+
+// A tie shares both the payout and the mean rank of the occupied places.
+export function terminalOutcome(remaining: number[], mode: RewardMode = "winner") {
+  const winner = remaining.indexOf(0);
+  const payouts = mode === "rank" ? [5, 1, 0, -1] : [3, -1, -1, -1];
+  const rewards: number[] = [];
+  const ranks = remaining.map(count => {
+    const ahead = remaining.filter(n => n < count).length;
+    const tied = remaining.filter(n => n === count).length;
+    const pool = payouts.slice(ahead, ahead + tied);
+    rewards.push(pool.reduce((sum, value) => sum + value, 0) / tied);
+    return ahead + (tied + 1) / 2;
+  });
+  return { rewards, outcome: { winner, remaining, ranks } };
+}
+
 export class Episode {
   private readonly game: BigTwoGame;
   private view: BigTwoSnapshot;
   private decision: ReturnType<typeof encode>;
 
-  constructor(seed: number) {
+  constructor(seed: number, private readonly rewardMode: RewardMode = "winner") {
     this.game = createRound(seed);
     this.view = this.game.snapshot(this.game.snapshot("observer").currentTurn);
     this.decision = encode(this.view);
@@ -111,8 +128,9 @@ export class Episode {
       throw new Error("Runtime rejected candidate");
     }
     if (this.game.intermission) {
+      const remaining = this.game.snapshot("observer").playerCardCounts.map(p => p.count);
       this.game.dispose();
-      return { action, rewards: [0, 1, 2, 3].map(i => i === seat ? 3 : -1), next: null };
+      return { action, ...terminalOutcome(remaining, this.rewardMode), next: null };
     }
     // Every four actions must include a play, and at most 52 cards can be played.
     if (turn + 1 >= 208) throw new Error("Round failed to terminate");

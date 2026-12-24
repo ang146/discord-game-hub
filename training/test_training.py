@@ -6,7 +6,7 @@ import unittest
 import torch
 
 from policy import Learner, batch
-from rounds import Bridge, collect, seeds
+from rounds import Bridge, collect, matchup, seeds
 
 
 class TrainingTest(unittest.TestCase):
@@ -39,6 +39,26 @@ class TrainingTest(unittest.TestCase):
             rows, _, opponent_steps = collect(env, learner, [29], opponents=["easy", "normal"])
         self.assertGreater(opponent_steps, 0)
         self.assertEqual({r.observation["seat"] for r in rows}, {0, 2, 3})
+
+    def test_rank_returns_and_evaluation_follow_winner(self):
+        class EasyPlayer:
+            def choose(self, observations, greedy):
+                return ["easy"] * len(observations)
+
+        with Bridge("rank") as env:
+            rows, _, _ = collect(env, Learner("cpu", 17), [9])
+            payoffs = [next(r.payoff for r in rows if r.observation["seat"] == i) for i in range(4)]
+            self.assertEqual(max(payoffs), 5)
+            self.assertEqual(sum(payoffs), 5)
+            ranked = matchup(env, EasyPlayer(), [9, 10], "easy")
+        with Bridge() as env:
+            standard = matchup(env, EasyPlayer(), [9, 10], "easy")
+        # Identical Easy agents play the same deal four times, one win per rotation set.
+        self.assertEqual(ranked[0], [1, 1])
+        self.assertEqual(standard[0], ranked[0])
+        self.assertEqual(standard[4], ranked[4])
+        for result in ranked[4]:
+            self.assertEqual(result["remaining"].index(0), result["winner"])
 
     def test_complete_returns_updates_and_resume(self):
         learner = Learner("cpu", 17)

@@ -28,9 +28,13 @@ def evaluate(env, learner, args, stage):
     for level in args.levels:
         start = perf_counter()
         wins, times = [], []
+        remaining, ranks = [], []
         steps = decisions = 0
         for i in range(0, len(deals), 8):
-            scores, moves, latency, actions = matchup(env, learner, deals[i:i+8], level)
+            scores, moves, latency, actions, outcomes = matchup(env, learner, deals[i:i+8], level)
+            for j, outcome in enumerate(outcomes):
+                remaining.append(outcome["remaining"][j % 4])
+                ranks.append(outcome["ranks"][j % 4])
             wins.extend(scores)
             times.extend(latency)
             steps += moves
@@ -44,6 +48,7 @@ def evaluate(env, learner, args, stage):
             interval = [max(0, proportion - error), min(1, proportion + error)]
         log(stage, vs=level, split="final" if args.final else "validation", deals=len(wins),
             wins=sum(wins), win_rate=proportion, approx_95=interval, legal_steps=steps,
+            mean_remaining=statistics.mean(remaining), mean_rank=statistics.mean(ranks),
             model_actions=decisions, batch_ms_p50=round(statistics.median(times), 3),
             batch_ms_p95=round(times[math.ceil(len(times)*.95)-1], 3), **rate(start, len(wins)*4))
 
@@ -81,6 +86,8 @@ def main():
     parser.add_argument("--path", type=Path, default=Path("training/runs/smoke.pt"))
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--reward", choices=("winner", "rank"), default="winner",
+                        help="terminal reward mode, also specify when resuming")
     parser.add_argument("--seed", type=int, default=1307)
     parser.add_argument("--batch", type=int, default=16, help="complete games per PPO update (1-64)")
     parser.add_argument("--demos", type=int, default=8)
@@ -104,9 +111,9 @@ def main():
     gpu = args.device == "cuda"
     log("start", device=args.device, gpu=torch.cuda.get_device_name() if gpu else None,
         torch=torch.__version__, seed=learner.seed, parameters=sum(p.numel() for p in learner.model.parameters()),
-        checkpoint=str(args.path), updates=learner.updates, opponents=args.opponents,
+        checkpoint=str(args.path), updates=learner.updates, opponents=args.opponents, reward=args.reward,
         batch=args.batch, demos=args.demos if not args.resume and args.mode == "train" else 0)
-    with Bridge() as env:
+    with Bridge(args.reward) as env:
         if args.mode == "eval":
             evaluate(env, learner, args, "evaluation")
         else:
