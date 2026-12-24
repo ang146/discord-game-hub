@@ -21,6 +21,7 @@ import {
   parseListRoomsRequest,
   parseRoomRequest,
   parseSetReadyRequest,
+  parseTakeSeatRequest,
   parseTransferHostRequest,
   parseUpdatePreGameConfigRequest,
   TransportPayloadValidationError,
@@ -157,13 +158,13 @@ export function registerV2SocketHandlers(
   registerCommand(
     socket,
     V2_SOCKET_EVENTS.TAKE_SEAT,
-    parseRoomRequest,
+    parseTakeSeatRequest,
     options,
     (request, context) =>
       application.takeSeat({
+        ...request,
         guildId: context.guildId,
         userId: context.userId,
-        roomId: request.roomId,
       }),
   );
 

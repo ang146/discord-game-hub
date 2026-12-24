@@ -97,6 +97,14 @@ describe("V2 Room shell", () => {
     expect(ownSeatMarkup).toContain(">Spectate</button>");
   });
 
+  test("only waiting spectators can choose a specific empty seat", () => {
+    const room = createRoom("viewer");
+    const viewer = renderRoom(room, "viewer");
+    expect(viewer).toContain('aria-label="Take seat 4"');
+    expect(viewer).not.toContain('aria-label="Take seat 1"');
+    expect(renderRoom(room, "host")).not.toContain('aria-label="Take seat ');
+  });
+
   test("places a spectator's Take Seat action in their spectator row", () => {
     const markup = renderRoom(createRoom("viewer"), "viewer");
     const spectatorStart = markup.indexOf('aria-label="Spectators"');
@@ -132,6 +140,7 @@ test("only the active player gets play controls and spectators never render a ha
     vi.advanceTimersByTime(5000);
     const view = (userId: string) => renderRoom(app.getRoom({ ...table, userId }), userId);
     const observer = view("viewer");
+    expect(observer).not.toContain('aria-label="Take seat ');
     expect(observer).not.toContain('aria-label="Your hand"');
     expect(observer).not.toContain(">Play</button>");
     const game = app.getRoom({ ...table, userId: "viewer" }).game!;

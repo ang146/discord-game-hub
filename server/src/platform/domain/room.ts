@@ -155,14 +155,14 @@ export class Room {
     this.currentActiveGame?.onSeatChange?.();
   }
 
-  takeAvailableSeat(memberId: string): number {
-    if (!this.currentActiveGame?.intermission) this.assertWaiting();
+  takeAvailableSeat(memberId: string, seatNumber?: number): number {
+    if (seatNumber !== undefined || !this.currentActiveGame?.intermission) this.assertWaiting();
     this.requireMember(memberId);
     if (this.seatRecords.some((seat) => seat.memberId === memberId)) {
       throw new Error(`Member ${memberId} is already seated`);
     }
 
-    const seat = this.assignAvailableSeat(memberId);
+    const seat = this.assignAvailableSeat(memberId, seatNumber);
     if (!seat) throw new Error(`Room ${this.roomId} has no available seat`);
     this.currentActiveGame?.onSeatChange?.();
     return seat.seatNumber;
@@ -306,8 +306,10 @@ export class Room {
     if (this.currentStatus !== "WAITING") throw new Error("Room setup may only change while waiting");
   }
 
-  private assignAvailableSeat(memberId: string): StoredSeat | undefined {
-    const seat = this.seatRecords.find((candidate) => candidate.memberId === null);
+  private assignAvailableSeat(memberId: string, seatNumber?: number): StoredSeat | undefined {
+    const seat = this.seatRecords.find(candidate =>
+      candidate.memberId === null && (seatNumber === undefined || candidate.seatNumber === seatNumber)
+    );
     if (!seat) return undefined;
 
     this.countdownDeadline = null;

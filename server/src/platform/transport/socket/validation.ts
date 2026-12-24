@@ -8,6 +8,7 @@ import type {
   ListRoomsRequest,
   RoomRequest,
   SetReadyRequest,
+  TakeSeatRequest,
   TransferHostRequest,
   UpdatePreGameConfigRequest,
 } from "./contracts";
@@ -41,6 +42,18 @@ export function parseRoomRequest(payload: unknown): RoomRequest {
   const request = requireObject(payload);
   requireExactKeys(request, ["roomId"]);
   return { roomId: requireNonEmptyString(request, "roomId") };
+}
+
+export function parseTakeSeatRequest(payload: unknown): TakeSeatRequest {
+  const request = requireObject(payload);
+  requireExactKeys(request, ["roomId"], ["seatNumber"]);
+  const roomId = requireNonEmptyString(request, "roomId");
+  if (!Object.prototype.hasOwnProperty.call(request, "seatNumber")) return { roomId };
+  const { seatNumber } = request;
+  if (typeof seatNumber !== "number" || !Number.isSafeInteger(seatNumber) || seatNumber < 1) {
+    throw new TransportPayloadValidationError("seatNumber must be a positive integer");
+  }
+  return { roomId, seatNumber };
 }
 
 export function parseJoinRoomRequest(payload: unknown): JoinRoomRequest {

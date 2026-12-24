@@ -62,7 +62,7 @@ export interface V2SocketClient {
   createRoom(request: V2CreateRoomRequest): Promise<V2RoomSnapshot>;
   joinRoom(roomId: string, preference: V2JoinPreference): Promise<V2RoomSnapshot>;
   leaveRoom(roomId: string): Promise<V2LeaveRoomResult>;
-  takeSeat(roomId: string): Promise<V2RoomSnapshot>;
+  takeSeat(roomId: string, seatNumber?: number): Promise<V2RoomSnapshot>;
   becomeSpectator(roomId: string): Promise<V2RoomSnapshot>;
   setReady(roomId: string, ready: boolean): Promise<V2RoomSnapshot>;
   transferHost(roomId: string, newHostUserId: string): Promise<V2RoomSnapshot>;
@@ -175,8 +175,9 @@ export function createV2SocketClient(
       ),
     leaveRoom: (roomId) =>
       request(socket, V2_SOCKET_EVENTS.LEAVE_ROOM, { roomId }, "Could not leave Room"),
-    takeSeat: (roomId) =>
-      request(socket, V2_SOCKET_EVENTS.TAKE_SEAT, { roomId }, "Could not take a seat"),
+    takeSeat: (roomId, seatNumber) =>
+      request(socket, V2_SOCKET_EVENTS.TAKE_SEAT,
+        seatNumber === undefined ? { roomId } : { roomId, seatNumber }, "Could not take a seat"),
     becomeSpectator: (roomId) =>
       request(
         socket,
@@ -286,7 +287,7 @@ export function getV2ErrorMessage(error: unknown): string {
     case "NOT_HOST":
       return "Only the Room host can do that.";
     case "SEAT_UNAVAILABLE":
-      return "There are no open seats right now.";
+      return "That seat is no longer available.";
     case "INVALID_GAME":
       return "That game is not available.";
     case "INVALID_OPERATION":

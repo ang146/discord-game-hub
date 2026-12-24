@@ -115,6 +115,21 @@ test("spectator departure preserves countdown and new occupants preserve existin
   expect(app.takeSeat(spectator).readyUserIds).toEqual([host.userId]);
 });
 
+test("choosing an open seat cancels the countdown and preserves host readiness and seat order", () => {
+  app.joinRoom(spectator);
+  const deadline = app.setReady({ ...host, ready: true }).startsAt;
+  expect(() => app.takeSeat({ ...spectator, seatNumber: 1 })).toThrow();
+  expect(app.getRoom(host).startsAt).toBe(deadline);
+  const room = app.takeSeat({ ...spectator, seatNumber: 4 });
+  expect(room).toMatchObject({ startsAt: null, readyUserIds: [host.userId], hostUserId: host.userId });
+  expect(room.seats.map(seat => seat.userId)).toEqual([host.userId, null, null, spectator.userId]);
+  app.setReady({ ...spectator, ready: true });
+  vi.advanceTimersByTime(5000);
+  const game = app.getRoom(spectator).game!;
+  expect(game.players[3].userId).toBe(spectator.userId);
+  expect(game.hand).toHaveLength(13);
+});
+
 test("four private hands, opening, ownership, turn replay, three passes and free lead", () => {
   const players = ["alice", "bob", "c", "d"].map(userId => ({ ...guest, userId }));
   for (const player of players.slice(1)) {
@@ -194,7 +209,9 @@ test("seat change during intermission resets continuity, all humans shorten the 
   const first = start();
   app.joinRoom(spectator);
   expect(() => app.takeSeat(spectator)).toThrow();
+  expect(() => app.takeSeat({ ...spectator, seatNumber: 4 })).toThrow();
   const end = finishRound();
+  expect(() => app.takeSeat({ ...spectator, seatNumber: 4 })).toThrow();
   expect(app.takeSeat(spectator).game?.hand).toEqual([]);
   app.bigTwo({ ...host, ...target(end), action: "next" });
   expect(app.getRoom(host).game?.nextRoundAt).toBe(Date.now() + 15_000);

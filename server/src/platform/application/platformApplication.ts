@@ -229,20 +229,23 @@ export class PlatformApplication {
     return { roomRemoved: false, room: this.changed(command.guildId, room) };
   }
 
-  takeSeat(command: RoomMemberCommand): RoomSnapshot {
+  takeSeat(command: RoomMemberCommand & Readonly<{ seatNumber?: number }>): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
     const member = this.requireMember(room, command.userId);
-    if (room.activeGame && !room.activeGame.intermission) {
+    const { seatNumber } = command;
+    if (room.activeGame && (seatNumber !== undefined || !room.activeGame.intermission)) {
       throw new PlatformApplicationError("INVALID_OPERATION", "Seats are locked during play");
     }
     if (member.role === "SEATED_PLAYER") {
       throw new PlatformApplicationError("INVALID_OPERATION", "User is already seated");
     }
-    if (!room.seats.some((seat) => seat.memberId === null)) {
-      throw new PlatformApplicationError("SEAT_UNAVAILABLE", "Room has no available seat");
+    if (!room.seats.some(seat =>
+      seat.memberId === null && (seatNumber === undefined || seat.seatNumber === seatNumber)
+    )) {
+      throw new PlatformApplicationError("SEAT_UNAVAILABLE", "Requested seat is unavailable");
     }
 
-    room.takeAvailableSeat(command.userId);
+    room.takeAvailableSeat(command.userId, seatNumber);
     return this.changed(command.guildId, room, command.userId);
   }
 

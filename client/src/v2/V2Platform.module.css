@@ -682,9 +682,21 @@
 }
 
 .emptySeatTile {
+  font: inherit;
   border-style: dashed;
   background: rgba(13, 18, 12, 0.66);
   color: rgba(238, 230, 214, 0.45);
+}
+
+button.emptySeatTile:enabled {
+  cursor: pointer;
+  border-color: #a98550;
+  color: #e4cfaa;
+}
+
+button.emptySeatTile:enabled:is(:hover, :focus-visible) {
+  background: #383022;
+  border-color: #f0dfbc;
 }
 
 .emptySeatTile span {

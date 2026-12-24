@@ -34,7 +34,7 @@ export type V2PlatformState = Readonly<{
   createRoom: (request: V2CreateRoomRequest) => Promise<void>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;
   leaveRoom: () => Promise<void>;
-  takeSeat: () => Promise<void>;
+  takeSeat: (seatNumber?: number) => Promise<void>;
   becomeSpectator: () => Promise<void>;
   setReady: (ready: boolean) => Promise<void>;
   transferHost: (newHostUserId: string) => Promise<void>;
@@ -142,7 +142,7 @@ export function useV2Platform(
   );
 
   const takeSeat = useCallback(
-    () => updateRoom((roomId) => activeClient.takeSeat(roomId)),
+    (seatNumber?: number) => updateRoom((roomId) => activeClient.takeSeat(roomId, seatNumber)),
     [activeClient, updateRoom],
   );
   const becomeSpectator = useCallback(
