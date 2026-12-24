@@ -145,9 +145,13 @@ export class Room {
     const seat = this.seatRecords.find((candidate) => candidate.memberId === memberId);
     if (!seat) throw new Error(`Member ${memberId} is already a spectator`);
 
+    this.releaseSeat(seat);
+  }
+
+  private releaseSeat(seat: StoredSeat): void {
     clearSeat(seat);
     this.countdownDeadline = null;
-    this.readyMemberIds.delete(memberId);
+    if (this.currentStatus === "WAITING") this.readyMemberIds.clear();
     this.currentActiveGame?.onSeatChange?.();
   }
 
@@ -176,13 +180,8 @@ export class Room {
     const member = this.requireMember(memberId);
     const occupiedSeat = this.seatRecords.find((seat) => seat.memberId === memberId);
 
-    if (occupiedSeat) {
-      clearSeat(occupiedSeat);
-      this.countdownDeadline = null;
-      this.currentActiveGame?.onSeatChange?.();
-    }
+    if (occupiedSeat) this.releaseSeat(occupiedSeat);
     this.disconnected.delete(memberId);
-    this.readyMemberIds.delete(memberId);
     this.memberRecords = this.memberRecords.filter((candidate) => candidate !== member);
 
     if (this.currentHostMemberId === memberId) {

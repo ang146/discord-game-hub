@@ -87,6 +87,34 @@ test("countdown is cancellable, seat-aware, and restarts only after revalidation
   expect(() => app.updatePreGameConfig({ ...host, configuration: {} })).toThrow();
 });
 
+test.each(["spectate", "leave", "expiry"])("%s releases the seat and clears pre-game readiness", path => {
+  app.joinRoom(guest);
+  const disconnect = presence.connect(guest, "guest-socket");
+  app.setReady({ ...host, ready: true });
+  app.setReady({ ...guest, ready: true });
+  vi.advanceTimersByTime(4000);
+  if (path === "spectate") app.becomeSpectator(guest);
+  if (path === "leave") app.leaveRoom(guest);
+  if (path === "expiry") {
+    disconnect();
+    expect(app.getRoom(host).readyUserIds).toEqual([host.userId, guest.userId]);
+    vi.advanceTimersByTime(60_000);
+  }
+  expect(app.getRoom(host)).toMatchObject({ startsAt: null, readyUserIds: [], canStart: false });
+  vi.advanceTimersByTime(6000);
+  expect(app.getRoom(host).status).toBe("WAITING");
+});
+
+test("spectator departure preserves countdown and new occupants preserve existing readiness", () => {
+  const deadline = app.setReady({ ...host, ready: true }).startsAt;
+  app.joinRoom(spectator);
+  app.leaveRoom(spectator);
+  expect(app.getRoom(host).startsAt).toBe(deadline);
+  expect(app.joinRoom(guest)).toMatchObject({ startsAt: null, readyUserIds: [host.userId] });
+  app.joinRoom(spectator);
+  expect(app.takeSeat(spectator).readyUserIds).toEqual([host.userId]);
+});
+
 test("four private hands, opening, ownership, turn replay, three passes and free lead", () => {
   const players = ["alice", "bob", "c", "d"].map(userId => ({ ...guest, userId }));
   for (const player of players.slice(1)) {
@@ -176,6 +204,19 @@ test("seat change during intermission resets continuity, all humans shorten the 
     runtimeId: first.runtimeId, round: 2, firstTurn: true, freeTurn: false,
   });
   expect(app.getRoom(spectator).game?.hand).toHaveLength(13);
+});
+
+test("intermission departure clears votes and keeps the shortened game deadline", () => {
+  app.joinRoom(guest);
+  app.setReady({ ...guest, ready: true });
+  start();
+  const end = finishRound();
+  app.bigTwo({ ...host, ...target(end), action: "next" });
+  app.bigTwo({ ...guest, ...target(end), action: "next" });
+  app.leaveRoom(guest);
+  expect(app.getRoom(host).game).toMatchObject({ nextReady: [], nextRoundAt: Date.now() + 5000 });
+  vi.advanceTimersByTime(5000);
+  expect(app.getRoom(host).game).toMatchObject({ round: 2, firstTurn: true });
 });
 
 test("leaving on turn transfers the existing hand to a bot and resets the next opener", () => {
