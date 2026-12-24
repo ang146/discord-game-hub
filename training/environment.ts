@@ -4,12 +4,10 @@ import { seededRandom } from "../server/src/botSearch";
 import { planHand } from "../server/src/botStrategy";
 import { BIG_TWO_GAME_DEFINITION, BigTwoGame } from "../server/src/platform/bigTwoGame";
 import { Room } from "../server/src/platform/domain";
-import { validatePlay, type ComboRank } from "../shared/cardLogic";
+import { validatePlay } from "../shared/cardLogic";
 import type { BotLevel, Card } from "../shared/types";
 import type { BigTwoSnapshot } from "../shared/v2BigTwo";
-
-const shapes: ComboRank[] = ["single", "pair", "triple", "straight", "flush", "fullHouse",
-  "fourOfAKind", "straightFlush"];
+import { PublicHistory, shapes, strategyFeatures } from "./strategyFeatures";
 
 function mask(cards: Card[]) {
   const bits = Array<number>(52).fill(0);
@@ -22,7 +20,7 @@ function previous(view: BigTwoSnapshot) {
 }
 
 // Only the acting viewer snapshot enters the encoder. Relative seat 1 acts next.
-function encode(view: BigTwoSnapshot) {
+function encode(view: BigTwoSnapshot, history?: PublicHistory) {
   const seat = Number(view.currentTurn);
   const played = Array<number>(4 * 52).fill(0);
   const order = Array<number>(52).fill(0);
@@ -40,15 +38,18 @@ function encode(view: BigTwoSnapshot) {
 
   const moves: BotMove[] = [];
   const candidates: number[][] = [];
-  for (const { cards, combo, high } of planHand(view.hand).groups) {
+  const plan = planHand(view.hand);
+  const extra = history && strategyFeatures(view, history, plan, order, last);
+  if (extra) state.push(...extra.state);
+  for (const { cards, combo, high, mask: bits } of plan.groups) {
     if (!validatePlay(cards, last, view.firstTurn).valid) continue;
     moves.push({ action: "play", cards });
     candidates.push([...mask(cards), cards.length / 5, high / 51,
-      ...shapes.map(shape => +(shape === combo.type)), 0]);
+      ...shapes.map(shape => +(shape === combo.type)), 0, ...(extra?.candidate(bits, cards) ?? [])]);
   }
   if (last) {
     moves.push({ action: "pass" });
-    candidates.push([...Array<number>(52 + 2 + shapes.length).fill(0), 1]);
+    candidates.push([...Array<number>(52 + 2 + shapes.length).fill(0), 1, ...(extra?.candidate(0) ?? [])]);
   }
   if (!moves.length) throw new Error("No legal move");
   return { moves, observation: { seat, state, candidates } };
@@ -96,11 +97,13 @@ export class Episode {
   private readonly game: BigTwoGame;
   private view: BigTwoSnapshot;
   private decision: ReturnType<typeof encode>;
+  private readonly history?: PublicHistory;
 
-  constructor(seed: number, private readonly rewardMode: RewardMode = "winner") {
+  constructor(seed: number, private readonly rewardMode: RewardMode = "winner", version: 1 | 2 = 1) {
+    if (version === 2) this.history = new PublicHistory();
     this.game = createRound(seed);
     this.view = this.game.snapshot(this.game.snapshot("observer").currentTurn);
-    this.decision = encode(this.view);
+    this.decision = encode(this.view, this.history);
   }
 
   get observation() {
@@ -134,9 +137,10 @@ export class Episode {
     }
     // Every four actions must include a play, and at most 52 cards can be played.
     if (turn + 1 >= 208) throw new Error("Round failed to terminate");
+    this.history?.record(seat, move.action === "play" ? move.cards : undefined);
     this.view = this.game.snapshot(String((seat + 1) % 4));
     if (this.view.currentTurn !== String((seat + 1) % 4)) throw new Error("Unexpected actor");
-    this.decision = encode(this.view);
+    this.decision = encode(this.view, this.history);
     return { action, rewards: [0, 0, 0, 0], next: this.observation };
   }
 }

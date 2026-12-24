@@ -39,6 +39,24 @@ Use `--device cpu` for CPU checks. The checkpoint records model, Adam, seed, com
 - Every intermediate action pays zero. The default `--reward winner` gives +3 to the winner and −1 to each loser. The optional `--reward rank` pays +5, +1, 0 and −1 in ascending order of final hand size. Tied seats share the mean rank and payoff of the places they occupy. A tie for second and third gives each seat rank 2.5 and +0.5. Specify the mode again on resume. It is logged separately from the unchanged checkpoint format.
 - Each decision's return is its seat's terminal payoff. Advantages subtract the old value and are normalized across the rollout. PPO clips ratios to 0.8–1.2, uses value MSE weighted by 0.5 and entropy regularization weighted by 0.01. Each update runs three epochs with minibatches of up to 128 decisions. There is no per-card reward or penalty for another player winning next.
 
+## Policy and observation versions
+
+Fresh runs default to version 1 (32,129 parameters). Opt into a fresh version 2 experiment with `--policy-version 2`. For example, append `--policy-version 2 --reward rank --opponents normal` to the short training command above and choose a new path. Evaluation and resume infer the architecture and observation schema from the checkpoint version. Repeat the reward and opponent options on resume. The two versions have incompatible weight shapes.
+
+Version 2 has 645,378 parameters. Two 512-unit SiLU layers encode the state. The critic uses this state alone. The actor projects state and candidate separately to 256 dimensions, adds them, applies SiLU and scores each legal move with a shared linear layer. This implements a nonlinear joint scorer while computing the state projection once per decision. Padding is masked before sampling or maximizing.
+
+Version 2 preserves the version 1 prefixes, candidate order and legal actions. Zero-based feature indices follow.
+
+| Vector | Indices | Additional inputs |
+|---|---|---|
+| State (444) | 371–430 | Three relative opponents starting with the next seat. Each gets Pass and play counts, last action was Pass, most recent play size, its eight-way type and eight cumulative type counts. Only accepted public actions enter these summaries. |
+| State | 431–443 | For 2♠ then 2♥, held, played or unseen. Relative trick leader one-hot, open lead, minimum plays for own hand, next seat has one card. Relative hand counts remain at 364–367. |
+| Candidate (89) | 63–75 | Residual counts by rank from 3 through 2, divided by four. Pass retains the current hand. |
+| Candidate | 76–83 | Cards left, minimum remaining plays, reduction in minimum plays, empty and one-play flags, ranks with one, at least two and at least three cards. |
+| Candidate | 84–88 | Remaining singles above all unseen cards, unbeatable single target, estimated next-seat single response probability, target size equals next-seat count, Pass gives back the lead. |
+
+Each decision shares one memoized `planHand` partition across candidates. Its exact minimum counts legal groups under free leads and ignores future interference. Single-card risk uses `beatProbability` on the unseen public pool, assuming uniform holdings without replacement. Multi-card targets get no single-risk estimate (zero). Matching size does not guarantee a valid combination. No inference about hidden holdings follows from a Pass. No Monte Carlo search runs in feature extraction. The experiment changes the feature set and network together.
+
 ## Evaluation
 
 The only empty hand at round end identifies the winner in either mode. Evaluation also reports mean cards left (including zero on wins) and mean rank for the model seat. Terminal results stay outside the observations used by both policy and value heads.

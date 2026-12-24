@@ -11,8 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Bridge:
-    def __init__(self, reward="winner"):
+    def __init__(self, reward="winner", version=1):
         self.reward = reward
+        self.version = version
 
     def __enter__(self):
         self.node = subprocess.Popen(
@@ -24,6 +25,7 @@ class Bridge:
     def request(self, **message):
         if "seeds" in message:
             message["reward"] = self.reward
+            message["version"] = self.version
         print(json.dumps(message), file=self.node.stdin, flush=True)
         reply = self.node.stdout.readline()
         if not reply:
