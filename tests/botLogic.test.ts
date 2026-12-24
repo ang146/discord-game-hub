@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { validatePlay } from "../shared/cardLogic";
 import type { BotLevel, Card } from "../shared/types";
-import { beatProbability, calcBotMove, opponents, unknownCards, type BotContext, type BotMove } from "../server/src/botLogic";
+import { calcBotMove, type BotContext, type BotMove } from "../server/src/botLogic";
+import { beatProbability, opponents, unknownCards } from "../server/src/botModel";
+import { planHand } from "../server/src/botStrategy";
 import { cardKey, cards } from "./fixtures/cards";
 
 const LEVELS: BotLevel[] = ["easy", "normal", "hard", "professional"];
@@ -148,8 +150,9 @@ describe.each(LEVELS)("%s bot safety", (level) => {
     expect(calcBotMove(ctx)).toEqual({ action: "pass" });
   });
 
-  test("plays the smallest single in a representative free-turn endgame", () => {
+  test("leads the smaller of two singles when no opponent is close to winning", () => {
     const ctx = context(level, cards("9♦", "4♠"));
+    ctx.turnOrder[1].count = 7;
     const move = calcBotMove(ctx);
     expectLegalPlay(move, ctx);
     expect(move.cards.map(cardKey)).toEqual(["4♠"]);
@@ -160,6 +163,56 @@ describe.each(LEVELS)("%s bot safety", (level) => {
     const move = calcBotMove(ctx);
     expectLegalPlay(move, ctx);
     expect(move.cards.map(cardKey)).toEqual(["2♦"]);
+  });
+});
+
+describe("whole-hand planning", () => {
+  test("overlapping straights cannot be counted as disjoint plays", () => {
+    const plan = planHand(cards("3♦", "4♠", "5♥", "6♣", "7♠", "8♦", "9♣"));
+    expect(plan.groups.filter(g => g.cards.length === 5)).toHaveLength(3);
+    expect(plan.turns(plan.full)).toBe(3);
+  });
+
+  test("Normal keeps two disjoint five-card plays instead of breaking a flush", () => {
+    const ctx = context("normal", cards("3♦", "4♣", "5♥", "6♠", "7♦", "3♣", "6♣", "9♣", "J♣", "A♣"), null, true);
+    const move = calcBotMove(ctx);
+    expectLegalPlay(move, ctx);
+    expect(move.cards).toHaveLength(5);
+    expect(validatePlay(ctx.hand.filter(c => !move.cards.includes(c)), null, false).valid).toBe(true);
+  });
+
+  test.each(["normal", "hard"] as const)("%s passes to keep an intact straight", level => {
+    const ctx = context(level, cards("4♣", "5♥", "6♠", "7♦", "8♣"), cards("7♥"));
+    ctx.turnOrder[1].count = 7;
+    expect(calcBotMove(ctx)).toEqual({ action: "pass" });
+  });
+
+  test("Hard leads a pair past a one-card player or blocks with its highest single", () => {
+    const ctx = context("hard", cards("4♣", "7♥", "7♠", "J♦"));
+    expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("7♥", "7♠") });
+    expect(calcBotMove(context("hard", cards("4♠", "9♦"))))
+      .toEqual({ action: "play", cards: cards("9♦") });
+  });
+
+  test("Hard recognizes an unbeatable ace only after higher cards have appeared", () => {
+    const ctx = context("hard", cards("5♥", "A♠"));
+    ctx.turnOrder[1].count = 6;
+    expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("5♥") });
+    for (const c of cards("2♦", "2♣", "2♥", "2♠")) ctx.centerPile.push({ userId: "across", cards: [c] });
+    expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("A♠") });
+  });
+
+  test("Hard takes control with the top pair to go out on the next lead", () => {
+    const ctx = context("hard", cards("5♥", "2♣", "2♠"));
+    ctx.turnOrder[1].count = 6;
+    expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("2♣", "2♠") });
+  });
+
+  test("Hard stops a one-card leader after two passes, even at the cost of a straight", () => {
+    const ctx = context("hard", cards("4♣", "5♥", "6♠", "7♦", "8♣"), cards("7♥"));
+    ctx.passes = 2;
+    ctx.centerPile[0].userId = "replaced human";
+    expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("8♣") });
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Card, Rank, PlayedTurn, BotLevel } from "../../shared/types";
+import type { Card, Rank } from "../../shared/types";
 import { RANKS, SUITS } from "../../shared/types";
 import {
   validatePlay,
@@ -11,22 +11,10 @@ import {
   findSmallestBeating5Card,
 } from "../../shared/cardLogic";
 import type { ParsedCombo } from "../../shared/cardLogic";
+import { rankedMoves } from "./botStrategy";
 
-// ─── Public types ─────────────────────────────────────────────────────────────
-
-export type BotMove = { action: "play"; cards: Card[] } | { action: "pass" };
-
-export type BotContext = {
-  hand: Card[];
-  lastPlayed: Card[] | null;
-  isFirstTurn: boolean;
-  level: BotLevel;
-  // Physical seat index in cyclic order, stable across a human-to-bot takeover.
-  actorSeat: number;
-  turnOrder: { userId: string; count: number }[];
-  passes: number; // consecutive passes since lastPlayed, zero on a free lead
-  centerPile: PlayedTurn[];
-};
+import { type BotContext, type BotMove, opponents, unknownCards, beatProbability } from "./botModel";
+export { type BotContext, type BotMove } from "./botModel";
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
@@ -38,9 +26,8 @@ export function calcBotMove(ctx: BotContext): BotMove {
     case "easy":
       return easyMove(ctx);
     case "normal":
-      return normalMove(ctx);
     case "hard":
-      return hardMove(ctx);
+      return rankedMoves(ctx)[0];
     case "professional":
       return professionalMove(ctx);
     default:
@@ -59,21 +46,8 @@ function compareCards(a: Card, b: Card): number {
   return rd !== 0 ? rd : SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
 }
 
-export function opponents(ctx: BotContext) {
-  return ctx.turnOrder.slice(ctx.actorSeat + 1).concat(ctx.turnOrder.slice(0, ctx.actorSeat));
-}
-
 function minOpponentCount(ctx: BotContext): number {
   return Math.min(...opponents(ctx).map(o => o.count));
-}
-
-/** Cards already seen in the pile */
-function playedCards(ctx: BotContext): Set<string> {
-  const seen = new Set<string>();
-  for (const turn of ctx.centerPile) {
-    for (const c of turn.cards) seen.add(`${c.rank}${c.suit}`);
-  }
-  return seen;
 }
 
 /** Is this card a "power card" (2 of any suit) */
@@ -166,155 +140,6 @@ function easyMove(ctx: BotContext): BotMove {
 
   const prev = parseCombo(lastPlayed);
   if (isError(prev)) return { action: "pass" };
-
-  return smallestBeating(sorted, prev) ?? { action: "pass" };
-}
-
-// ─── Normal bot ───────────────────────────────────────────────────────────────
-// Analyses hand composition, plays combos strategically, considers opponent counts.
-
-function normalMove(ctx: BotContext): BotMove {
-  const { hand, lastPlayed, isFirstTurn } = ctx;
-  const sorted = sortCards(hand);
-  const profile = analyseHand(hand);
-  const minOpp = minOpponentCount(ctx);
-
-  // ── Free turn ──────────────────────────────────────────────────────────────
-  if (!lastPlayed || lastPlayed.length === 0) {
-    if (isFirstTurn) {
-      const seed = sorted.find((c) => c.rank === "3" && c.suit === "♦");
-      if (seed) return playWithContext(sorted, profile, seed);
-    }
-
-    // Endgame: just clear the hand fast
-    if (hand.length <= 3) return { action: "play", cards: [sorted[0]] };
-
-    const strategy = chooseStrategy(profile, hand.length);
-    return freeTurnPlay(sorted, profile, strategy);
-  }
-
-  // ── Must beat previous ─────────────────────────────────────────────────────
-  const prev = parseCombo(lastPlayed);
-  if (isError(prev)) return { action: "pass" };
-
-  // If opponent is about to win (1 card), beat aggressively
-  if (minOpp <= 1 && prev.type === "single") {
-    const biggest = [...sorted]
-      .reverse()
-      .find(
-        (c) =>
-          compareCards(
-            c,
-            (prev as Extract<ParsedCombo, { type: "single" }>).card,
-          ) > 0,
-      );
-    if (biggest) return { action: "play", cards: [biggest] };
-  }
-
-  // Safe plays: if opponent has ≤4 cards, prefer 5-card combos (they can't match)
-  if (
-    minOpp <= 4 &&
-    prev.type !== "single" &&
-    prev.type !== "pair" &&
-    prev.type !== "triple"
-  ) {
-    const fiveCard = findSmallestBeating5Card(sorted, prev);
-    if (fiveCard) return { action: "play", cards: fiveCard };
-  }
-
-  return smallestBeating(sorted, prev) ?? { action: "pass" };
-}
-
-// ─── Hard bot ─────────────────────────────────────────────────────────────────
-// All normal logic + card history tracking, power card hoarding, blocking.
-
-function hardMove(ctx: BotContext): BotMove {
-  const { hand, lastPlayed, isFirstTurn, centerPile } = ctx;
-  const sorted = sortCards(hand);
-  const profile = analyseHand(hand);
-  const minOpp = minOpponentCount(ctx);
-  const seen = playedCards(ctx);
-
-  // Track which 2s are still out (unseen = someone might hold them)
-  const unseenTwos = (["♦", "♣", "♥", "♠"] as const)
-    .map((s) => ({ rank: "2" as Rank, suit: s }))
-    .filter((c) => !seen.has(`2${c.suit}`));
-  const iHoldTwos = hand.filter(isPower);
-  // If I hold the only remaining 2, it's safe to play it freely
-  const twoScarce = unseenTwos.length <= iHoldTwos.length;
-
-  // ── Free turn ──────────────────────────────────────────────────────────────
-  if (!lastPlayed || lastPlayed.length === 0) {
-    if (isFirstTurn) {
-      const seed = sorted.find((c) => c.rank === "3" && c.suit === "♦");
-      if (seed) return playWithContext(sorted, profile, seed);
-    }
-
-    if (hand.length <= 3) return { action: "play", cards: [sorted[0]] };
-
-    const strategy = chooseStrategy(profile, hand.length);
-
-    // Blocking: if next opponent has few cards, don't play lowest — play mid
-    // to force them to burn a strong card
-    if (minOpp <= 4 && strategy === "single" && sorted.length > 2) {
-      const mid = sorted[Math.floor(sorted.length / 3)];
-      return { action: "play", cards: [mid] };
-    }
-
-    // Combo fishing: on free turn with a good 5-card hand, lead with it
-    // to force opponents into a 5-card response (hard to beat)
-    if (profile.fiveCards.length >= 1 && minOpp > 3) {
-      const best5 = pickBest5Card(profile.fiveCards);
-      if (best5) return { action: "play", cards: best5 };
-    }
-
-    return freeTurnPlay(sorted, profile, strategy);
-  }
-
-  // ── Must beat previous ─────────────────────────────────────────────────────
-  const prev = parseCombo(lastPlayed);
-  if (isError(prev)) return { action: "pass" };
-
-  // Opponent about to win — beat them at all costs, including burning a 2
-  if (minOpp <= 1 && prev.type === "single") {
-    const biggest = [...sorted]
-      .reverse()
-      .find(
-        (c) =>
-          compareCards(
-            c,
-            (prev as Extract<ParsedCombo, { type: "single" }>).card,
-          ) > 0,
-      );
-    if (biggest) return { action: "play", cards: [biggest] };
-  }
-
-  // Power card hoarding: avoid playing 2s unless necessary or they're not scarce
-  if (prev.type === "single") {
-    const prevCard = (prev as Extract<ParsedCombo, { type: "single" }>).card;
-    // Try to beat without using a 2
-    const nonTwoBeater = sorted
-      .filter((c) => !isPower(c))
-      .find((c) => compareCards(c, prevCard) > 0);
-
-    if (nonTwoBeater) return { action: "play", cards: [nonTwoBeater] };
-
-    // Only use a 2 if opponent is dangerous OR twos are not scarce
-    if (minOpp <= 3 || twoScarce) {
-      const twoBeater = sorted.find(
-        (c) => isPower(c) && compareCards(c, prevCard) > 0,
-      );
-      if (twoBeater) return { action: "play", cards: [twoBeater] };
-    }
-
-    return { action: "pass" }; // hoard the 2 for later
-  }
-
-  // Safe 5-card plays when opponent is vulnerable
-  if (minOpp <= 4 && profile.fiveCards.length > 0) {
-    const fiveCard = findSmallestBeating5Card(sorted, prev);
-    if (fiveCard) return { action: "play", cards: fiveCard };
-  }
 
   return smallestBeating(sorted, prev) ?? { action: "pass" };
 }
@@ -418,48 +243,18 @@ function pickBest5Card(fiveCards: Card[][]): Card[] | null {
 // Builds a probability model of what each opponent holds based on deck tracking.
 // Uses this to make precise decisions on when to pass, block, hoard, and strike.
 
-// Full deck for reference
-const ALL_CARDS: Card[] = RANKS.flatMap((rank) =>
-  SUITS.map((suit) => ({ rank, suit })),
-);
-
-export function unknownCards(ctx: BotContext): Card[] {
-  const known = playedCards(ctx);
-  for (const c of ctx.hand) known.add(c.rank + c.suit);
-  for (const c of ctx.lastPlayed ?? []) known.add(c.rank + c.suit);
-  return ALL_CARDS.filter(c => !known.has(c.rank + c.suit));
-}
-
-/** Complement of drawing only non-beaters, without replacement. */
-export function beatProbability(unseen: Card[], card: Card, count: number): number {
-  const safe = unseen.filter(c => compareCards(c, card) <= 0).length;
-  let none = 1;
-  for (let i = 0; i < Math.min(count, unseen.length); i++) {
-    if (i >= safe) return 1;
-    none *= (safe - i) / (unseen.length - i);
-  }
-  return 1 - none;
-}
-
 function professionalMove(ctx: BotContext): BotMove {
   const { hand, lastPlayed, isFirstTurn } = ctx;
   const sorted = sortCards(hand);
   const profile = analyseHand(hand);
-  const seen = playedCards(ctx);
+
   const unseen = unknownCards(ctx);
   const [next] = opponents(ctx);
   const minOpp = minOpponentCount(ctx);
   const maxThreat = minOpp <= 1 ? 1 : minOpp === 2 ? 0.7 : minOpp === 3 ? 0.4 : 0.15;
 
   // 2s still unseen (not in pile, not in own hand)
-  const iHoldTwos = hand.filter(isPower);
-  const unseenTwos = SUITS.map((s) => ({
-    rank: "2" as Rank,
-    suit: s,
-  })).filter(
-    (c) => !seen.has(`2${c.suit}`) && !iHoldTwos.some((h) => h.suit === c.suit),
-  );
-  const twoScarce = unseenTwos.length <= iHoldTwos.length;
+  const twoScarce = unseen.filter(isPower).length <= hand.filter(isPower).length;
 
   // ── Free turn ────────────────────────────────────────────────────────────
   if (!lastPlayed || lastPlayed.length === 0) {
