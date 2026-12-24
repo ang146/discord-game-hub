@@ -1,6 +1,7 @@
 import type { Card, Rank, PlayedTurn, BotLevel } from "../../shared/types";
 import { RANKS, SUITS } from "../../shared/types";
 import {
+  validatePlay,
   sortCards,
   parseCombo,
   compareCombo,
@@ -20,13 +21,19 @@ export type BotContext = {
   lastPlayed: Card[] | null;
   isFirstTurn: boolean;
   level: BotLevel;
-  opponentCounts: { userId: string; count: number }[]; // all players incl self
+  // Physical seat index in cyclic order, stable across a human-to-bot takeover.
+  actorSeat: number;
+  turnOrder: { userId: string; count: number }[];
+  passes: number; // consecutive passes since lastPlayed, zero on a free lead
   centerPile: PlayedTurn[];
 };
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
 export function calcBotMove(ctx: BotContext): BotMove {
+  if (validatePlay(ctx.hand, ctx.lastPlayed, ctx.isFirstTurn).valid) {
+    return { action: "play", cards: sortCards(ctx.hand) };
+  }
   switch (ctx.level) {
     case "easy":
       return easyMove(ctx);
@@ -52,13 +59,12 @@ function compareCards(a: Card, b: Card): number {
   return rd !== 0 ? rd : SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
 }
 
-/** Minimum opponent card count (excluding self) */
-function minOpponentCount(ctx: BotContext, selfUserId?: string): number {
-  const opponents = selfUserId
-    ? ctx.opponentCounts.filter((o) => o.userId !== selfUserId)
-    : ctx.opponentCounts;
-  if (opponents.length === 0) return 99;
-  return Math.min(...opponents.map((o) => o.count));
+export function opponents(ctx: BotContext) {
+  return ctx.turnOrder.slice(ctx.actorSeat + 1).concat(ctx.turnOrder.slice(0, ctx.actorSeat));
+}
+
+function minOpponentCount(ctx: BotContext): number {
+  return Math.min(...opponents(ctx).map(o => o.count));
 }
 
 /** Cards already seen in the pile */
@@ -417,129 +423,22 @@ const ALL_CARDS: Card[] = RANKS.flatMap((rank) =>
   SUITS.map((suit) => ({ rank, suit })),
 );
 
-type OpponentModel = {
-  userId: string;
-  count: number;
-  /** Probability 0–1 that this opponent holds each unseen card */
-  holdProb: Map<string, number>;
-};
-
-/**
- * Build probability model for each opponent.
- * Unseen cards = full deck minus played (centerPile) minus own hand.
- * Each unseen card is distributed across opponents proportionally by hand size.
- */
-function buildOpponentModels(
-  ctx: BotContext,
-  selfUserId: string,
-): OpponentModel[] {
-  const seen = playedCards(ctx);
-  const ownKeys = new Set(ctx.hand.map((c) => `${c.rank}${c.suit}`));
-
-  // Cards neither played nor in own hand — must be held by opponents
-  const unseen = ALL_CARDS.filter((c) => {
-    const key = `${c.rank}${c.suit}`;
-    return !seen.has(key) && !ownKeys.has(key);
-  });
-
-  const opponents = ctx.opponentCounts.filter((o) => o.userId !== selfUserId);
-  const totalOppCards = opponents.reduce((s, o) => s + o.count, 0);
-
-  return opponents.map((opp) => {
-    const holdProb = new Map<string, number>();
-    // Probability this opponent holds a specific unseen card =
-    // their card count / total opponent cards (uniform prior)
-    const prob = totalOppCards > 0 ? opp.count / totalOppCards : 0;
-    for (const c of unseen) {
-      holdProb.set(`${c.rank}${c.suit}`, prob);
-    }
-    return { userId: opp.userId, count: opp.count, holdProb };
-  });
+export function unknownCards(ctx: BotContext): Card[] {
+  const known = playedCards(ctx);
+  for (const c of ctx.hand) known.add(c.rank + c.suit);
+  for (const c of ctx.lastPlayed ?? []) known.add(c.rank + c.suit);
+  return ALL_CARDS.filter(c => !known.has(c.rank + c.suit));
 }
 
-/**
- * Probability that ANY opponent holds a specific card.
- */
-function anyoneHoldsProb(models: OpponentModel[], card: Card): number {
-  const key = `${card.rank}${card.suit}`;
-  // P(at least one holds it) = 1 - P(none hold it)
-  const pNone = models.reduce((acc, m) => {
-    const p = m.holdProb.get(key) ?? 0;
-    return acc * (1 - p);
-  }, 1);
-  return 1 - pNone;
-}
-
-/**
- * Expected number of opponents who can beat a given card.
- * For each unseen card that beats `card`, sum probabilities across opponents.
- */
-function expectedBeatersCount(
-  models: OpponentModel[],
-  card: Card,
-  seen: Set<string>,
-  ownHand: Card[],
-): number {
-  const ownKeys = new Set(ownHand.map((c) => `${c.rank}${c.suit}`));
-
-  // Cards that beat `card` and are still out there
-  const beaters = ALL_CARDS.filter((c) => {
-    const key = `${c.rank}${c.suit}`;
-    return compareCards(c, card) > 0 && !seen.has(key) && !ownKeys.has(key);
-  });
-
-  // For each beater, sum probability across all opponents
-  return beaters.reduce((total, beater) => {
-    const key = `${beater.rank}${beater.suit}`;
-    const probAnyHolds = models.reduce((acc, m) => {
-      return acc + (m.holdProb.get(key) ?? 0);
-    }, 0);
-    return total + probAnyHolds;
-  }, 0);
-}
-
-/**
- * Probability that the next player specifically can beat `card`.
- * Uses the model for the opponent with the smallest index in turn order
- * who comes after the bot — approximated as the opponent with most cards
- * when turn order isn't available.
- */
-function nextPlayerCanBeatProb(
-  models: OpponentModel[],
-  card: Card,
-  seen: Set<string>,
-  ownHand: Card[],
-): number {
-  if (models.length === 0) return 0;
-  // Use the first opponent model as "next player"
-  const next = models[0];
-  const ownKeys = new Set(ownHand.map((c) => `${c.rank}${c.suit}`));
-
-  const beaters = ALL_CARDS.filter((c) => {
-    const key = `${c.rank}${c.suit}`;
-    return compareCards(c, card) > 0 && !seen.has(key) && !ownKeys.has(key);
-  });
-
-  // Expected beaters the next player holds
-  return beaters.reduce((total, beater) => {
-    return total + (next.holdProb.get(`${beater.rank}${beater.suit}`) ?? 0);
-  }, 0);
-}
-
-/**
- * Estimate probability opponent with `count` cards holds a winning combo
- * (i.e. can clear their hand in one play — 1 card left means they win next turn).
- */
-function opponentWinThreat(model: OpponentModel, seen: Set<string>): number {
-  if (model.count > 5) return 0;
-  // Higher threat the fewer cards they have
-  return model.count <= 1
-    ? 1.0
-    : model.count <= 2
-      ? 0.7
-      : model.count <= 3
-        ? 0.4
-        : 0.15;
+/** Complement of drawing only non-beaters, without replacement. */
+export function beatProbability(unseen: Card[], card: Card, count: number): number {
+  const safe = unseen.filter(c => compareCards(c, card) <= 0).length;
+  let none = 1;
+  for (let i = 0; i < Math.min(count, unseen.length); i++) {
+    if (i >= safe) return 1;
+    none *= (safe - i) / (unseen.length - i);
+  }
+  return 1 - none;
 }
 
 function professionalMove(ctx: BotContext): BotMove {
@@ -547,20 +446,10 @@ function professionalMove(ctx: BotContext): BotMove {
   const sorted = sortCards(hand);
   const profile = analyseHand(hand);
   const seen = playedCards(ctx);
+  const unseen = unknownCards(ctx);
+  const [next] = opponents(ctx);
   const minOpp = minOpponentCount(ctx);
-
-  // We need a userId for self — approximate: the userId NOT in opponentCounts
-  // In practice bots.ts passes all players including self; self is the one
-  // whose count matches hand.length
-  const selfEntry = ctx.opponentCounts.find((o) => o.count === hand.length);
-  const selfId = selfEntry?.userId ?? "";
-  const models = buildOpponentModels(ctx, selfId);
-
-  // Highest threat opponent
-  const maxThreat = models.reduce((max, m) => {
-    const t = opponentWinThreat(m, seen);
-    return t > max ? t : max;
-  }, 0);
+  const maxThreat = minOpp <= 1 ? 1 : minOpp === 2 ? 0.7 : minOpp === 3 ? 0.4 : 0.15;
 
   // 2s still unseen (not in pile, not in own hand)
   const iHoldTwos = hand.filter(isPower);
@@ -598,9 +487,9 @@ function professionalMove(ctx: BotContext): BotMove {
     // Probability-informed lead: pick a card that's unlikely to be beaten
     if (strategy === "single" && sorted.length > 1) {
       const nonPower = sorted.filter((c) => !isPower(c));
-      // Find the lowest card where expected beaters < 0.5 (safe lead)
+      // Find the lowest card no unseen card can beat
       const safeLead = nonPower.find(
-        (c) => expectedBeatersCount(models, c, seen, hand) < 0.5,
+        (c) => !unseen.some(other => compareCards(other, c) > 0),
       );
       if (safeLead) return { action: "play", cards: [safeLead] };
     }
@@ -639,7 +528,7 @@ function professionalMove(ctx: BotContext): BotMove {
   // it's safe to pass and let the constraint continue
   if (prev.type === "single") {
     const prevCard = (prev as Extract<ParsedCombo, { type: "single" }>).card;
-    const nextBeatProb = nextPlayerCanBeatProb(models, prevCard, seen, hand);
+    const nextBeatProb = beatProbability(unseen, prevCard, next.count);
 
     // If next player is unlikely to beat it, pass — let them struggle
     if (nextBeatProb < 0.3 && maxThreat < 0.5) {

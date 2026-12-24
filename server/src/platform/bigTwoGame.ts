@@ -154,7 +154,8 @@ export class BigTwoGame implements GameRuntime {
     const hand = this.hands[this.current];
     const move = calcBotMove({
       hand, lastPlayed: this.previous, isFirstTurn: this.first,
-      level: player.level, opponentCounts: this.counts(), centerPile: this.history,
+      level: player.level, actorSeat: this.current, turnOrder: this.counts(),
+      passes: this.previous ? this.passes : 0, centerPile: this.history,
     });
     if (!this.move(move)) {
       // A rejected strategy suggestion must never stall the table.

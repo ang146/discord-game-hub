@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { validatePlay } from "../shared/cardLogic";
 import type { BotLevel, Card } from "../shared/types";
-import { calcBotMove, type BotContext, type BotMove } from "../server/src/botLogic";
+import { beatProbability, calcBotMove, opponents, unknownCards, type BotContext, type BotMove } from "../server/src/botLogic";
 import { cardKey, cards } from "./fixtures/cards";
 
 const LEVELS: BotLevel[] = ["easy", "normal", "hard", "professional"];
@@ -17,7 +17,9 @@ function context(
     lastPlayed,
     isFirstTurn,
     level,
-    opponentCounts: [
+    actorSeat: 0,
+    passes: 0,
+    turnOrder: [
       { userId: "self", count: hand.length },
       { userId: "next", count: 1 },
       { userId: "across", count: 8 },
@@ -70,7 +72,7 @@ describe("representative strategic behavior", () => {
 
   test("Hard preserves a 2 when a non-power card can beat the single", () => {
     const ctx = context("hard", cards("8♣", "2♦"), cards("7♠"));
-    ctx.opponentCounts = [
+    ctx.turnOrder = [
       { userId: "self", count: 2 },
       { userId: "next", count: 5 },
       { userId: "across", count: 6 },
@@ -90,6 +92,26 @@ describe("representative strategic behavior", () => {
 });
 
 describe.each(LEVELS)("%s bot safety", (level) => {
+  test.each([
+    { hand: cards("3♦", "3♠"), first: true },
+    { hand: cards("5♦", "5♣", "5♥"), first: false },
+    { hand: cards("3♦", "4♥", "5♣", "6♣", "7♠"), first: true },
+    { hand: cards("A♦", "A♥"), first: false, previous: cards("K♦", "K♠") },
+  ])("immediately wins with $hand", ({ hand, first, previous }) => {
+    const ctx = context(level, hand, previous, first);
+    const move = calcBotMove(ctx);
+    expectLegalPlay(move, ctx);
+    expect(move.cards).toHaveLength(hand.length);
+  });
+
+  test("doesn't claim a win with a weaker pair or a mismatched shape", () => {
+    const hand = cards("5♦", "5♠");
+    expect(calcBotMove(context(level, hand, cards("6♣", "6♥")))).toEqual({ action: "pass" });
+    const ctx = context(level, hand, cards("3♥"));
+    const move = calcBotMove(ctx);
+    if (move.action === "play") expectLegalPlay(move, ctx);
+  });
+
   test("opens with a legal play containing 3♦", () => {
     const ctx = context(level, cards("3♦", "3♣", "7♥", "9♠", "K♦"), null, true);
     const move = calcBotMove(ctx);
@@ -141,8 +163,36 @@ describe.each(LEVELS)("%s bot safety", (level) => {
   });
 });
 
-describe("known bot-model defects reserved for later work", () => {
-  test.todo("Normal and Hard should exclude the acting bot from opponent counts");
-  test.todo("Professional should receive an explicit self ID instead of guessing by hand size");
-  test.todo("Professional should receive real turn order and return bounded probability estimates");
+describe("public opponent model", () => {
+  test("a short hand held by the actor alone is not an opponent threat", () => {
+    const ctx = context("hard", cards("4♣"));
+    ctx.turnOrder[1].count = 7;
+    expect(opponents(ctx).map(o => o.count)).toEqual([7, 8, 9]);
+  });
+
+  test("rotates around the acting seat even with identical counts and a replacement controller", () => {
+    const ctx = context("professional", cards("8♦", "K♠"));
+    ctx.actorSeat = 2;
+    ctx.turnOrder = ["a", "b", "bot-2", "d"].map(userId => ({ userId, count: 2 }));
+    expect(opponents(ctx).map(o => o.userId)).toEqual(["d", "a", "b"]);
+    ctx.actorSeat = 3;
+    expect(opponents(ctx)[0].userId).toBe("a");
+  });
+
+  test("uses only unseen cards, counting the latest public play once", () => {
+    const ctx = context("professional", cards("8♦", "K♠"), cards("6♠"));
+    ctx.centerPile.unshift({ userId: "former occupant", cards: cards("4♣", "4♥") });
+    const unknown = unknownCards(ctx).map(cardKey);
+    expect(new Set(unknown).size).toBe(47);
+    expect(unknown.filter(key => ["8♦", "K♠", "4♣", "4♥", "6♠"].includes(key))).toEqual([]);
+  });
+
+  test("probability of at least one beater stays bounded even for multiple beaters", () => {
+    const unseen = cards("4♦", "6♥", "K♠", "A♦");
+    const [eight] = cards("8♣");
+    expect(beatProbability(unseen, eight, 2)).toBeCloseTo(5 / 6);
+    expect(beatProbability(unseen, eight, 3)).toBe(1);
+    expect(beatProbability(unseen, cards("2♠")[0], 4)).toBe(0);
+    expect(beatProbability(unseen, eight, 0)).toBe(0);
+  });
 });
