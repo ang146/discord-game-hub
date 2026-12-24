@@ -438,6 +438,8 @@ Examples include:
 - selected game changes;
 - a core game setting changes.
 
+In `WAITING`, releasing a human seat clears all pre-game readiness and cancels the countdown. This includes choosing to spectate, leaving the Room and reservation expiry. A temporary disconnect preserves readiness. Taking an empty seat leaves other players' readiness intact and the new occupant begins unready.
+
 ## Shared ready/countdown helpers vs state ownership
 
 Pre-game Room readiness and a game's own post-round readiness are separate state.
