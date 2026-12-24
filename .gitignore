@@ -141,3 +141,10 @@ vite.config.ts.timestamp-*
 
 # Codex Reports
 codex-reports/
+
+# Offline Big Two training
+training/.venv/
+training/runs/
+training/**/__pycache__/
+training/**/*.pt
+training/**/*.onnx
