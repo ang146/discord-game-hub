@@ -25,15 +25,17 @@ export function V2PlatformPage({ userId, displayName }: Props) {
 
   return (
     <main className={styles.page}>
-      <header className={styles.topbar}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true">♠</span>
-          <h1>Tabletop</h1>
-        </div>
-        <div className={styles.identity}>
-          <span>{displayName}</span>
-        </div>
-      </header>
+      {!platform.room?.game && (
+        <header className={styles.topbar}>
+          <div className={styles.brand}>
+            <span className={styles.brandMark} aria-hidden="true">♠</span>
+            <h1>Tabletop</h1>
+          </div>
+          <div className={styles.identity}>
+            <span>{displayName}</span>
+          </div>
+        </header>
+      )}
 
       {platform.errorMessage && (
         <div className={styles.errorBanner} role="alert">
@@ -55,6 +57,8 @@ export function V2PlatformPage({ userId, displayName }: Props) {
             room={platform.room}
             userId={userId}
             isBusy={platform.isBusy || platform.connectionState !== "READY"}
+            onPlay={platform.play}
+            onSetBotLevel={platform.setBotLevel}
             onLeave={platform.leaveRoom}
             onTakeSeat={platform.takeSeat}
             onBecomeSpectator={platform.becomeSpectator}
