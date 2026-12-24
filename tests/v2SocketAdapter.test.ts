@@ -47,6 +47,8 @@ class FakeSocket {
     return response;
   }
 
+  emit = vi.fn();
+
   trigger(event: string): void {
     this.listeners.get(event)?.();
   }
@@ -108,6 +110,7 @@ function requireSuccess<T>(response: TransportResponse<T>): T {
 describe("V2 Socket.IO event contract", () => {
   test("centralizes the complete V2 event namespace", () => {
     expect(V2_SOCKET_EVENTS).toEqual({
+      SYNC: "v2:sync",
       LIST_ROOMS: "v2:lobby:list",
       CREATE_ROOM: "v2:room:create",
       GET_ROOM: "v2:room:get",

@@ -13,6 +13,7 @@ export type V2RoomMemberSnapshot = Readonly<{
   role: "SEATED_PLAYER" | "SPECTATOR";
   seatNumber: number | null;
   ready: boolean;
+  disconnected?: boolean;
 }>;
 
 export type V2RoomSeatSnapshot = Readonly<{
@@ -34,6 +35,8 @@ export type V2RoomSnapshot = Readonly<{
   canStart: boolean;
   hasActiveGame: boolean;
   activeGameGameId: string | null;
+  startsAt?: number | null;
+  serverTime?: number;
 }>;
 
 export type V2RoomSummarySnapshot = Readonly<{

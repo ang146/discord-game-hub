@@ -17,6 +17,7 @@ export type RoomMemberSnapshot = Readonly<{
   role: "SEATED_PLAYER" | "SPECTATOR";
   seatNumber: number | null;
   ready: boolean;
+  disconnected?: boolean;
 }>;
 
 export type RoomSeatSnapshot = Readonly<{
@@ -38,6 +39,8 @@ export type RoomSnapshot = Readonly<{
   canStart: boolean;
   hasActiveGame: boolean;
   activeGameGameId: string | null;
+  startsAt?: number | null;
+  serverTime?: number;
 }>;
 
 export type RoomSummarySnapshot = Readonly<{
@@ -83,6 +86,8 @@ export function toRoomSnapshot(room: Room): RoomSnapshot {
     canStart: room.canStart(),
     hasActiveGame: room.activeGame !== null,
     activeGameGameId: room.activeGame?.gameId ?? null,
+    startsAt: room.startsAt,
+    serverTime: Date.now(),
   };
 }
 
@@ -131,6 +136,7 @@ function toMemberSnapshot(room: Room, member: RoomMember): RoomMemberSnapshot {
     role: member.role,
     seatNumber: member.seatNumber,
     ready: room.isReady(member.memberId),
+    disconnected: room.isDisconnected(member.memberId),
   };
 }
 

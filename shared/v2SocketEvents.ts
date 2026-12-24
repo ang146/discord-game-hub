@@ -1,4 +1,7 @@
+export const V2_SNAPSHOT_EVENT = "v2:snapshot";
+
 export const V2_SOCKET_EVENTS = Object.freeze({
+  SYNC: "v2:sync",
   LIST_ROOMS: "v2:lobby:list",
   CREATE_ROOM: "v2:room:create",
   GET_ROOM: "v2:room:get",

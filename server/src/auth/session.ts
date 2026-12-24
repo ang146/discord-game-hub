@@ -42,6 +42,10 @@ export class V2SessionStore {
     }
     return session.identity;
   }
+
+  remainingMs(token: string): number {
+    return Math.max(0, (this.sessions.get(token)?.expiresAt ?? 0) - this.now());
+  }
 }
 
 /**
@@ -53,7 +57,15 @@ export function registerV2SocketSessionAuthentication(
   sessions: V2SessionStore,
 ): void {
   io.use((socket, next) => {
-    socket.data.v2Identity = sessions.resolve(socket.handshake.auth?.v2SessionToken);
+    const token = socket.handshake.auth?.v2SessionToken;
+    socket.data.v2Identity = sessions.resolve(token);
+    if (socket.data.v2Identity) {
+      // A long-lived socket must stop receiving private pushes when its session expires.
+      socket.data.v2SessionValid = () => sessions.resolve(token) !== null;
+      const expiry = setTimeout(() => socket.disconnect(true), sessions.remainingMs(token));
+      expiry.unref();
+      socket.on('disconnect', () => clearTimeout(expiry));
+    }
     next();
   });
 }
@@ -61,6 +73,7 @@ export function registerV2SocketSessionAuthentication(
 export function resolveV2SocketContext(
   socket: Socket,
 ): TrustedSocketContext | null {
+  if (!socket.data.v2SessionValid?.()) return null;
   const identity = socket.data.v2Identity as unknown;
   if (
     typeof identity !== 'object' ||
@@ -81,7 +94,8 @@ export function resolveV2SocketContext(
     return null;
   }
 
-  return { userId, guildId, displayName };
+  const avatarUrl = 'avatarUrl' in identity && typeof identity.avatarUrl === 'string' ? identity.avatarUrl : undefined;
+  return { userId, guildId, displayName, ...(avatarUrl && { avatarUrl }) };
 }
 
 export const V2_SOCKET_SESSION_LIFETIME_MS = SESSION_LIFETIME_MS;

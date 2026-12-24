@@ -36,13 +36,13 @@ class FakeSocket implements V2SocketLike {
     },
   };
 
-  on(event: "connect" | "disconnect", listener: () => void): this {
-    this.addListener(event, listener);
+  on(event: "connect" | "disconnect" | "v2:snapshot", listener: (...args: never[]) => void): this {
+    this.addListener(event, listener as () => void);
     return this;
   }
 
-  off(event: "connect" | "disconnect", listener: () => void): this {
-    this.removeListener(event, listener);
+  off(event: "connect" | "disconnect" | "v2:snapshot", listener: (...args: never[]) => void): this {
+    this.removeListener(event, listener as () => void);
     return this;
   }
 

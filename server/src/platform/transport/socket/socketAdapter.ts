@@ -1,3 +1,5 @@
+import { V2_SNAPSHOT_EVENT } from "../../../../../shared/v2SocketEvents";
+import type { PlayerPresenceManager } from "../../application/playerPresenceManager";
 import type { Server, Socket } from "socket.io";
 import {
   PlatformApplicationError,
@@ -25,6 +27,8 @@ import {
 
 export type PlatformApplicationPort = Pick<
   PlatformApplication,
+  | "sync"
+  | "subscribe"
   | "listRooms"
   | "createRoom"
   | "getRoom"
@@ -44,6 +48,7 @@ export type V2SocketAdapterLogger = Readonly<{
 
 export type V2SocketAdapterOptions = Readonly<{
   resolveTrustedContext: TrustedSocketContextResolver;
+  presence?: PlayerPresenceManager;
   logger?: V2SocketAdapterLogger;
 }>;
 
@@ -57,6 +62,19 @@ export function registerV2SocketAdapter(
 ): void {
   io.on("connection", (socket) => {
     registerV2SocketHandlers(socket, application, options);
+    const identity = options.resolveTrustedContext(socket);
+    if (!identity) return;
+    const disconnect = options.presence?.connect(identity, socket.id);
+    const unsubscribe = application.subscribe(guildId => {
+      if (identity.guildId !== guildId) return;
+      const current = options.resolveTrustedContext(socket);
+      if (!current || current.guildId !== guildId || current.userId !== identity.userId) return;
+      socket.emit(V2_SNAPSHOT_EVENT, application.sync(current));
+    });
+    socket.on("disconnect", () => {
+      unsubscribe();
+      disconnect?.();
+    });
   });
 }
 
@@ -65,6 +83,9 @@ export function registerV2SocketHandlers(
   application: PlatformApplicationPort,
   options: V2SocketAdapterOptions,
 ): void {
+  registerCommand(socket, V2_SOCKET_EVENTS.SYNC, parseListRoomsRequest, options,
+    (_, context) => application.sync(context));
+
   registerCommand(
     socket,
     V2_SOCKET_EVENTS.LIST_ROOMS,
@@ -84,6 +105,7 @@ export function registerV2SocketHandlers(
         guildId: context.guildId,
         userId: context.userId,
         displayName: context.displayName,
+        ...(context.avatarUrl && { avatarUrl: context.avatarUrl }),
         roomId: request.roomId,
         roomName: request.roomName,
         ...(request.gameId === undefined ? {} : { gameId: request.gameId }),
@@ -96,7 +118,7 @@ export function registerV2SocketHandlers(
     parseRoomRequest,
     options,
     (request, context) =>
-      application.getRoom({ guildId: context.guildId, roomId: request.roomId }),
+      application.getRoom({ guildId: context.guildId, userId: context.userId, roomId: request.roomId }),
   );
 
   registerCommand(
@@ -109,6 +131,7 @@ export function registerV2SocketHandlers(
         guildId: context.guildId,
         userId: context.userId,
         displayName: context.displayName,
+        ...(context.avatarUrl && { avatarUrl: context.avatarUrl }),
         roomId: request.roomId,
         preference: request.preference,
       }),

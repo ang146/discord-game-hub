@@ -8,6 +8,7 @@ export type V2PlatformDataState = Readonly<{
 }>;
 
 export type V2PlatformDataAction =
+  | Readonly<{ type: "sync"; lobby: V2LobbySnapshot; room: V2RoomSnapshot | null }>
   | Readonly<{ type: "lobby-loaded"; snapshot: V2LobbySnapshot }>
   | Readonly<{ type: "room-loaded"; snapshot: V2RoomSnapshot }>
   | Readonly<{ type: "room-left" }>
@@ -54,7 +55,7 @@ export class V2PlatformConnectionLifecycle {
       if (!this.initialLobbyRefreshRequested) {
         this.initialLobbyRefreshRequested = true;
         refreshTarget = "LOBBY";
-      } else if (previousState === "DISCONNECTED") {
+      } else if (previousState !== "READY") {
         refreshTarget = hasCurrentRoom ? "ROOM" : "LOBBY";
       }
     }
@@ -107,6 +108,8 @@ export function reduceV2PlatformDataState(
   action: V2PlatformDataAction,
 ): V2PlatformDataState {
   switch (action.type) {
+    case "sync":
+      return { lobby: action.lobby, room: action.room, errorMessage: null };
     case "lobby-loaded":
       return { ...state, lobby: action.snapshot, errorMessage: null };
     case "room-loaded":

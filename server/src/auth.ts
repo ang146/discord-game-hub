@@ -10,6 +10,7 @@ type DiscordFetch = typeof fetch;
 type DiscordOAuthUser = Readonly<{
   id: string;
   username: string;
+  avatar?: string;
   global_name?: string | null;
 }>;
 
@@ -85,7 +86,7 @@ async function exchangeAndVerifyDiscordIdentity(
   discordFetch: DiscordFetch,
 ): Promise<Readonly<{
   accessToken: string;
-  context: Readonly<{ userId: string; guildId: string; displayName: string }>;
+  context: Readonly<{ userId: string; guildId: string; displayName: string; avatarUrl?: string }>;
 }>> {
   const tokenResponse = await discordFetch(`${DISCORD_API}/oauth2/token`, {
     method: 'POST',
@@ -133,6 +134,7 @@ async function exchangeAndVerifyDiscordIdentity(
       // server-verifiable claim here that proves it is the Activity's launch guild.
       guildId: candidateGuildId,
       displayName: user.global_name?.trim() || user.username,
+      ...(user.avatar && { avatarUrl: `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128` }),
     },
   };
 }
@@ -194,6 +196,7 @@ function parseDiscordUser(value: unknown): DiscordOAuthUser {
   return {
     id: value.id,
     username: value.username,
+    ...(typeof value.avatar === 'string' && /^[\w-]+$/.test(value.avatar) && { avatar: value.avatar }),
     ...(typeof value.global_name === 'string' ? { global_name: value.global_name } : {}),
   };
 }

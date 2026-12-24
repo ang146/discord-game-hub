@@ -78,6 +78,7 @@ function discordFetch(options: Readonly<{ guilds: readonly string[] }>) {
         id: DISCORD_USER_ID,
         username: 'verified-discord-user',
         global_name: 'Verified User',
+        avatar: 'a_1234',
       });
     }
     if (url.startsWith('https://discord.com/api/users/@me/guilds')) {
@@ -169,6 +170,7 @@ describe('Discord OAuth to V2 Socket.IO authentication', () => {
       userId: DISCORD_USER_ID,
       guildId: GUILD_ID,
       displayName: 'Verified User',
+      avatarUrl: `https://cdn.discordapp.com/avatars/${DISCORD_USER_ID}/a_1234.png?size=128`,
     });
     expect(discordApi).toHaveBeenCalledTimes(3);
     expect(String(discordApi.mock.calls[0][1]?.body)).toContain('server-only-client-secret');
@@ -244,6 +246,7 @@ describe('V2 socket session binding', () => {
       userId: DISCORD_USER_ID,
       guildId: GUILD_ID,
       displayName: 'Verified User',
+      avatarUrl: `https://cdn.discordapp.com/avatars/${DISCORD_USER_ID}/a_1234.png?size=128`,
     });
     const response = socket.request<LobbySnapshot>(V2_SOCKET_EVENTS.LIST_ROOMS, {});
     expect(requireSuccess(response)).toEqual({ guildId: GUILD_ID, rooms: [] });
@@ -291,7 +294,10 @@ describe('V2 socket session binding', () => {
     io.authenticate(invalidSocket, 'not-a-valid-session');
     expect(resolveV2SocketContext(invalidSocket as unknown as Socket)).toBeNull();
 
+    const connected = new FakeSocket();
+    io.authenticate(connected, token);
     now += V2_SOCKET_SESSION_LIFETIME_MS;
+    expect(resolveV2SocketContext(connected as unknown as Socket)).toBeNull();
     const expiredSocket = new FakeSocket();
     io.authenticate(expiredSocket, token);
     expect(resolveV2SocketContext(expiredSocket as unknown as Socket)).toBeNull();

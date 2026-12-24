@@ -8,11 +8,15 @@ import type {
   V2TransportErrorCode,
   V2TransportResponse,
 } from "./types";
-import { V2_SOCKET_EVENTS } from "../../../shared/v2SocketEvents";
+import { V2_SOCKET_EVENTS, V2_SNAPSHOT_EVENT } from "../../../shared/v2SocketEvents";
 
 export { V2_SOCKET_EVENTS as V2_CLIENT_EVENTS };
 
+export type V2Snapshot = { lobby: V2LobbySnapshot; room: V2RoomSnapshot | null };
+
 export interface V2SocketLike {
+  on(event: typeof V2_SNAPSHOT_EVENT, listener: (snapshot: V2Snapshot) => void): unknown;
+  off(event: typeof V2_SNAPSHOT_EVENT, listener: (snapshot: V2Snapshot) => void): unknown;
   readonly connected: boolean;
   on(event: "connect" | "disconnect", listener: () => void): unknown;
   off(event: "connect" | "disconnect", listener: () => void): unknown;
@@ -49,6 +53,8 @@ export interface V2SocketClient {
     listener: (state: V2ConnectionState) => void,
   ): () => void;
   retryConnection(): void;
+  subscribe(listener: (snapshot: V2Snapshot) => void): () => void;
+  sync(): Promise<V2Snapshot>;
   listRooms(): Promise<V2LobbySnapshot>;
   getRoom(roomId: string): Promise<V2RoomSnapshot>;
   createRoom(request: V2CreateRoomRequest): Promise<V2RoomSnapshot>;
@@ -147,6 +153,11 @@ export function createV2SocketClient(
       publishConnectionState("CONNECTING");
       socket.connect();
     },
+    subscribe: listener => {
+      socket.on(V2_SNAPSHOT_EVENT, listener);
+      return () => socket.off(V2_SNAPSHOT_EVENT, listener);
+    },
+    sync: () => request(socket, V2_SOCKET_EVENTS.SYNC, {}, "Could not sync Room"),
     listRooms: () => request(socket, V2_SOCKET_EVENTS.LIST_ROOMS, {}, "Could not load Rooms"),
     getRoom: (roomId) =>
       request(socket, V2_SOCKET_EVENTS.GET_ROOM, { roomId }, "Could not load Room"),
@@ -260,7 +271,7 @@ export function getV2ErrorMessage(error: unknown): string {
 
   switch (error.code) {
     case "AUTHENTICATION_REQUIRED":
-      return "V2 Rooms need server verified Discord identity. This connection is not authenticated for V2 yet.";
+      return "V2 Rooms need server verified Discord identity. Reopen the Activity to sign in again.";
     case "ROOM_NOT_FOUND":
       return "That Room no longer exists. Refresh the Lobby and try again.";
     case "ROOM_ALREADY_EXISTS":

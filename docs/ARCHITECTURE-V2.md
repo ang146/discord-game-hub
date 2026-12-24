@@ -366,7 +366,7 @@ The exact priority may be implemented simply at first, but it must be determinis
 
 Bots can never become host.
 
-Disconnect-specific host behaviour can be decided when reconnect/reservation support is implemented.
+The host keeps ownership during a 60-second disconnect reservation. Expiry uses the same deterministic transfer as explicit leave.
 
 ## Empty Room destruction
 
@@ -374,9 +374,7 @@ Rooms are ephemeral.
 
 When a Room has no remaining human members, it should be destroyed.
 
-When reconnect reservation is introduced later, a temporarily disconnected reserved human may still count as a Room member until their reservation expires.
-
-The reconnect timeout and exact policies are intentionally deferred.
+A reserved human still counts toward Room membership until expiry.
 
 ## Leave vs disconnect
 
@@ -392,7 +390,7 @@ The Room immediately applies the appropriate leave lifecycle.
 
 The transport connection disappeared and the platform does not yet know whether the user intends to leave.
 
-Future reconnect support should allow:
+Reconnect follows:
 
 ```text
 CONNECTED
@@ -404,7 +402,7 @@ or
 timeout → remove/release
 ```
 
-The first V2 implementation does not need full reconnect support, but the architecture must avoid equating every socket disconnect with an intentional leave.
+Only the final connection closing in that guild starts the reservation.
 
 ## Pre-game ready system
 
@@ -684,9 +682,7 @@ During `DISCONNECTED_RESERVED`:
 - an active Game Runtime keeps that player's game-specific state;
 - neither Room nor Game treats the disconnect as an explicit leave.
 
-Initial V2 does not need to implement the complete reconnect policy immediately, but the architecture should preserve this boundary.
-
-Do not over-design the exact grace duration, host policy, or game-specific timeout consequence before the reconnect task begins.
+The final connection for a user in a guild starts a 60-second reservation. The pre-game countdown stops while a seated human is disconnected. Reconnection synchronizes the Room from authenticated server state.
 
 ## Current implementation strategy
 
@@ -774,8 +770,6 @@ These rules should be treated as the V2 contract unless this document is deliber
 
 These are intentionally not required for initial V2:
 
-- reconnect timeout duration;
-- host behaviour during temporary disconnect;
 - seat queue UX/policy;
 - exact post-round Big Two UI;
 - exact bot replacement behaviour after disconnect;
