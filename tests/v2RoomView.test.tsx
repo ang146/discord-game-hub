@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
+import { PlatformApplication } from "../server/src/platform/application";
 import { V2RoomView } from "../client/src/v2/V2RoomView";
 import type { V2RoomSnapshot } from "../client/src/v2/types";
 
@@ -63,6 +64,8 @@ function renderRoom(room: V2RoomSnapshot, userId: string): string {
     room,
     userId,
     isBusy: false,
+    onPlay: vi.fn(async () => undefined),
+    onSetBotLevel: vi.fn(async () => undefined),
     onLeave: vi.fn(async () => undefined),
     onTakeSeat: vi.fn(async () => undefined),
     onBecomeSpectator: vi.fn(async () => undefined),
@@ -101,4 +104,35 @@ describe("V2 Room shell", () => {
     expect(markup).not.toContain(">Refresh</button>");
     expect(markup).not.toContain("Start Game");
   });
+});
+
+test("only the active player gets play controls and spectators never render a hand", () => {
+  vi.useFakeTimers();
+  const app = new PlatformApplication();
+  try {
+    const table = { guildId: "guild", roomId: "table" };
+    const players = ["alice", "bob", "charlie", "dana"];
+    app.createRoom({ ...table, userId: "alice", displayName: "Alice", roomName: "Table" });
+    for (const userId of players.slice(1)) {
+      app.joinRoom({ ...table, userId, displayName: userId, preference: "AUTO_SEAT" });
+    }
+    app.joinRoom({ ...table, userId: "viewer", displayName: "Viewer", preference: "SPECTATE" });
+    for (const userId of players) app.setReady({ ...table, userId, ready: true });
+    vi.advanceTimersByTime(5000);
+    const view = (userId: string) => renderRoom(app.getRoom({ ...table, userId }), userId);
+    const observer = view("viewer");
+    expect(observer).not.toContain('aria-label="Your hand"');
+    expect(observer).not.toContain(">Play</button>");
+    const game = app.getRoom({ ...table, userId: "viewer" }).game!;
+    const active = view(game.currentTurn);
+    expect(active).toContain('aria-label="3♦"');
+    expect(active).toContain('disabled="">Pass</button>');
+    const other = view(players.find(id => id !== game.currentTurn)!);
+    expect(other).toContain('aria-label="Your hand"');
+    expect(other).not.toContain(">Play</button>");
+    expect(other).not.toContain(">Pass</button>");
+  } finally {
+    app.dispose();
+    vi.useRealTimers();
+  }
 });

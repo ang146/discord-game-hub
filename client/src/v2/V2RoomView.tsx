@@ -1,23 +1,17 @@
-import { useEffect, useState } from "react";
+import { BOT_LEVELS, type BigTwoAction } from "../../../shared/v2BigTwo";
+import { Countdown, V2BigTwo } from "./V2BigTwo";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
 import { V2RoomPreview } from "./V2RoomPreview";
 import styles from "./V2Platform.module.css";
 
-export function Countdown({ deadline, serverTime }: { deadline: number; serverTime?: number }) {
-  const [start] = useState(Date.now);
-  const [now, setNow] = useState(start);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 200);
-    return () => window.clearInterval(timer);
-  }, []);
-  return <strong>{Math.max(0, Math.ceil((deadline - (serverTime ?? start) - (now - start)) / 1000))}s</strong>;
-}
-
 type Props = Readonly<{
   room: V2RoomSnapshot;
   userId: string;
   isBusy: boolean;
+  onPlay: (action: BigTwoAction) => Promise<void>;
+  onSetBotLevel: (level: string) => Promise<void>;
   onLeave: () => Promise<void>;
   onTakeSeat: () => Promise<void>;
   onBecomeSpectator: () => Promise<void>;
@@ -29,12 +23,15 @@ export function V2RoomView({
   room,
   userId,
   isBusy,
+  onPlay,
+  onSetBotLevel,
   onLeave,
   onTakeSeat,
   onBecomeSpectator,
   onSetReady,
   onTransferHost,
 }: Props) {
+  const [bySuit, setBySuit] = useState(false);
   const [transferTarget, setTransferTarget] = useState("");
   const currentMember = room.members.find((member) => member.userId === userId);
   const isHost = room.hostUserId === userId;
@@ -87,7 +84,7 @@ export function V2RoomView({
               <span className={styles.spectatorName}>
                 {member.displayName}{member.userId === userId ? " · You" : ""}{member.disconnected ? " · Offline" : ""}
               </span>
-              {member.userId === userId && (
+              {member.userId === userId && !room.game && (
                 <button
                   type="button"
                   className={styles.primaryButton}
@@ -105,12 +102,18 @@ export function V2RoomView({
   );
 
   return (
-    <section className={styles.roomView} aria-label={`Room ${room.name}`}>
+    <section className={room.game ? styles.liveRoom : styles.roomView} aria-label={`Room ${room.name}`}>
       <header className={styles.roomHeading}>
-        <div className={styles.roomIdentity}>
-          <h2>{room.name}</h2>
-          <span className={styles.gameTag}>{room.selectedGame.displayName}</span>
-        </div>
+        {room.game ? (
+          <div className={styles.gameHeading}>
+            <div><strong>BIG TWO</strong><span>{room.name}</span> · Round {room.game.round}</div>
+          </div>
+        ) : (
+          <div className={styles.roomIdentity}>
+            <h2>{room.name}</h2>
+            <span className={styles.gameTag}>{room.selectedGame.displayName}</span>
+          </div>
+        )}
         <div className={styles.roomHeaderActions}>
           <button
             type="button"
@@ -123,11 +126,29 @@ export function V2RoomView({
           <details className={styles.moreMenu}>
             <summary>More</summary>
             <div className={styles.morePanel}>
+              {room.game && spectators}
+              {room.game && currentMember?.role === "SEATED_PLAYER" && (
+                <label className={styles.fieldLabel}>
+                  Sort hand
+                  <select value={bySuit ? "suit" : "rank"} onChange={event => setBySuit(event.target.value === "suit")}>
+                    <option value="rank">By rank</option>
+                    <option value="suit">By suit</option>
+                  </select>
+                </label>
+              )}
               <dl className={styles.roomDetails}>
                 <div><dt>Host</dt><dd>{hostName}</dd></div>
                 <div><dt>Players</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
                 <div><dt>Status</dt><dd>{room.status === "WAITING" ? "Waiting" : "In play"}</dd></div>
               </dl>
+              <label className={styles.fieldLabel}>
+                Bot difficulty
+                <select value={String(room.preGameConfiguration.botLevel ?? "easy")}
+                  disabled={isBusy || !isHost || room.status !== "WAITING"}
+                  onChange={event => void onSetBotLevel(event.target.value)}>
+                  {BOT_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}
+                </select>
+              </label>
               {isHost && otherMembers.length > 0 && (
                 <div className={styles.hostControls}>
                   <label className={styles.fieldLabel} htmlFor="v2-host-target">
@@ -164,34 +185,40 @@ export function V2RoomView({
         </div>
       </header>
 
-      <div className={styles.roomWorkspace}>
-        <div className={styles.tableArea}>
-          {room.selectedGame.gameId === "big-two" ? (
-            <V2RoomPreview
-              room={room}
-              currentUserId={userId}
-              currentSeatActions={currentSeatActions}
-            />
-          ) : (
-            <div className={styles.unsupportedPreview}>
-              {room.selectedGame.displayName} room preview is not available yet.
-            </div>
-          )}
-        </div>
-
-        <aside className={styles.roomSidePanel}>
-          {spectators}
-
-          <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
-            {room.startsAt ? (
-              <>Starting in <Countdown key={room.serverTime} deadline={room.startsAt} serverTime={room.serverTime} /></>
-            ) : "Waiting for seated players to be ready."}
+      {room.game ? (
+        <V2BigTwo key={room.game.runtimeId + "-" + room.game.round} room={room} game={room.game}
+          userId={userId} busy={isBusy} onPlay={onPlay} onSpectate={onBecomeSpectator}
+          onTakeSeat={onTakeSeat} bySuit={bySuit} />
+      ) : (
+        <div className={styles.roomWorkspace}>
+          <div className={styles.tableArea}>
+            {room.selectedGame.gameId === "big-two" ? (
+              <V2RoomPreview
+                room={room}
+                currentUserId={userId}
+                currentSeatActions={currentSeatActions}
+              />
+            ) : (
+              <div className={styles.unsupportedPreview}>
+                {room.selectedGame.displayName} room preview is not available yet.
+              </div>
+            )}
           </div>
-          {!currentMember && (
-            <p className={styles.mutedText}>Your membership is not in this Room snapshot.</p>
-          )}
-        </aside>
-      </div>
+
+          <aside className={styles.roomSidePanel}>
+            {spectators}
+
+            <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
+              {room.startsAt ? (
+                <>Starting in <Countdown key={room.serverTime} deadline={room.startsAt} serverTime={room.serverTime} /></>
+              ) : "Waiting for seated players to be ready."}
+            </div>
+            {!currentMember && (
+              <p className={styles.mutedText}>Your membership is not in this Room snapshot.</p>
+            )}
+          </aside>
+        </div>
+      )}
     </section>
   );
 }

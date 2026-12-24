@@ -795,6 +795,83 @@
   color: rgba(238, 230, 214, 0.56);
 }
 
+.morePanel > label { margin-top: 12px; }
+
+.page:has(.liveRoom) .errorBanner {
+  position: fixed;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: #522d32;
+}
+
+.liveRoom {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: #f3f7ff;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(ellipse, #1e2a38, #101722 83%);
+}
+
+.liveRoom .roomHeading {
+  position: absolute;
+  inset: 2.5vh 2vw auto;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.liveRoom .roomHeaderActions { pointer-events: auto; gap: 0.7vw; }
+.liveRoom .roomHeaderActions .dangerButton,
+.liveRoom .moreMenu summary {
+  font: 600 clamp(11px, 1vw, 17px) "Segoe UI", system-ui, sans-serif;
+  background: #222e3c;
+  color: #deebff;
+  border: 1px solid #344759;
+  min-height: max(32px, 5vh);
+  padding: 0 1vw;
+}
+
+.liveRoom .dangerButton:hover { background: #6f383d; }
+.liveRoom .moreMenu summary:hover { background: #35485d; }
+.liveRoom .morePanel { background: #182534; }
+
+.gameHeading {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  font-size: clamp(10px, 0.95vw, 18px);
+  color: #adc3df;
+}
+
+.gameHeading::before {
+  content: "♠";
+  display: grid;
+  place-items: center;
+  width: max(30px, 5vh);
+  aspect-ratio: 1;
+  background: #2c554e;
+  color: #8bedbc;
+  font-size: 1.65em;
+  border-radius: 28%;
+}
+
+.gameHeading strong { display: block; color: white; font-size: 1.45em; }
+.gameHeading span {
+  display: inline-block;
+  vertical-align: bottom;
+  max-width: 15vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .liveRoom .roomHeading { top: 1vh; }
+  .gameHeading span { max-width: 28vw; }
+}
+
 @media (max-width: 760px) {
   .createCard {
     grid-template-columns: 1fr 1fr;
