@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+from random import Random
 import subprocess
 from time import perf_counter
 
@@ -50,7 +51,26 @@ def seeds(seed, stream, offset, count):
     return [((seed + i) * 4 + stream) % 2**32 for i in range(offset, offset + count)]
 
 
-def collect(env, learner, deals, *, imitate=False, opponents=()):
+def mixed_lineups(seed, offset, count):
+    """None is the learner. Index by absolute game so checkpoint boundaries do not affect draws."""
+    lineups = []
+    for game in range(offset, offset + count):
+        rng = Random(f"mixed-opponents:{seed}:{game}")
+        lineups.append(tuple(None if seat == game % 4 else rng.choice(("normal", "hard"))
+                             for seat in range(4)))
+    return lineups
+
+
+def composition_counts(lineups):
+    counts = [0] * 4
+    for lineup in lineups:
+        counts[lineup.count("hard")] += 1
+    return counts
+
+
+def collect(env, learner, deals, *, imitate=False, opponents=(), lineups=None):
+    if lineups is not None and (imitate or opponents or len(lineups) != len(deals)):
+        raise ValueError("Expected one mixed lineup per PPO deal and no other opponents")
     observations = env.request(seeds=deals)
     trajectories = [[[] for _ in range(4)] for _ in deals]
     rows, steps, hard, opportunities, opponent_steps = [], 0, 0, 0, 0
@@ -68,13 +88,17 @@ def collect(env, learner, deals, *, imitate=False, opponents=()):
                         continue
                 choices[i] = "normal"
         else:
-            # Optional fixed opponent in one rotating seat. Only on-policy
-            # learner trajectories contribute likelihoods or value targets.
+            # Route external seats to Node. Their observations never enter
+            # choose(), and their actions never enter the PPO trajectories.
             controlled = []
             for i in active:
                 game = learner.games + i
-                if opponents and observations[i]["seat"] == game % 4:
+                seat = observations[i]["seat"]
+                if lineups is not None:
+                    choices[i] = lineups[i][seat]
+                elif opponents and seat == game % 4:
                     choices[i] = opponents[(game // 4) % len(opponents)]
+                if choices[i] is not None:
                     opponent_steps += 1
                 else:
                     controlled.append(i)
