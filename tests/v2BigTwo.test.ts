@@ -47,7 +47,9 @@ function finishRound() {
       const actor = { ...host, userId: player.userId };
       const { hand } = app.getRoom(actor).game!;
       const move = calcBotMove({ hand, lastPlayed: previous, isFirstTurn: game.firstTurn,
-        level: "easy", centerPile: game.centerPile, opponentCounts: game.playerCardCounts });
+        level: "easy", centerPile: game.centerPile, turnOrder: game.playerCardCounts,
+        actorSeat: game.players.findIndex(p => p.userId === actor.userId),
+        passes: previous ? game.passedUserIds.length : 0 });
       app.bigTwo({ ...actor, ...target(game), ...move });
     }
     const after = app.getRoom(host).game!;

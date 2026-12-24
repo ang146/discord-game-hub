@@ -32,8 +32,7 @@ export function scheduleBotTurn(io: Server, roomId: string): void {
         ? null
         : s.centerPile.at(-1)!.cards;
 
-    // Build opponent counts (all players, bot will filter self if needed)
-    const opponentCounts = s.turnOrder.map((uid) => ({
+    const turnOrder = s.turnOrder.map((uid) => ({
       userId: uid,
       count: s.hands.get(uid)?.length ?? 0,
     }));
@@ -43,7 +42,9 @@ export function scheduleBotTurn(io: Server, roomId: string): void {
       lastPlayed,
       isFirstTurn: s.isFirstTurn,
       level: (currentPlayer as BotPlayer).level ?? "easy",
-      opponentCounts,
+      actorSeat: s.turnOrder.indexOf(currentPlayer.userId),
+      turnOrder,
+      passes: lastPlayed ? s.passCount : 0,
       centerPile: s.centerPile,
     });
 
