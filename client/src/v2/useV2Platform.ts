@@ -15,6 +15,7 @@ import type {
 import {
   handleV2PlatformConnectionState,
   initialV2PlatformDataState,
+  refreshV2LobbyAfterLeave,
   reduceV2PlatformDataState,
   V2PlatformConnectionLifecycle,
 } from "./platformState";
@@ -139,8 +140,9 @@ export function useV2Platform(
     if (!currentRoom) return;
     const result = await perform(() => activeClient.leaveRoom(currentRoom.roomId));
     if (result) {
+      currentRoomRef.current = null;
       dispatch({ type: "room-left" });
-      await refreshLobby();
+      await refreshV2LobbyAfterLeave(lobbyRefreshInFlight.current, refreshLobby);
     }
   }, [activeClient, perform, refreshLobby, state.room]);
 

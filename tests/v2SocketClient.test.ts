@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { V2_SOCKET_EVENTS } from "../shared/v2SocketEvents";
 import {
   createV2SocketClient,
@@ -8,9 +8,11 @@ import {
 } from "../client/src/v2/v2SocketClient";
 import type { V2TransportResponse } from "../client/src/v2/types";
 import {
+  getDefaultV2RoomName,
   initialV2PlatformDataState,
   isCreateRoomEnabled,
   handleV2PlatformConnectionState,
+  refreshV2LobbyAfterLeave,
   reduceV2PlatformDataState,
   V2PlatformConnectionLifecycle,
 } from "../client/src/v2/platformState";
@@ -278,6 +280,18 @@ describe("V2 snapshot-driven view state", () => {
     expect(state.lobby).toBe(lobbySnapshot);
   });
 
+  test("loading a Lobby snapshot does not discard Room state before explicit leave", () => {
+    const current = { ...initialV2PlatformDataState, room: roomSnapshot };
+
+    const refreshed = reduceV2PlatformDataState(current, {
+      type: "lobby-loaded",
+      snapshot: lobbySnapshot,
+    });
+
+    expect(refreshed.room).toBe(roomSnapshot);
+    expect(reduceV2PlatformDataState(refreshed, { type: "room-left" }).room).toBeNull();
+  });
+
   test("a successful follow-up request clears an earlier connection error", () => {
     const failed = reduceV2PlatformDataState(initialV2PlatformDataState, {
       type: "request-failed",
@@ -294,6 +308,32 @@ describe("V2 snapshot-driven view state", () => {
 });
 
 describe("V2 connection readiness and Lobby actions", () => {
+  test("provides a useful default Room name from the Discord display name", () => {
+    expect(getDefaultV2RoomName("Angus Tam")).toBe("Angus Tam's Room");
+    expect(getDefaultV2RoomName("  ")).toBe("My Room");
+  });
+
+  test("post-leave Lobby refresh waits for an in-flight snapshot and then fetches again", async () => {
+    let finishPending!: () => void;
+    const events: string[] = [];
+    const pendingRefresh = new Promise<void>((resolve) => {
+      finishPending = resolve;
+    }).then(() => {
+      events.push("pre-leave refresh finished");
+    });
+    const refreshLobby = vi.fn(async () => {
+      events.push("fresh Lobby refresh");
+    });
+    const refreshAfterLeave = refreshV2LobbyAfterLeave(pendingRefresh, refreshLobby);
+
+    expect(refreshLobby).not.toHaveBeenCalled();
+    finishPending();
+    await refreshAfterLeave;
+
+    expect(events).toEqual(["pre-leave refresh finished", "fresh Lobby refresh"]);
+    expect(refreshLobby).toHaveBeenCalledTimes(1);
+  });
+
   function watchConnection(
     socket: FakeSocket,
     handlers: {
