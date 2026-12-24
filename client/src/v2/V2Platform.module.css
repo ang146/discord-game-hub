@@ -12,7 +12,6 @@
   font-family: 'DM Mono', 'Courier New', monospace;
 }
 
-.topbar,
 .lobbyIntro,
 .sectionHeading,
 .roomHeading,
@@ -24,16 +23,6 @@
   gap: 16px;
 }
 
-.topbar {
-  flex: none;
-  min-height: 52px;
-  padding: 8px clamp(14px, 3vw, 32px);
-  border-bottom: 1px solid rgba(225, 199, 150, 0.1);
-  background: rgba(9, 14, 10, 0.9);
-  backdrop-filter: blur(14px);
-}
-
-.topbar h1,
 .lobbyIntro h2,
 .roomHeading h2 {
   margin: 2px 0 0;
@@ -43,30 +32,11 @@
   font-weight: 600;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.brandMark {
-  color: #d3b170;
-  font-size: 19px;
-}
-
 .eyebrow {
   color: #bd9f69;
   font-size: 9px;
   letter-spacing: 0.17em;
   text-transform: uppercase;
-}
-
-.identity {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: rgba(238, 230, 214, 0.74);
-  font-size: 11px;
 }
 
 .errorBanner {
@@ -88,7 +58,7 @@
 
 .lobbyLayout,
 .roomView {
-  width: min(100% - 36px, 1120px);
+  width: calc(100% - clamp(36px, 4vw, 112px));
   margin: 0 auto;
 }
 
@@ -872,6 +842,54 @@
   .gameHeading span { max-width: 28vw; }
 }
 
+@media (min-width: 1156px) and (min-height: 581px) {
+  .roomView, .lobbyLayout {
+    --text: clamp(13px, min(1vw, 1.65vh), 18px);
+    padding-block: 2.5vh;
+  }
+
+  .roomWorkspace { grid-template-columns: minmax(0, 1fr) clamp(280px, 21vw, 480px); gap: 1.2vw; }
+  .roomHeading { margin-bottom: 2vh; }
+  .previewSection {
+    width: min(100%, 174vh);
+    grid-template-columns: 1fr 2.4fr 1fr;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 1.5vh;
+    padding: 2vh 1vw;
+  }
+  .tableSurface { max-width: none; max-height: 34vw; }
+  .tableSurface strong { font-size: clamp(22px, 2vw, 44px); }
+  .tableSuit { font-size: 4vh; }
+  .emptySeatTile, .memberTile {
+    min-width: min(11vw, 190px);
+    max-width: 100%;
+    gap: 0.55vh;
+    padding: 1vh 0.8vw;
+  }
+  .memberName { max-width: 12vw; }
+  .avatarCircle { width: clamp(42px, 6vh, 74px); height: auto; aspect-ratio: 1; }
+  .spectatorPanel { padding: 1vw; }
+  .roomGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(360px, 21vw)), 1fr)); }
+  .roomCard, .createCard { padding: 1.25vw; }
+  .createCard { grid-template-columns: 1fr 1.4fr 1fr auto; gap: 2vw; }
+  .createCard h3, .sectionHeading h3, .roomCardHeader h4, .sidePanelHeading h3 {
+    font-size: clamp(19px, 1.45vw, 28px);
+  }
+  .roomView button, .roomView .seatActions button, .lobbyLayout button, .roomView summary,
+  .fieldLabel input, .fieldLabel select {
+    min-height: clamp(36px, 4.6vh, 52px);
+    padding-inline: 1em;
+    font-size: var(--text);
+  }
+  .roomView .seatActions button { padding-inline: 0.55em; font-size: calc(var(--text) * 0.9); }
+  .roomView :is(.memberName, .spectatorName, .eligibilityReady, .eligibilityWaiting, .mutedText),
+  .lobbyLayout :is(.roomStats, .emptyState p, .lobbyIntro p:not(.eyebrow), .gameChoice strong) {
+    font-size: var(--text);
+  }
+  .roomView small, .gameTag, .lobbyLayout :is(.statusPill, .gameChoice small, .selectedTag, .roomCardHeader p),
+  .fieldLabel, .eyebrow, .countPill { font-size: calc(var(--text) * 0.9); }
+}
+
 @media (max-width: 760px) {
   .createCard {
     grid-template-columns: 1fr 1fr;
@@ -911,17 +929,6 @@
 }
 
 @media (max-width: 480px) {
-  .topbar {
-    min-height: 52px;
-  }
-
-  .identity {
-    max-width: 42%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .lobbyIntro {
     align-items: center;
   }
@@ -983,8 +990,7 @@
 
 @media (orientation: landscape) and (max-height: 580px) {
   .page { position: fixed; inset: 0; }
-  .topbar { min-height: 36px; padding: 3px 14px; }
-  .topbar h1, .roomHeading h2 { font-size: 19px; }
+  .roomHeading h2 { font-size: 19px; }
   .lobbyLayout, .roomView { width: calc(100% - 20px); padding: 5px 0; }
   .lobbyIntro, .sectionHeading { margin-bottom: 6px; padding: 0; }
   .lobbyIntro h2, .sectionHeading h3 { font-size: 16px; margin: 0; }
