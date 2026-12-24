@@ -130,14 +130,14 @@ export function V2LobbyView({
                   {room.hostUserId && <span>Host · {room.hostUserId}</span>}
                 </div>
                 <div className={styles.roomActions}>
-                  <button
+                  {room.status === "WAITING" && <button
                     type="button"
                     className={styles.primaryButton}
                     onClick={() => void onJoin(room.roomId)}
                     disabled={isBusy || connectionState !== "READY"}
                   >
                     Join
-                  </button>
+                  </button>}
                   <button
                     type="button"
                     className={styles.secondaryButton}

@@ -111,6 +111,7 @@ describe("V2 Socket.IO event contract", () => {
   test("centralizes the complete V2 event namespace", () => {
     expect(V2_SOCKET_EVENTS).toEqual({
       SYNC: "v2:sync",
+      BIG_TWO: "v2:big-two:action",
       LIST_ROOMS: "v2:lobby:list",
       CREATE_ROOM: "v2:room:create",
       GET_ROOM: "v2:room:get",

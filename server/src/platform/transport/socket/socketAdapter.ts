@@ -14,6 +14,7 @@ import {
   type V2SocketEventName,
 } from "./contracts";
 import {
+  parseBigTwoRequest,
   parseChangeSelectedGameRequest,
   parseCreateRoomRequest,
   parseJoinRoomRequest,
@@ -29,6 +30,7 @@ export type PlatformApplicationPort = Pick<
   PlatformApplication,
   | "sync"
   | "subscribe"
+  | "bigTwo"
   | "listRooms"
   | "createRoom"
   | "getRoom"
@@ -85,6 +87,8 @@ export function registerV2SocketHandlers(
 ): void {
   registerCommand(socket, V2_SOCKET_EVENTS.SYNC, parseListRoomsRequest, options,
     (_, context) => application.sync(context));
+  registerCommand(socket, V2_SOCKET_EVENTS.BIG_TWO, parseBigTwoRequest, options,
+    (request, context) => application.bigTwo({ ...request, ...context }));
 
   registerCommand(
     socket,

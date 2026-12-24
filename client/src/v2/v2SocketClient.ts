@@ -1,3 +1,4 @@
+import type { BigTwoRequest } from "../../../shared/v2BigTwo";
 import type {
   V2CreateRoomRequest,
   V2JoinPreference,
@@ -55,6 +56,7 @@ export interface V2SocketClient {
   retryConnection(): void;
   subscribe(listener: (snapshot: V2Snapshot) => void): () => void;
   sync(): Promise<V2Snapshot>;
+  bigTwo(payload: BigTwoRequest): Promise<V2RoomSnapshot>;
   listRooms(): Promise<V2LobbySnapshot>;
   getRoom(roomId: string): Promise<V2RoomSnapshot>;
   createRoom(request: V2CreateRoomRequest): Promise<V2RoomSnapshot>;
@@ -158,6 +160,7 @@ export function createV2SocketClient(
       return () => socket.off(V2_SNAPSHOT_EVENT, listener);
     },
     sync: () => request(socket, V2_SOCKET_EVENTS.SYNC, {}, "Could not sync Room"),
+    bigTwo: payload => request(socket, V2_SOCKET_EVENTS.BIG_TWO, payload, "Could not play"),
     listRooms: () => request(socket, V2_SOCKET_EVENTS.LIST_ROOMS, {}, "Could not load Rooms"),
     getRoom: (roomId) =>
       request(socket, V2_SOCKET_EVENTS.GET_ROOM, { roomId }, "Could not load Room"),

@@ -80,7 +80,7 @@ Architecturally planned:
 - Restore the existing Room seat and game participant state when the same user reconnects.
 - Release/remove the reservation only after timeout according to Room and game-specific rules.
 - Keep presence management separate from Room seat ownership and game-specific player state.
-- The initial reservation policy is now defined in ARCHITECTURE-V2.md.
+- The initial reservation and Big Two substitution policies are now defined in ARCHITECTURE-V2.md.
 
 ## Spectators
 
@@ -111,10 +111,7 @@ Big Two is the first V2 Game Runtime.
 
 ### Known areas to revisit
 
-- first-turn passing;
-- passing on a free lead;
-- disconnect handling;
-- current voting/rematch lifecycle;
+- legacy voting/rematch cleanup after the V2 transition;
 - bot self/opponent modelling;
 - Professional probability calculations;
 - deal/fairness logic;
