@@ -69,6 +69,7 @@ export type TransportFailure = Readonly<{
 export type TransportResponse<T> = TransportSuccess<T> | TransportFailure;
 
 export type V2EventResponseData = Readonly<{
+  [V2_SOCKET_EVENTS.SYNC]: { lobby: LobbySnapshot; room: RoomSnapshot | null };
   [V2_SOCKET_EVENTS.LIST_ROOMS]: LobbySnapshot;
   [V2_SOCKET_EVENTS.CREATE_ROOM]: RoomSnapshot;
   [V2_SOCKET_EVENTS.GET_ROOM]: RoomSnapshot;

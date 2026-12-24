@@ -143,7 +143,8 @@ Gameplay controlled by that Game Runtime
 
 To return to the Lobby, a user leaves the Room.
 
-A user belongs to only one Room at a time within the current guild.
+A user belongs to only one Room at a time within the current guild. Their last connection closing reserves their seat and host role for 60 seconds.
+
 
 ## Initial V2 scope
 

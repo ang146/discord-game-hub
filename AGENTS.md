@@ -116,7 +116,7 @@ Prefer explicit dependency injection/composition over an imported hidden global 
 
 Room and Game Runtime code may react independently to presence events.
 
-Do not invent the exact reconnect timeout or expiry policy unless the current task explicitly covers reconnect behaviour.
+Keep the seat, host role and hand reserved for 60 seconds after the last connection closes in that guild. Follow the Big Two takeover and round continuity rules in `docs/ARCHITECTURE-V2.md`.
 
 ## Development discipline
 

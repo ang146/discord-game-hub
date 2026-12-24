@@ -1,8 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
 import { V2RoomPreview } from "./V2RoomPreview";
 import styles from "./V2Platform.module.css";
+
+export function Countdown({ deadline, serverTime }: { deadline: number; serverTime?: number }) {
+  const [start] = useState(Date.now);
+  const [now, setNow] = useState(start);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <strong>{Math.max(0, Math.ceil((deadline - (serverTime ?? start) - (now - start)) / 1000))}s</strong>;
+}
 
 type Props = Readonly<{
   room: V2RoomSnapshot;
@@ -75,7 +85,7 @@ export function V2RoomView({
                 {member.displayName.slice(0, 1).toUpperCase()}
               </span>
               <span className={styles.spectatorName}>
-                {member.displayName}{member.userId === userId ? " · You" : ""}
+                {member.displayName}{member.userId === userId ? " · You" : ""}{member.disconnected ? " · Offline" : ""}
               </span>
               {member.userId === userId && (
                 <button
@@ -173,7 +183,9 @@ export function V2RoomView({
           {spectators}
 
           <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
-            {room.canStart ? "All seated players are ready." : "Waiting for seated players to be ready."}
+            {room.startsAt ? (
+              <>Starting in <Countdown key={room.serverTime} deadline={room.startsAt} serverTime={room.serverTime} /></>
+            ) : "Waiting for seated players to be ready."}
           </div>
           {!currentMember && (
             <p className={styles.mutedText}>Your membership is not in this Room snapshot.</p>

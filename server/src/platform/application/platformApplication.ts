@@ -3,6 +3,7 @@ import {
   BIG_TWO_GAME_DEFINITION,
   Lobby,
   type GameDefinition,
+  type GameRuntime,
   type HumanMemberIdentity,
   type JoinPreference,
   type Room,
@@ -24,6 +25,7 @@ export type CreateRoomCommand = Readonly<{
   roomName: string;
   userId: string;
   displayName: string;
+  avatarUrl?: string;
   gameId?: string;
 }>;
 
@@ -32,6 +34,7 @@ export type JoinRoomCommand = Readonly<{
   roomId: string;
   userId: string;
   displayName: string;
+  avatarUrl?: string;
   preference: JoinPreference;
 }>;
 
@@ -61,9 +64,66 @@ export class PlatformApplication {
   private readonly lobbiesByGuildId = new Map<string, Lobby>();
   private readonly gamesById = new Map<string, GameDefinition>();
 
+  private readonly timers = new Map<Room, ReturnType<typeof setTimeout>>();
+  private readonly listeners = new Set<(guildId: string) => void>();
+
+  subscribe(listener: (guildId: string) => void) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  dispose(): void {
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
+    this.listeners.clear();
+  }
+
+  sync({ guildId, userId }: { guildId: string; userId: string }) {
+    const lobby = this.lobbiesByGuildId.get(guildId);
+    const room = lobby && this.findMemberRoom(lobby, userId);
+    return { lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room) : null };
+  }
+
+  presenceChanged(
+    { guildId, userId }: { guildId: string; userId: string },
+    transition: "disconnected" | "reconnected" | "expired",
+  ): void {
+    const lobby = this.lobbiesByGuildId.get(guildId);
+    const room = lobby && this.findMemberRoom(lobby, userId);
+    if (!room) return;
+    if (transition === "expired") {
+      this.leaveRoom({ guildId, userId, roomId: room.roomId });
+    } else {
+      room.setConnected(userId, transition === "reconnected");
+      this.changed(guildId, room);
+    }
+  }
+
+  // One wake-up per Room. Only Room and Runtime decide which deadline applies.
+  private changed(guildId: string, room: Room): RoomSnapshot {
+    clearTimeout(this.timers.get(room));
+    this.timers.delete(room);
+    room.updateCountdown(Date.now(), this.createRuntime !== undefined && room.selectedGame.gameId === BIG_TWO_GAME_DEFINITION.gameId);
+    const deadline = room.startsAt;
+    if (deadline !== null && !room.isEmpty) {
+      const timer = setTimeout(() => {
+        if (this.timers.get(room) !== timer) return;
+        if (this.createRuntime && room.startsAt !== null && Date.now() >= room.startsAt && room.canStart()) {
+          room.activateGame(this.createRuntime(room));
+        }
+        this.changed(guildId, room);
+      }, Math.max(0, deadline - Date.now()));
+      timer.unref();
+      this.timers.set(room, timer);
+    }
+    for (const listener of this.listeners) listener(guildId);
+    return toRoomSnapshot(room);
+  }
+
   constructor(
     gameDefinitions: readonly GameDefinition[] = [BIG_TWO_GAME_DEFINITION],
     private readonly defaultGameId: string = BIG_TWO_GAME_DEFINITION.gameId,
+    private readonly createRuntime?: (room: Room) => GameRuntime,
   ) {
     for (const game of gameDefinitions) {
       assertValidGameDefinition(game);
@@ -96,10 +156,10 @@ export class PlatformApplication {
     const room = lobby.createRoom({
       roomId: command.roomId,
       name: command.roomName,
-      creator: toMemberIdentity(command.userId, command.displayName),
+      creator: toMemberIdentity(command),
       selectedGame,
     });
-    return toRoomSnapshot(room);
+    return this.changed(command.guildId, room);
   }
 
   listRooms(command: Readonly<{ guildId: string }>): LobbySnapshot {
@@ -111,8 +171,10 @@ export class PlatformApplication {
       : toLobbySnapshot(lobby);
   }
 
-  getRoom(command: Readonly<{ guildId: string; roomId: string }>): RoomSnapshot {
-    return toRoomSnapshot(this.requireRoom(command.guildId, command.roomId));
+  getRoom(command: Readonly<{ guildId: string; roomId: string; userId?: string }>): RoomSnapshot {
+    const room = this.requireRoom(command.guildId, command.roomId);
+    if (command.userId !== undefined) this.requireMember(room, command.userId);
+    return toRoomSnapshot(room);
   }
 
   joinRoom(command: JoinRoomCommand): RoomSnapshot {
@@ -126,10 +188,10 @@ export class PlatformApplication {
 
     lobby.joinRoom(
       command.roomId,
-      toMemberIdentity(command.userId, command.displayName),
+      toMemberIdentity(command),
       command.preference,
     );
-    return toRoomSnapshot(this.requireRoom(command.guildId, command.roomId));
+    return this.changed(command.guildId, this.requireRoom(command.guildId, command.roomId));
   }
 
   leaveRoom(command: RoomMemberCommand): LeaveRoomResult {
@@ -147,9 +209,11 @@ export class PlatformApplication {
     room.leave(command.userId);
     if (room.isEmpty) {
       lobby.removeEmptyRoom(command.roomId);
+      if (!lobby.listRooms().length) this.lobbiesByGuildId.delete(command.guildId);
+      this.changed(command.guildId, room);
       return { roomRemoved: true, room: null };
     }
-    return { roomRemoved: false, room: toRoomSnapshot(room) };
+    return { roomRemoved: false, room: this.changed(command.guildId, room) };
   }
 
   takeSeat(command: RoomMemberCommand): RoomSnapshot {
@@ -163,7 +227,7 @@ export class PlatformApplication {
     }
 
     room.takeAvailableSeat(command.userId);
-    return toRoomSnapshot(room);
+    return this.changed(command.guildId, room);
   }
 
   becomeSpectator(command: RoomMemberCommand): RoomSnapshot {
@@ -174,14 +238,16 @@ export class PlatformApplication {
     }
 
     room.moveToSpectator(command.userId);
-    return toRoomSnapshot(room);
+    return this.changed(command.guildId, room);
   }
 
   setReady(command: SetReadyCommand): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
-    this.requireMember(room, command.userId);
+    if (this.requireMember(room, command.userId).role !== "SEATED_PLAYER" || room.activeGame) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Only seated players may ready before start");
+    }
     room.setReady(command.userId, command.ready);
-    return toRoomSnapshot(room);
+    return this.changed(command.guildId, room);
   }
 
   transferHost(command: TransferHostCommand): RoomSnapshot {
@@ -190,25 +256,27 @@ export class PlatformApplication {
     this.requireMember(room, command.newHostUserId);
 
     room.transferHost(command.userId, command.newHostUserId);
-    return toRoomSnapshot(room);
+    return this.changed(command.guildId, room);
   }
 
   changeSelectedGame(command: ChangeSelectedGameCommand): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
     this.requireHost(room, command.userId);
+    if (room.activeGame) throw new PlatformApplicationError("INVALID_OPERATION", "Game in progress");
     const game = this.resolveGame(command.gameId);
 
     room.selectGame(command.userId, game);
-    return toRoomSnapshot(room);
+    return this.changed(command.guildId, room);
   }
 
   updatePreGameConfig(command: UpdatePreGameConfigCommand): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
     this.requireHost(room, command.userId);
+    if (room.activeGame) throw new PlatformApplicationError("INVALID_OPERATION", "Game in progress");
     const configuration = cloneJsonObject(command.configuration);
 
     room.updatePreGameConfiguration(command.userId, configuration);
-    return toRoomSnapshot(room);
+    return this.changed(command.guildId, room);
   }
 
   private resolveLobby(guildId: string): Lobby {
@@ -288,6 +356,6 @@ export class PlatformApplication {
 
 }
 
-function toMemberIdentity(userId: string, displayName: string): HumanMemberIdentity {
-  return { memberId: userId, displayName };
+function toMemberIdentity({ userId, displayName, avatarUrl }: CreateRoomCommand | JoinRoomCommand): HumanMemberIdentity {
+  return { memberId: userId, displayName, ...(avatarUrl && { avatarUrl }) };
 }

@@ -3,14 +3,8 @@ import dotenv from 'dotenv';
 import http from 'http';
 import { Server } from 'socket.io';
 import { createAuthRouter } from './auth';
-import {
-  registerV2SocketSessionAuthentication,
-  resolveV2SocketContext,
-  V2SessionStore,
-} from './auth/session';
-import { registerSocketHandlers } from './socketHandlers';
-import { PlatformApplication } from './platform/application';
-import { registerV2SocketAdapter } from './platform/transport/socket';
+import { V2SessionStore } from './auth/session';
+import { attachV2Platform } from './platform/attachV2Platform';
 
 dotenv.config({ path: '../.env' });
 
@@ -29,13 +23,8 @@ app.use(createAuthRouter(CLIENT_ID, CLIENT_SECRET, v2Sessions));
 
 const server = http.createServer(app);
 const io     = new Server(server, { cors: { origin: '*' } });
-const platformApplication = new PlatformApplication();
-
-registerV2SocketSessionAuthentication(io, v2Sessions);
-registerSocketHandlers(io);
-registerV2SocketAdapter(io, platformApplication, {
-  resolveTrustedContext: resolveV2SocketContext,
-});
+const dispose = attachV2Platform(io, v2Sessions);
+server.on('close', dispose);
 
 server.listen(PORT, () => {
   console.log(`\n[server] Running at http://localhost:${PORT}\n`);

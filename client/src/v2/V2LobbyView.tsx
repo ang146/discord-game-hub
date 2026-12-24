@@ -12,7 +12,6 @@ type Props = Readonly<{
   roomName: string;
   onRoomNameChange: (value: string) => void;
   onCreateRoom: () => void;
-  onRefresh: () => Promise<void>;
   onJoin: (roomId: string) => Promise<void>;
   onSpectate: (roomId: string) => Promise<void>;
 }>;
@@ -25,7 +24,6 @@ export function V2LobbyView({
   roomName,
   onRoomNameChange,
   onCreateRoom,
-  onRefresh,
   onJoin,
   onSpectate,
 }: Props) {
@@ -42,14 +40,9 @@ export function V2LobbyView({
           <h2>Find a table</h2>
           <p>Join a waiting room or set up a new table for your group.</p>
         </div>
-        <button
-          type="button"
-          className={styles.secondaryButton}
-          onClick={() => void onRefresh()}
-          disabled={isBusy || connectionState !== "READY"}
-        >
-          {isBusy ? "Loading…" : "Refresh Rooms"}
-        </button>
+        <span className={styles.statusPill} role="status">
+          {connectionState === "READY" ? "Live" : connectionState === "CONNECTING" ? "Connecting…" : "Offline"}
+        </span>
       </div>
 
       <form className={styles.createCard} onSubmit={submitCreate}>

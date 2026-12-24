@@ -70,7 +70,6 @@ export function V2PlatformPage({ userId, displayName }: Props) {
             roomName={roomName}
             onRoomNameChange={setRoomName}
             onCreateRoom={createRoom}
-            onRefresh={platform.refreshLobby}
             onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}
             onSpectate={(roomId) => platform.joinRoom(roomId, "SPECTATE")}
           />

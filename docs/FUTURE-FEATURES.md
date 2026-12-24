@@ -80,7 +80,7 @@ Architecturally planned:
 - Restore the existing Room seat and game participant state when the same user reconnects.
 - Release/remove the reservation only after timeout according to Room and game-specific rules.
 - Keep presence management separate from Room seat ownership and game-specific player state.
-- Decide later: exact grace period length, host handling, active-game behaviour after expiry, and bot/substitute behaviour.
+- The initial reservation policy is now defined in ARCHITECTURE-V2.md.
 
 ## Spectators
 

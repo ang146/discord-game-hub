@@ -12,6 +12,7 @@ export type PreGameConfiguration = Readonly<Record<string, unknown>>;
 export type HumanMemberIdentity = Readonly<{
   memberId: string;
   displayName: string;
+  avatarUrl?: string;
 }>;
 
 export type RoomMember = HumanMemberIdentity &
@@ -56,6 +57,8 @@ export class Room {
   private currentHostMemberId: string | null;
   private currentSelectedGame: GameDefinition;
   private currentPreGameConfiguration: PreGameConfiguration = {};
+  private readonly disconnected = new Set<string>();
+  private countdownDeadline: number | null = null;
   private currentStatus: RoomStatus = "WAITING";
   private currentActiveGame: GameRuntime | null = null;
 
@@ -144,6 +147,7 @@ export class Room {
     if (!seat) throw new Error(`Member ${memberId} is already a spectator`);
 
     clearSeat(seat);
+    this.countdownDeadline = null;
     this.readyMemberIds.delete(memberId);
   }
 
@@ -171,7 +175,11 @@ export class Room {
     const member = this.requireMember(memberId);
     const occupiedSeat = this.seatRecords.find((seat) => seat.memberId === memberId);
 
-    if (occupiedSeat) clearSeat(occupiedSeat);
+    if (occupiedSeat) {
+      clearSeat(occupiedSeat);
+      this.countdownDeadline = null;
+    }
+    this.disconnected.delete(memberId);
     this.readyMemberIds.delete(memberId);
     this.memberRecords = this.memberRecords.filter((candidate) => candidate !== member);
 
@@ -187,6 +195,7 @@ export class Room {
 
     this.currentSelectedGame = game;
     this.currentPreGameConfiguration = {};
+    this.countdownDeadline = null;
     this.readyMemberIds.clear();
     this.resizeSeats(game.maxPlayers);
   }
@@ -198,6 +207,7 @@ export class Room {
     this.requireHost(requestingHostId);
     this.assertWaiting();
     this.currentPreGameConfiguration = { ...configuration };
+    this.countdownDeadline = null;
     this.readyMemberIds.clear();
   }
 
@@ -213,8 +223,27 @@ export class Room {
     if (ready) {
       this.readyMemberIds.add(memberId);
     } else {
+      this.countdownDeadline = null;
       this.readyMemberIds.delete(memberId);
     }
+  }
+
+  get startsAt(): number | null {
+    return this.countdownDeadline;
+  }
+
+  isDisconnected(memberId: string): boolean {
+    return this.disconnected.has(memberId);
+  }
+
+  setConnected(memberId: string, connected: boolean): void {
+    if (connected) this.disconnected.delete(memberId);
+    else this.disconnected.add(memberId);
+  }
+
+  updateCountdown(now: number, runtimeAvailable: boolean): void {
+    if (!runtimeAvailable || !this.canStart()) this.countdownDeadline = null;
+    else this.countdownDeadline ??= now + 5_000;
   }
 
   isReady(memberId: string): boolean {
@@ -227,7 +256,7 @@ export class Room {
       this.currentStatus === "WAITING" &&
       this.currentActiveGame === null &&
       seated.length >= this.currentSelectedGame.minHumanPlayers &&
-      seated.every((member) => this.readyMemberIds.has(member.memberId))
+      seated.every(({ memberId }) => this.isReady(memberId) && !this.isDisconnected(memberId))
     );
   }
 
@@ -237,6 +266,8 @@ export class Room {
       throw new Error("Game runtime does not match the selected game");
     }
 
+    this.countdownDeadline = null;
+    this.readyMemberIds.clear();
     this.currentActiveGame = runtime;
     this.currentStatus = "IN_PLAY";
   }
@@ -272,6 +303,7 @@ export class Room {
     const seat = this.seatRecords.find((candidate) => candidate.memberId === null);
     if (!seat) return undefined;
 
+    this.countdownDeadline = null;
     seat.memberId = memberId;
     seat.seatedOrder = this.nextSeatedOrder++;
     return seat;

@@ -36,7 +36,7 @@ export function V2RoomPreview({ room, currentUserId, currentSeatActions }: Props
                 <span className={styles.memberName}>
                   {member.displayName}{member.userId === currentUserId ? " · You" : ""}
                 </span>
-                <small>{member.ready ? "Ready" : "Not ready"}</small>
+                <small>{member.disconnected ? "Reconnecting…" : member.ready ? "Ready" : "Not ready"}</small>
                 {member.userId === currentUserId && currentSeatActions && (
                   <div className={styles.seatActions}>{currentSeatActions}</div>
                 )}
