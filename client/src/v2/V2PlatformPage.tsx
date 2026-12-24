@@ -25,18 +25,6 @@ export function V2PlatformPage({ userId, displayName }: Props) {
 
   return (
     <main className={styles.page}>
-      {!platform.room?.game && (
-        <header className={styles.topbar}>
-          <div className={styles.brand}>
-            <span className={styles.brandMark} aria-hidden="true">♠</span>
-            <h1>Tabletop</h1>
-          </div>
-          <div className={styles.identity}>
-            <span>{displayName}</span>
-          </div>
-        </header>
-      )}
-
       {platform.errorMessage && (
         <div className={styles.errorBanner} role="alert">
           <span>{platform.errorMessage}</span>
