@@ -91,7 +91,7 @@ export function isError(r: ParseResult): r is ParseError {
  * The cleanest approach: check all valid 5-rank windows in RANKS order,
  * treating the deck as circular only for the wrap cases above.
  */
-const STRAIGHT_WINDOWS: Rank[][] = (() => {
+export const STRAIGHT_WINDOWS: readonly (readonly Rank[])[] = (() => {
   const windows: Rank[][] = [];
   for (let i = 0; i <= RANKS.length - 5; i++) {
     windows.push(RANKS.slice(i, i + 5));
