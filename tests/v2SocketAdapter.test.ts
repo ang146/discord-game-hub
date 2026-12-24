@@ -1,9 +1,9 @@
+import { createV2Platform } from "../server/src/platform/attachV2Platform";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Server, Socket } from "socket.io";
 import { describe, expect, test, vi } from "vitest";
 import {
-  PlatformApplication,
   type LobbySnapshot,
   type LeaveRoomResult,
   type RoomSnapshot,
@@ -79,7 +79,7 @@ function createOptions(
 }
 
 function registerSocket(
-  application: PlatformApplication,
+  application: ReturnType<typeof createV2Platform>,
   context: TrustedSocketContext | null = HOST_CONTEXT,
 ): Readonly<{
   socket: FakeSocket;
@@ -125,14 +125,14 @@ describe("V2 Socket.IO event contract", () => {
       UPDATE_PRE_GAME_CONFIG: "v2:room:update-config",
     });
 
-    const { socket } = registerSocket(new PlatformApplication());
+    const { socket } = registerSocket(createV2Platform());
     expect([...socket.listeners.keys()].sort()).toEqual(
       Object.values(V2_SOCKET_EVENTS).sort(),
     );
   });
 
   test("valid listRooms returns a transport-safe success response", () => {
-    const { socket } = registerSocket(new PlatformApplication());
+    const { socket } = registerSocket(createV2Platform());
 
     const response = socket.request<LobbySnapshot>(V2_SOCKET_EVENTS.LIST_ROOMS, {});
 
@@ -144,7 +144,7 @@ describe("V2 Socket.IO event contract", () => {
   });
 
   test("valid createRoom uses only trusted identity and guild context", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const createRoom = vi.spyOn(application, "createRoom");
     const { socket } = registerSocket(application);
 
@@ -164,7 +164,7 @@ describe("V2 Socket.IO event contract", () => {
   });
 
   test("client payload cannot override the trusted user ID", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const createRoom = vi.spyOn(application, "createRoom");
     const { socket } = registerSocket(application);
 
@@ -179,7 +179,7 @@ describe("V2 Socket.IO event contract", () => {
   });
 
   test("client payload cannot override the trusted guild ID", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const listRooms = vi.spyOn(application, "listRooms");
     const { socket } = registerSocket(application);
 
@@ -194,7 +194,7 @@ describe("V2 Socket.IO event contract", () => {
   });
 
   test("production's unavailable context resolver fails closed", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const listRooms = vi.spyOn(application, "listRooms");
     const socket = new FakeSocket("production-like-socket");
     registerV2SocketHandlers(
@@ -215,7 +215,7 @@ describe("V2 Socket.IO event contract", () => {
 
 describe("V2 Socket.IO payload validation", () => {
   test("malformed createRoom payload is rejected before application mutation", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const createRoom = vi.spyOn(application, "createRoom");
     const { socket } = registerSocket(application);
 
@@ -229,7 +229,7 @@ describe("V2 Socket.IO payload validation", () => {
   });
 
   test("setReady rejects a non-boolean ready value", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const setReady = vi.spyOn(application, "setReady");
     const { socket } = registerSocket(application);
 
@@ -243,7 +243,7 @@ describe("V2 Socket.IO payload validation", () => {
   });
 
   test("joinRoom rejects an invalid join preference", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const joinRoom = vi.spyOn(application, "joinRoom");
     const { socket } = registerSocket(application);
 
@@ -275,7 +275,7 @@ describe("V2 Socket.IO payload validation", () => {
       { roomId: "room-1", gameId: 42 },
     ],
   ])("rejects %s", (_label, event, payload) => {
-    const { socket } = registerSocket(new PlatformApplication());
+    const { socket } = registerSocket(createV2Platform());
 
     const response = socket.request(event, payload);
 
@@ -293,7 +293,7 @@ describe("V2 Socket.IO payload validation", () => {
     ["class instance", { value: new Date(0) }],
     ["symbol key", { [Symbol("not-json-key")]: "value" }],
   ])("updatePreGameConfig rejects %s", (_label, configuration) => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const updateConfig = vi.spyOn(application, "updatePreGameConfig");
     const { socket } = registerSocket(application);
 
@@ -307,7 +307,7 @@ describe("V2 Socket.IO payload validation", () => {
   });
 
   test("updatePreGameConfig rejects circular objects", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const updateConfig = vi.spyOn(application, "updatePreGameConfig");
     const { socket } = registerSocket(application);
     const configuration: Record<string, unknown> = {};
@@ -325,7 +325,7 @@ describe("V2 Socket.IO payload validation", () => {
 
 describe("V2 Socket.IO response and lifecycle boundaries", () => {
   test("explicit leave releases membership so the same user can create another Room", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const { socket } = registerSocket(application);
 
     requireSuccess(socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.CREATE_ROOM, {
@@ -344,7 +344,7 @@ describe("V2 Socket.IO response and lifecycle boundaries", () => {
   });
 
   test("explicit leave releases a seat so the same user can rejoin that Room", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const host = registerSocket(application);
     requireSuccess(host.socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.CREATE_ROOM, {
       roomId: "room-1",
@@ -385,7 +385,7 @@ describe("V2 Socket.IO response and lifecycle boundaries", () => {
   });
 
   test("known PlatformApplicationError codes remain distinguishable", () => {
-    const { socket } = registerSocket(new PlatformApplication());
+    const { socket } = registerSocket(createV2Platform());
 
     const response = socket.request(V2_SOCKET_EVENTS.GET_ROOM, {
       roomId: "missing-room",
@@ -395,7 +395,7 @@ describe("V2 Socket.IO response and lifecycle boundaries", () => {
   });
 
   test("unexpected errors map to INTERNAL_ERROR without leaking details", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const internalError = new Error("secret database or stack detail");
     vi.spyOn(application, "listRooms").mockImplementation(() => {
       throw internalError;
@@ -420,7 +420,7 @@ describe("V2 Socket.IO response and lifecycle boundaries", () => {
   });
 
   test("Room and Lobby responses remain plain JSON-safe snapshots", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const { socket } = registerSocket(application);
 
     const roomResponse = socket.request<RoomSnapshot>(
@@ -438,7 +438,7 @@ describe("V2 Socket.IO response and lifecycle boundaries", () => {
   });
 
   test("socket disconnect does not invoke explicit Room leave", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const leaveRoom = vi.spyOn(application, "leaveRoom");
     const { socket } = registerSocket(application);
 
@@ -451,7 +451,7 @@ describe("V2 Socket.IO response and lifecycle boundaries", () => {
   });
 
   test("one injected PlatformApplication instance serves multiple sockets", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const server = new FakeServer();
     const contexts = new Map<string, TrustedSocketContext>([
       ["socket-a", HOST_CONTEXT],

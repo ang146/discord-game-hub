@@ -1,30 +1,30 @@
 import { Room, type CreateRoomInput, type HumanMemberIdentity, type JoinPreference } from "./room";
 
-export class Lobby {
+export class Lobby<View = unknown> {
   readonly guildId: string;
-  private readonly roomsById = new Map<string, Room>();
+  private readonly roomsById = new Map<string, Room<View>>();
 
   constructor(guildId: string) {
     if (!guildId.trim()) throw new Error("Guild ID is required");
     this.guildId = guildId;
   }
 
-  createRoom(input: CreateRoomInput): Room {
+  createRoom(input: CreateRoomInput): Room<View> {
     if (this.roomsById.has(input.roomId)) {
       throw new Error(`Room ${input.roomId} already exists`);
     }
     this.assertMemberIsNotInAnotherRoom(input.creator.memberId);
 
-    const room = new Room(input);
+    const room = new Room<View>(input);
     this.roomsById.set(room.roomId, room);
     return room;
   }
 
-  findRoom(roomId: string): Room | undefined {
+  findRoom(roomId: string): Room<View> | undefined {
     return this.roomsById.get(roomId);
   }
 
-  listRooms(): readonly Room[] {
+  listRooms(): readonly Room<View>[] {
     return [...this.roomsById.values()];
   }
 
@@ -44,7 +44,7 @@ export class Lobby {
     this.roomsById.delete(roomId);
   }
 
-  private requireRoom(roomId: string): Room {
+  private requireRoom(roomId: string): Room<View> {
     const room = this.roomsById.get(roomId);
     if (!room) throw new Error(`Room ${roomId} does not exist`);
     return room;

@@ -1,4 +1,5 @@
 import { V2_SNAPSHOT_EVENT } from "../../../../../shared/v2SocketEvents";
+import { BIG_TWO_GAME_ID, type BigTwoSnapshot } from "../../../../../shared/v2BigTwo";
 import type { PlayerPresenceManager } from "../../application/playerPresenceManager";
 import type { Server, Socket } from "socket.io";
 import {
@@ -28,10 +29,10 @@ import {
 } from "./validation";
 
 export type PlatformApplicationPort = Pick<
-  PlatformApplication,
+  PlatformApplication<BigTwoSnapshot>,
   | "sync"
   | "subscribe"
-  | "bigTwo"
+  | "gameAction"
   | "listRooms"
   | "createRoom"
   | "getRoom"
@@ -89,7 +90,10 @@ export function registerV2SocketHandlers(
   registerCommand(socket, V2_SOCKET_EVENTS.SYNC, parseListRoomsRequest, options,
     (_, context) => application.sync(context));
   registerCommand(socket, V2_SOCKET_EVENTS.BIG_TWO, parseBigTwoRequest, options,
-    (request, context) => application.bigTwo({ ...request, ...context }));
+    (request, context) => application.gameAction({
+      guildId: context.guildId, userId: context.userId, roomId: request.roomId,
+      gameId: BIG_TWO_GAME_ID, request,
+    }));
 
   registerCommand(
     socket,

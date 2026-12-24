@@ -5,22 +5,21 @@ export type GameDefinition = Readonly<{
   maxPlayers: number;
 }>;
 
-export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
-  gameId: "big-two",
-  displayName: "Big Two",
-  minHumanPlayers: 1,
-  maxPlayers: 4,
-});
-
 /**
  * Room coordinates seat changes with its runtime. Game-specific state
  * and behavior belong to the concrete runtime.
  */
-export interface GameRuntime {
+export interface GameRuntime<View = unknown> {
   readonly runtimeId: string;
-  readonly intermission?: boolean;
-  onSeatChange?(): void;
   readonly gameId: string;
+  readonly intermission: boolean;
+  readonly shouldEnd: boolean;
+  readonly deadline: number | null;
+  advance(): void;
+  dispose(): void;
+  act(userId: string, request: unknown): boolean;
+  snapshot(viewerId: string): View;
+  onSeatChange?(): void;
 }
 
 export function assertValidGameDefinition(game: GameDefinition): void {

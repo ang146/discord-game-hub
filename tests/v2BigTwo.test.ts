@@ -1,20 +1,20 @@
+import { createV2Platform } from "../server/src/platform/attachV2Platform";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { PlatformApplication } from "../server/src/platform/application";
 import { PlayerPresenceManager } from "../server/src/platform/application/playerPresenceManager";
 import { calcBotMove } from "../server/src/botLogic";
 import * as botSearch from "../server/src/botSearch";
 import { validatePlay } from "../shared/cardLogic";
-import type { BigTwoSnapshot } from "../shared/v2BigTwo";
+import { BIG_TWO_GAME_ID, type BigTwoRequest, type BigTwoSnapshot } from "../shared/v2BigTwo";
 
 const host = { guildId: "guild", roomId: "table", userId: "alice", displayName: "Alice" };
 const guest = { ...host, userId: "bob", displayName: "Bob", preference: "AUTO_SEAT" } as const;
 const spectator = { ...host, userId: "c", displayName: "C", preference: "SPECTATE" } as const;
-let app: PlatformApplication;
+let app: ReturnType<typeof createV2Platform>;
 let presence: PlayerPresenceManager;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  app = new PlatformApplication();
+  app = createV2Platform();
   presence = new PlayerPresenceManager(60_000, (identity, transition) =>
     app.presenceChanged(identity, transition));
   app.createRoom({ ...host, roomName: "Table", avatarUrl: "https://cdn.discordapp.com/avatars/1/abc.png" });
@@ -25,6 +25,15 @@ afterEach(() => {
   app.dispose();
   vi.useRealTimers();
 });
+
+function bigTwo(command: BigTwoRequest & { guildId: string; userId: string }) {
+  const { roomId, runtimeId, turn, round } = command;
+  const target = { roomId, runtimeId, turn, round };
+  const request: BigTwoRequest = command.action === "play"
+    ? { ...target, action: "play", cards: command.cards }
+    : { ...target, action: command.action };
+  return app.gameAction({ guildId: command.guildId, roomId, userId: command.userId, gameId: BIG_TWO_GAME_ID, request });
+}
 
 function target({ runtimeId, round, turn }: BigTwoSnapshot) {
   return { runtimeId, round, turn };
@@ -51,7 +60,7 @@ function finishRound() {
         level: "easy", centerPile: game.centerPile, turnOrder: game.playerCardCounts,
         actorSeat: game.players.findIndex(p => p.userId === actor.userId),
         passes: previous ? game.passedUserIds.length : 0 });
-      app.bigTwo({ ...actor, ...target(game), ...move });
+      bigTwo({ ...actor, ...target(game), ...move });
     }
     const after = app.getRoom(host).game!;
     expect(after.turn).toBe(game.turn + 1);
@@ -63,6 +72,29 @@ function finishRound() {
   }
   throw new Error("Round did not finish");
 }
+
+test("Big Two rejects invalid bot settings and defaults to Easy", () => {
+  expect(() => app.updatePreGameConfig({ ...host, configuration: { botLevel: "unsupported" } }))
+    .toThrow("Invalid bot setting");
+  expect(() => app.updatePreGameConfig({ ...host, configuration: { botsEnabled: false } }))
+    .toThrow("Invalid bot setting");
+  expect(start().players[1]).toMatchObject({ type: "bot", level: "easy" });
+});
+
+test("direct dispatch validates the Big Two envelope before changing game state", () => {
+  for (const userId of ["b", "c", "d"]) {
+    app.joinRoom({ ...guest, userId });
+    app.setReady({ ...guest, userId, ready: true });
+  }
+  const game = start();
+  const actor = { ...host, userId: game.currentTurn, gameId: BIG_TWO_GAME_ID };
+  const opening = { roomId: host.roomId, ...target(game), action: "play", cards: [{ rank: "3", suit: "♦" }] };
+  for (const request of [null, { ...opening, action: "unknown" }, { ...opening, userId: "spoof" },
+    { ...opening, roomId: "other" }, { ...opening, cards: [null] }, { ...opening, runtimeId: "stale" }]) {
+    expect(() => app.gameAction({ ...actor, request })).toThrow("Illegal or stale game action");
+  }
+  expect(app.gameAction({ ...actor, request: opening }).game?.turn).toBe(game.turn + 1);
+});
 
 test("countdown is cancellable, seat-aware, and restarts only after revalidation", () => {
   const initial = app.setReady({ ...host, ready: true });
@@ -147,22 +179,22 @@ test("four private hands, opening, ownership, turn replay, three passes and free
   const other = players.find(p => p !== actor)!;
   const opening = { ...actor, ...target(game), action: "play", cards: [{ rank: "3", suit: "♦" }] } as const;
   const diamond = opening.cards[0];
-  expect(() => app.bigTwo({ ...opening, action: "pass" })).toThrow();
-  expect(() => app.bigTwo({ ...opening, cards: [diamond, diamond] })).toThrow();
-  expect(() => app.bigTwo({ ...opening, cards: [app.getRoom(other).game!.hand[0]] })).toThrow();
-  expect(() => app.bigTwo({ ...opening, ...other, cards: [diamond] })).toThrow();
-  app.bigTwo({ ...opening, cards: [diamond] });
+  expect(() => bigTwo({ ...opening, action: "pass" })).toThrow();
+  expect(() => bigTwo({ ...opening, cards: [diamond, diamond] })).toThrow();
+  expect(() => bigTwo({ ...opening, cards: [app.getRoom(other).game!.hand[0]] })).toThrow();
+  expect(() => bigTwo({ ...opening, ...other, cards: [diamond] })).toThrow();
+  bigTwo({ ...opening, cards: [diamond] });
   for (let i = 0; i < 3; i++) {
     const next = app.getRoom(host).game!;
-    app.bigTwo({ ...host, userId: next.currentTurn, ...target(next), action: "pass" });
+    bigTwo({ ...host, userId: next.currentTurn, ...target(next), action: "pass" });
   }
   const free = app.getRoom(actor).game!;
   expect(free.freeTurn).toBe(true);
   expect(free.passedUserIds.sort()).toEqual(players.filter(p => p !== actor).map(p => p.userId).sort());
   expect(free.lastPlayedBy).toBe(game.players.find(p => p.userId === actor.userId)?.displayName);
   expect(free.currentTurn).toBe(actor.userId);
-  expect(() => app.bigTwo({ ...actor, ...target(free), action: "pass" })).toThrow();
-  expect(() => app.bigTwo({ ...opening, cards: [free.hand[0]] })).toThrow();
+  expect(() => bigTwo({ ...actor, ...target(free), action: "pass" })).toThrow();
+  expect(() => bigTwo({ ...opening, cards: [free.hand[0]] })).toThrow();
 });
 
 test.each(["easy", "normal", "hard", "professional"])("%s bots finish a legal round and preserve winner priority", botLevel => {
@@ -172,12 +204,25 @@ test.each(["easy", "normal", "hard", "professional"])("%s bots finish a legal ro
   const end = finishRound();
   expect(end.nextRoundAt).toBe(Date.now() + 15_000);
   vi.advanceTimersByTime(10_500);
-  const ready = app.bigTwo({ ...host, ...target(end), action: "next" }).game!;
+  const ready = bigTwo({ ...host, ...target(end), action: "next" }).game!;
   expect(ready.nextRoundAt).toBe(end.nextRoundAt);
   vi.advanceTimersByTime(4500);
   expect(app.getRoom(host).game).toMatchObject({
     runtimeId: game.runtimeId, round: 2, currentTurn: end.currentTurn, freeTurn: true, firstTurn: false,
   });
+});
+
+test("Professional preserves a reserved hand through reconnect and finishes before the final leave", () => {
+  app.updatePreGameConfig({ ...host, configuration: { botLevel: "professional" } });
+  const disconnect = presence.connect(host, "first");
+  const initial = start();
+  disconnect();
+  vi.advanceTimersByTime(2000);
+  presence.connect(host, "second");
+  expect(app.sync(host).room?.game).toMatchObject({ hand: initial.hand, runtimeId: initial.runtimeId });
+  expect(finishRound().phase).toBe("POST_ROUND");
+  expect(app.leaveRoom(host).roomRemoved).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 test.each(["leave", "dispose"])("Professional receives only public state and its own hand, cancels on %s", stop => {
@@ -240,9 +285,9 @@ test("seat change during intermission resets continuity, all humans shorten the 
   const end = finishRound();
   expect(() => app.takeSeat({ ...spectator, seatNumber: 4 })).toThrow();
   expect(app.takeSeat(spectator).game?.hand).toEqual([]);
-  app.bigTwo({ ...host, ...target(end), action: "next" });
+  bigTwo({ ...host, ...target(end), action: "next" });
   expect(app.getRoom(host).game?.nextRoundAt).toBe(Date.now() + 15_000);
-  app.bigTwo({ ...spectator, ...target(end), action: "next" });
+  bigTwo({ ...spectator, ...target(end), action: "next" });
   vi.advanceTimersByTime(5000);
   expect(app.getRoom(host).game).toMatchObject({
     runtimeId: first.runtimeId, round: 2, firstTurn: true, freeTurn: false,
@@ -255,8 +300,8 @@ test("intermission departure clears votes and keeps the shortened game deadline"
   app.setReady({ ...guest, ready: true });
   start();
   const end = finishRound();
-  app.bigTwo({ ...host, ...target(end), action: "next" });
-  app.bigTwo({ ...guest, ...target(end), action: "next" });
+  bigTwo({ ...host, ...target(end), action: "next" });
+  bigTwo({ ...guest, ...target(end), action: "next" });
   app.leaveRoom(guest);
   expect(app.getRoom(host).game).toMatchObject({ nextReady: [], nextRoundAt: Date.now() + 5000 });
   vi.advanceTimersByTime(5000);
@@ -270,7 +315,7 @@ test("leaving on turn transfers the existing hand to a bot and resets the next o
   while (game.currentTurn !== guest.userId) {
     if (game.currentTurn === host.userId) {
       const opening = game.hand.find(c => c.rank === "3" && c.suit === "♦");
-      app.bigTwo(opening && game.firstTurn
+      bigTwo(opening && game.firstTurn
         ? { ...host, ...target(game), action: "play", cards: [opening] }
         : { ...host, ...target(game), action: "pass" });
     } else {

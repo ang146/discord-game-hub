@@ -1,3 +1,4 @@
+import { createV2Platform } from "../server/src/platform/attachV2Platform";
 import express from 'express';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -10,7 +11,7 @@ import {
   V2SessionStore,
   V2_SOCKET_SESSION_LIFETIME_MS,
 } from '../server/src/auth/session';
-import { PlatformApplication, type LobbySnapshot } from '../server/src/platform/application';
+import type { LobbySnapshot } from '../server/src/platform/application';
 import {
   registerV2SocketHandlers,
   V2_SOCKET_EVENTS,
@@ -138,7 +139,7 @@ function requireSuccess<T>(response: TransportResponse<T>): T {
   return response.data;
 }
 
-function registerV2Socket(socket: FakeSocket, application: PlatformApplication): void {
+function registerV2Socket(socket: FakeSocket, application: ReturnType<typeof createV2Platform>): void {
   registerV2SocketHandlers(socket as unknown as Socket, application, {
     resolveTrustedContext: resolveV2SocketContext,
     logger: { error: vi.fn() },
@@ -219,7 +220,7 @@ describe('V2 socket session binding', () => {
     registerV2SocketSessionAuthentication(io as unknown as Server, sessions);
     const socket = new FakeSocket();
     io.authenticate(socket);
-    registerV2Socket(socket, new PlatformApplication());
+    registerV2Socket(socket, createV2Platform());
 
     expect(resolveV2SocketContext(socket as unknown as Socket)).toBeNull();
     expect(socket.request(V2_SOCKET_EVENTS.LIST_ROOMS, {})).toEqual({
@@ -241,7 +242,7 @@ describe('V2 socket session binding', () => {
     registerV2SocketSessionAuthentication(io as unknown as Server, sessions);
     const socket = new FakeSocket();
     io.authenticate(socket, token as string);
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     registerV2Socket(socket, application);
 
     expect(resolveV2SocketContext(socket as unknown as Socket)).toEqual({
@@ -263,7 +264,7 @@ describe('V2 socket session binding', () => {
     registerV2SocketSessionAuthentication(io as unknown as Server, sessions);
     const socket = new FakeSocket();
     io.authenticate(socket, auth.body.v2_session_token as string);
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const listRooms = vi.spyOn(application, 'listRooms');
     registerV2Socket(socket, application);
 
@@ -312,7 +313,7 @@ describe('V2 socket session binding', () => {
     const token = auth.body.v2_session_token as string;
     const io = new FakeSocketServer();
     registerV2SocketSessionAuthentication(io as unknown as Server, sessions);
-    const application = new PlatformApplication();
+    const application = createV2Platform();
 
     const firstConnection = new FakeSocket();
     io.authenticate(firstConnection, token);

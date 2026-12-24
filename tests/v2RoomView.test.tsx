@@ -1,7 +1,7 @@
+import { createV2Platform } from "../server/src/platform/attachV2Platform";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
-import { PlatformApplication } from "../server/src/platform/application";
 import { V2RoomView } from "../client/src/v2/V2RoomView";
 import type { V2RoomSnapshot } from "../client/src/v2/types";
 
@@ -127,7 +127,7 @@ describe("V2 Room shell", () => {
 
 test("only the active player gets play controls and spectators never render a hand", () => {
   vi.useFakeTimers();
-  const app = new PlatformApplication();
+  const app = createV2Platform();
   try {
     const table = { guildId: "guild", roomId: "table" };
     const players = ["alice", "bob", "charlie", "dana"];
