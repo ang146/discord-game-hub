@@ -9,7 +9,7 @@ from time import perf_counter
 import torch
 
 from policy import Learner
-from rounds import Bridge, collect, matchup, seeds
+from rounds import Bridge, collect, composition_counts, matchup, mixed_lineups, seeds
 
 LEVELS = ("easy", "normal", "hard")
 
@@ -69,12 +69,14 @@ def train(env, learner, args):
     for _ in range(args.updates):
         start = perf_counter()
         deals = seeds(learner.seed, 1, learner.games, args.batch)
-        rows, _, opponent_steps = collect(env, learner, deals, opponents=args.opponents)
+        lineups = mixed_lineups(learner.seed, learner.games, args.batch) if args.mixed_opponents else None
+        rows, _, opponent_steps = collect(env, learner, deals, opponents=args.opponents, lineups=lineups)
         metrics = learner.update(rows)
         learner.games += args.batch
         learner.updates += 1
         learner.save(args.path)
         log("ppo", update=learner.updates, total_games=learner.games,
+            learner_steps=len(rows), games_by_hard_count=composition_counts(lineups) if lineups else None,
             legal_steps=len(rows) + opponent_steps, opponent_steps=opponent_steps,
             **metrics, **rate(start, args.batch))
     evaluate(env, learner, args, "trained")
@@ -96,8 +98,11 @@ def main():
     parser.add_argument("--updates", type=int, default=2, help="additional PPO updates")
     parser.add_argument("--deals", type=int, default=2, help="unique evaluation deals, four rotations each")
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=LEVELS)
-    parser.add_argument("--opponents", nargs="+", choices=LEVELS, default=(),
-                        help="optionally rotate one heuristic seat during PPO")
+    opponents = parser.add_mutually_exclusive_group()
+    opponents.add_argument("--opponents", nargs="+", choices=LEVELS, default=(),
+                           help="optionally rotate one heuristic seat during PPO")
+    opponents.add_argument("--mixed-opponents", action="store_true",
+                           help="rotate one learner against three independently sampled Normal/Hard seats")
     parser.add_argument("--final", action="store_true", help="eval only, reserved test split")
     args = parser.parse_args()
     if not 1 <= args.batch <= 64 or min(args.deals, args.demos, args.updates) < 1:
@@ -116,6 +121,7 @@ def main():
     log("start", device=args.device, version=learner.version, gpu=torch.cuda.get_device_name() if gpu else None,
         torch=torch.__version__, seed=learner.seed, parameters=sum(p.numel() for p in learner.model.parameters()),
         checkpoint=str(args.path), updates=learner.updates, opponents=args.opponents, reward=args.reward,
+        mixed_opponents=args.mixed_opponents,
         batch=args.batch, demos=args.demos if not args.resume and args.mode == "train" else 0)
     with Bridge(args.reward, learner.version) as env:
         if args.mode == "eval":

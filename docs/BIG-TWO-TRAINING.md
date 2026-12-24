@@ -39,6 +39,12 @@ Use `--device cpu` for CPU checks. The checkpoint records model, Adam, seed, com
 - Every intermediate action pays zero. The default `--reward winner` gives +3 to the winner and −1 to each loser. The optional `--reward rank` pays +5, +1, 0 and −1 in ascending order of final hand size. Tied seats share the mean rank and payoff of the places they occupy. A tie for second and third gives each seat rank 2.5 and +0.5. Specify the mode again on resume. It is logged separately from the unchanged checkpoint format.
 - Each decision's return is its seat's terminal payoff. Advantages subtract the old value and are normalized across the rollout. PPO clips ratios to 0.8–1.2, uses value MSE weighted by 0.5 and entropy regularization weighted by 0.01. Each update runs three epochs with minibatches of up to 128 decisions. There is no per-card reward or penalty for another player winning next.
 
+## Single learner with mixed opponents
+
+Use `--mixed-opponents` for PPO with one learner and three fixed external players. The learner occupies seat `completed game count % 4` (zero-based). Before dealing, a separate Python RNG seeded per game from the experiment seed and absolute game index draws each external seat independently with equal probability of Normal and Hard. Seats keep their assigned levels until the round ends. Only learner turns enter the policy, critic and PPO update. The model never receives the lineup.
+
+This flag is mutually exclusive with `--opponents`. Repeat the flag on resume. To continue from a warm checkpoint, copy it to a fresh path first and use that copy with `train --resume --mixed-opponents --reward rank --batch 32`. Checkpoint formats and evaluation opponents are unchanged. PPO logs include learner decisions, external decisions and a four-element histogram of games with zero, one, two or three Hard opponents, in that order. Compare learner decisions alongside games when changing the number of learning seats.
+
 ## Policy and observation versions
 
 Fresh runs default to version 1 (32,129 parameters). Opt into a fresh version 2 experiment with `--policy-version 2`. For example, append `--policy-version 2 --reward rank --opponents normal` to the short training command above and choose a new path. Evaluation and resume infer the architecture and observation schema from the checkpoint version. Repeat the reward and opponent options on resume. The two versions have incompatible weight shapes.

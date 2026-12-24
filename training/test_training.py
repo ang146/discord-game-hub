@@ -6,7 +6,7 @@ import unittest
 import torch
 
 from policy import Learner, batch
-from rounds import Bridge, collect, matchup, seeds
+from rounds import Bridge, collect, composition_counts, matchup, mixed_lineups, seeds
 
 
 class TrainingTest(unittest.TestCase):
@@ -36,6 +36,66 @@ class TrainingTest(unittest.TestCase):
         single, value = learner.model(*batch(obs[:1], "cpu"))
         torch.testing.assert_close(single[0], logits[0, :1])
         torch.testing.assert_close(values[:1], value)
+
+    def test_mixed_lineups_are_reproducible_across_batch_boundaries(self):
+        rng = torch.get_rng_state()
+        lineups = mixed_lineups(142512, 0, 256)
+        self.assertEqual(lineups, mixed_lineups(142512, 0, 35) + mixed_lineups(142512, 35, 221))
+        self.assertNotEqual(lineups, mixed_lineups(142513, 0, 256))
+        self.assertTrue(torch.equal(rng, torch.get_rng_state()))
+        for game, seats in enumerate(lineups):
+            self.assertEqual(seats[game % 4], None)
+            self.assertEqual(seats.count("normal") + seats.count("hard"), 3)
+        self.assertEqual(len(set(lineups)), 4 * 8)
+        counts = composition_counts(lineups)
+        self.assertTrue(all(counts))
+        self.assertEqual(sum(counts), len(lineups))
+
+    def test_mixed_seats_are_fixed_and_only_learner_observations_reach_ppo(self):
+        learner = Learner("cpu", 17, version=2)
+        learner.games = 3
+        deals = seeds(17, 1, learner.games, 4)
+        lineups = mixed_lineups(17, learner.games, len(deals))
+        expected, seen, external = [], [], []
+        choose = learner.choose
+
+        def capture(observations):
+            seen.extend(observations)
+            return choose(observations)
+
+        learner.choose = capture
+        with Bridge("rank", 2) as env:
+            request = env.request
+            current = []
+
+            def audit(**message):
+                if "seeds" in message:
+                    current[:] = request(**message)
+                    return list(current)
+                for i, choice in enumerate(message["choices"]):
+                    obs = current[i]
+                    if obs is None:
+                        self.assertIsNone(choice)
+                        continue
+                    level = lineups[i][obs["seat"]]
+                    if level is None:
+                        self.assertIsInstance(choice, int)
+                        self.assertEqual(set(obs), {"state", "candidates", "seat"})
+                        expected.append(obs)
+                    else:
+                        self.assertEqual(choice, level)
+                        external.append(choice)
+                results = request(**message)
+                current[:] = [r and r["next"] for r in results]
+                return results
+
+            env.request = audit
+            rows, _, steps = collect(env, learner, deals, lineups=lineups)
+        self.assertEqual(set(external), {"normal", "hard"})
+        self.assertEqual(steps, len(external))
+        self.assertEqual(seen, expected)
+        self.assertCountEqual([id(o) for o in expected], [id(r.observation) for r in rows])
+        self.assertEqual({r.observation["seat"] for r in rows}, set(range(4)))
 
     def test_frozen_seat_excluded_from_ppo(self):
         learner = Learner("cpu", 17)
