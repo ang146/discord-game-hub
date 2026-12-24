@@ -1,0 +1,104 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, test, vi } from "vitest";
+import { V2RoomView } from "../client/src/v2/V2RoomView";
+import type { V2RoomSnapshot } from "../client/src/v2/types";
+
+function createRoom(spectatorUserId?: string): V2RoomSnapshot {
+  const members: V2RoomSnapshot["members"] = [
+    {
+      userId: "host",
+      displayName: "Alice",
+      role: "SEATED_PLAYER",
+      seatNumber: 1,
+      ready: false,
+    },
+    {
+      userId: "player-2",
+      displayName: "Bob",
+      role: "SEATED_PLAYER",
+      seatNumber: 2,
+      ready: true,
+    },
+  ];
+  const spectators: V2RoomSnapshot["spectators"] = spectatorUserId
+    ? [{
+        userId: spectatorUserId,
+        displayName: "Casey",
+        role: "SPECTATOR",
+        seatNumber: null,
+        ready: false,
+      }]
+    : [];
+
+  return {
+    roomId: "room-1",
+    name: "Friday Table",
+    status: "WAITING",
+    hostUserId: "host",
+    selectedGame: {
+      gameId: "big-two",
+      displayName: "Big Two",
+      minHumanPlayers: 1,
+      maxPlayers: 4,
+    },
+    preGameConfiguration: {},
+    members: [...members, ...spectators],
+    seats: [
+      { seatNumber: 1, userId: "host" },
+      { seatNumber: 2, userId: "player-2" },
+      { seatNumber: 3, userId: null },
+      { seatNumber: 4, userId: null },
+    ],
+    spectators,
+    readyUserIds: ["player-2"],
+    canStart: false,
+    hasActiveGame: false,
+    activeGameGameId: null,
+  };
+}
+
+function renderRoom(room: V2RoomSnapshot, userId: string): string {
+  return renderToStaticMarkup(createElement(V2RoomView, {
+    room,
+    userId,
+    isBusy: false,
+    onLeave: vi.fn(async () => undefined),
+    onTakeSeat: vi.fn(async () => undefined),
+    onBecomeSpectator: vi.fn(async () => undefined),
+    onSetReady: vi.fn(async () => undefined),
+    onTransferHost: vi.fn(async () => undefined),
+  }));
+}
+
+describe("V2 Room shell", () => {
+  test("places ready and spectate actions inside the current player's seat", () => {
+    const markup = renderRoom(createRoom(), "host");
+    const seatStart = markup.indexOf('aria-label="Alice&#x27;s seat"');
+    const nextSeat = markup.indexOf('aria-label="Bob&#x27;s seat"', seatStart);
+    const ownSeatMarkup = markup.slice(seatStart, nextSeat);
+
+    expect(seatStart).toBeGreaterThanOrEqual(0);
+    expect(ownSeatMarkup).toContain(">Ready</button>");
+    expect(ownSeatMarkup).toContain(">Spectate</button>");
+  });
+
+  test("places a spectator's Take Seat action in their spectator row", () => {
+    const markup = renderRoom(createRoom("viewer"), "viewer");
+    const spectatorStart = markup.indexOf('aria-label="Spectators"');
+    const spectatorPanel = markup.slice(spectatorStart);
+
+    expect(spectatorPanel).toContain("Casey · You");
+    expect(spectatorPanel).toContain(">Take Seat</button>");
+  });
+
+  test("keeps leave and host transfer accessible without a detached refresh or start control", () => {
+    const markup = renderRoom(createRoom(), "host");
+
+    expect(markup).toContain(">Leave Room</button>");
+    expect(markup).toContain(">More</summary>");
+    expect(markup).toContain("Transfer Host");
+    expect(markup).not.toContain(">Refresh</button>");
+    expect(markup).not.toContain("Start Game");
+  });
+});

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
 import { V2RoomPreview } from "./V2RoomPreview";
 import styles from "./V2Platform.module.css";
@@ -7,7 +8,6 @@ type Props = Readonly<{
   room: V2RoomSnapshot;
   userId: string;
   isBusy: boolean;
-  onRefresh: () => Promise<void>;
   onLeave: () => Promise<void>;
   onTakeSeat: () => Promise<void>;
   onBecomeSpectator: () => Promise<void>;
@@ -19,7 +19,6 @@ export function V2RoomView({
   room,
   userId,
   isBusy,
-  onRefresh,
   onLeave,
   onTakeSeat,
   onBecomeSpectator,
@@ -36,158 +35,150 @@ export function V2RoomView({
     ?? room.hostUserId
     ?? "No host";
 
-  return (
-    <section className={styles.roomView} aria-label={`Room ${room.name}`}>
-      <div className={styles.roomHeading}>
-        <div>
-          <p className={styles.eyebrow}>ROOM · {room.roomId}</p>
-          <h2>{room.name}</h2>
-        </div>
+  let currentSeatActions: ReactNode = null;
+  if (currentMember?.role === "SEATED_PLAYER") {
+    currentSeatActions = (
+      <>
+        <button
+          type="button"
+          className={currentMember.ready ? styles.secondaryButton : styles.primaryButton}
+          onClick={() => void onSetReady(!currentMember.ready)}
+          disabled={isBusy || room.status !== "WAITING"}
+        >
+          {currentMember.ready ? "Unready" : "Ready"}
+        </button>
         <button
           type="button"
           className={styles.secondaryButton}
-          onClick={() => void onRefresh()}
-          disabled={isBusy}
+          onClick={() => void onBecomeSpectator()}
+          disabled={isBusy || room.status !== "WAITING"}
         >
-          Refresh
+          Spectate
         </button>
-      </div>
+      </>
+    );
+  }
 
-      <div className={styles.roomMeta}>
-        <span><b>Game</b>{room.selectedGame.displayName}</span>
-        <span><b>Host</b>{hostName}</span>
-        <span><b>Status</b>{room.status === "WAITING" ? "Waiting" : "In play"}</span>
-        <span><b>Players</b>{seatedCount} / {room.seats.length}</span>
+  const spectators = (
+    <section className={styles.spectatorPanel} aria-label="Spectators">
+      <div className={styles.sidePanelHeading}>
+        <h3>Spectators</h3>
+        <span className={styles.countPill}>{room.spectators.length}</span>
       </div>
-
-      {room.selectedGame.gameId === "big-two" ? (
-        <V2RoomPreview room={room} />
+      {room.spectators.length === 0 ? (
+        <p className={styles.mutedText}>No spectators yet.</p>
       ) : (
-        <div className={styles.unsupportedPreview}>
-          {room.selectedGame.displayName} room preview is not available yet.
-        </div>
-      )}
-
-      <div className={styles.roomColumns}>
-        <section className={styles.memberPanel}>
-          <div className={styles.sectionHeading}>
-            <div>
-              <p className={styles.eyebrow}>ROOM MEMBERS</p>
-              <h3>Spectators</h3>
-            </div>
-            <span className={styles.countPill}>{room.spectators.length}</span>
-          </div>
-          {room.spectators.length === 0 ? (
-            <p className={styles.mutedText}>No spectators yet.</p>
-          ) : (
-            <ul className={styles.spectatorList}>
-              {room.spectators.map((member) => (
-                <li key={member.userId}>
-                  <span className={styles.spectatorAvatar}>{member.displayName.slice(0, 1).toUpperCase()}</span>
-                  <span>{member.displayName}{member.userId === userId ? " · You" : ""}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className={styles.controlPanel}>
-          <p className={styles.eyebrow}>YOUR CONTROLS</p>
-          {currentMember ? (
-            <>
-              <p className={styles.roleLine}>
-                You are <strong>{currentMember.role === "SEATED_PLAYER" ? "seated" : "spectating"}</strong>
-                {currentMember.role === "SEATED_PLAYER" && ` · Seat ${currentMember.seatNumber}`}
-              </p>
-              {currentMember.role === "SEATED_PLAYER" ? (
-                <>
-                  <button
-                    type="button"
-                    className={currentMember.ready ? styles.secondaryButton : styles.primaryButton}
-                    onClick={() => void onSetReady(!currentMember.ready)}
-                    disabled={isBusy || room.status !== "WAITING"}
-                  >
-                    {currentMember.ready ? "Unready" : "Ready"}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={() => void onBecomeSpectator()}
-                    disabled={isBusy || room.status !== "WAITING"}
-                  >
-                    Become Spectator
-                  </button>
-                </>
-              ) : (
+        <ul className={styles.spectatorList}>
+          {room.spectators.map((member) => (
+            <li key={member.userId}>
+              <span className={styles.spectatorAvatar} aria-hidden="true">
+                {member.displayName.slice(0, 1).toUpperCase()}
+              </span>
+              <span className={styles.spectatorName}>
+                {member.displayName}{member.userId === userId ? " · You" : ""}
+              </span>
+              {member.userId === userId && (
                 <button
                   type="button"
                   className={styles.primaryButton}
                   onClick={() => void onTakeSeat()}
-                  disabled={isBusy || !availableSeat || room.status !== "WAITING"}
+                  disabled={isBusy || !availableSeat}
                 >
-                  {availableSeat ? "Take Seat" : "No Seats Available"}
+                  {!availableSeat ? "Full" : "Take Seat"}
                 </button>
               )}
-            </>
-          ) : (
-            <p className={styles.mutedText}>Your membership is not in this snapshot. Refresh to check Room state.</p>
-          )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 
-          {isHost && otherMembers.length > 0 && (
-            <div className={styles.hostControls}>
-              <label className={styles.fieldLabel} htmlFor="v2-host-target">
-                Transfer host
-                <select
-                  id="v2-host-target"
-                  value={transferTarget}
-                  onChange={(event) => setTransferTarget(event.target.value)}
-                  disabled={isBusy || room.status !== "WAITING"}
-                >
-                  <option value="">Choose a Room member</option>
-                  {otherMembers.map((member) => (
-                    <option value={member.userId} key={member.userId}>
-                      {member.displayName} · {member.role === "SEATED_PLAYER" ? "Player" : "Spectator"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={() => void onTransferHost(transferTarget)}
-                disabled={isBusy || !transferTarget || room.status !== "WAITING"}
-              >
-                Transfer Host
-              </button>
+  return (
+    <section className={styles.roomView} aria-label={`Room ${room.name}`}>
+      <header className={styles.roomHeading}>
+        <div className={styles.roomIdentity}>
+          <h2>{room.name}</h2>
+          <span className={styles.gameTag}>{room.selectedGame.displayName}</span>
+        </div>
+        <div className={styles.roomHeaderActions}>
+          <button
+            type="button"
+            className={styles.dangerButton}
+            onClick={() => void onLeave()}
+            disabled={isBusy}
+          >
+            Leave Room
+          </button>
+          <details className={styles.moreMenu}>
+            <summary>More</summary>
+            <div className={styles.morePanel}>
+              <dl className={styles.roomDetails}>
+                <div><dt>Host</dt><dd>{hostName}</dd></div>
+                <div><dt>Players</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
+                <div><dt>Status</dt><dd>{room.status === "WAITING" ? "Waiting" : "In play"}</dd></div>
+              </dl>
+              {isHost && otherMembers.length > 0 && (
+                <div className={styles.hostControls}>
+                  <label className={styles.fieldLabel} htmlFor="v2-host-target">
+                    Transfer host
+                    <select
+                      id="v2-host-target"
+                      value={transferTarget}
+                      onChange={(event) => setTransferTarget(event.target.value)}
+                      disabled={isBusy || room.status !== "WAITING"}
+                    >
+                      <option value="">Choose a Room member</option>
+                      {otherMembers.map((member) => (
+                        <option value={member.userId} key={member.userId}>
+                          {member.displayName} · {member.role === "SEATED_PLAYER" ? "Player" : "Spectator"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    onClick={() => void onTransferHost(transferTarget)}
+                    disabled={isBusy || !transferTarget || room.status !== "WAITING"}
+                  >
+                    Transfer Host
+                  </button>
+                </div>
+              )}
+              {isHost && otherMembers.length === 0 && (
+                <p className={styles.menuNote}>You are the host. Host transfer is available when another member joins.</p>
+              )}
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <div className={styles.roomWorkspace}>
+        <div className={styles.tableArea}>
+          {room.selectedGame.gameId === "big-two" ? (
+            <V2RoomPreview
+              room={room}
+              currentUserId={userId}
+              currentSeatActions={currentSeatActions}
+            />
+          ) : (
+            <div className={styles.unsupportedPreview}>
+              {room.selectedGame.displayName} room preview is not available yet.
             </div>
           )}
-          {isHost && (
-            <p className={styles.hostNote}>You are the host. Game selection is fixed to the currently available Big Two definition.</p>
+        </div>
+
+        <aside className={styles.roomSidePanel}>
+          {spectators}
+
+          <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
+            {room.canStart ? "All seated players are ready." : "Waiting for seated players to be ready."}
+          </div>
+          {!currentMember && (
+            <p className={styles.mutedText}>Your membership is not in this Room snapshot.</p>
           )}
-        </section>
-      </div>
-
-      <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
-        {room.canStart
-          ? "All required players are ready. This Room can start when start flow is implemented."
-          : "Waiting for enough seated players to be ready."}
-      </div>
-
-      {room.status === "IN_PLAY" && (
-        <p className={styles.playingNotice}>
-          This Room is in play. Game runtime controls are not part of this screen.
-        </p>
-      )}
-
-      <div className={styles.leaveRow}>
-        <button
-          type="button"
-          className={styles.dangerButton}
-          onClick={() => void onLeave()}
-          disabled={isBusy}
-        >
-          Leave Room
-        </button>
+        </aside>
       </div>
     </section>
   );

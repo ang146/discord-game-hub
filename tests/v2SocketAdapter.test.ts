@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import {
   PlatformApplication,
   type LobbySnapshot,
+  type LeaveRoomResult,
   type RoomSnapshot,
 } from "../server/src/platform/application";
 import {
@@ -314,6 +315,66 @@ describe("V2 Socket.IO payload validation", () => {
 });
 
 describe("V2 Socket.IO response and lifecycle boundaries", () => {
+  test("explicit leave releases membership so the same user can create another Room", () => {
+    const application = new PlatformApplication();
+    const { socket } = registerSocket(application);
+
+    requireSuccess(socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.CREATE_ROOM, {
+      roomId: "room-1",
+      roomName: "First Room",
+    }));
+    const leaveResponse = socket.request<LeaveRoomResult>(V2_SOCKET_EVENTS.LEAVE_ROOM, {
+      roomId: "room-1",
+    });
+
+    expect(requireSuccess(leaveResponse)).toEqual({ roomRemoved: true, room: null });
+    expect(requireSuccess(socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.CREATE_ROOM, {
+      roomId: "room-2",
+      roomName: "Second Room",
+    })).roomId).toBe("room-2");
+  });
+
+  test("explicit leave releases a seat so the same user can rejoin that Room", () => {
+    const application = new PlatformApplication();
+    const host = registerSocket(application);
+    requireSuccess(host.socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.CREATE_ROOM, {
+      roomId: "room-1",
+      roomName: "Shared Room",
+    }));
+    const guestContext: TrustedSocketContext = {
+      userId: "trusted-guest",
+      guildId: "trusted-guild",
+      displayName: "Trusted Guest",
+    };
+    const guest = registerSocket(application, guestContext);
+
+    const joined = requireSuccess(guest.socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.JOIN_ROOM, {
+      roomId: "room-1",
+      preference: "AUTO_SEAT",
+    }));
+    expect(joined.members.some((member) => member.userId === guestContext.userId)).toBe(true);
+
+    const leaveResponse = guest.socket.request<LeaveRoomResult>(V2_SOCKET_EVENTS.LEAVE_ROOM, {
+      roomId: "room-1",
+    });
+    expect(requireSuccess(leaveResponse).roomRemoved).toBe(false);
+
+    const rejoined = requireSuccess(guest.socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.JOIN_ROOM, {
+      roomId: "room-1",
+      preference: "AUTO_SEAT",
+    }));
+    expect(rejoined.members.find((member) => member.userId === guestContext.userId)?.seatNumber).toBe(2);
+
+    requireSuccess(guest.socket.request<LeaveRoomResult>(V2_SOCKET_EVENTS.LEAVE_ROOM, {
+      roomId: "room-1",
+    }));
+    const createdAfterSecondLeave = requireSuccess(guest.socket.request<RoomSnapshot>(
+      V2_SOCKET_EVENTS.CREATE_ROOM,
+      { roomId: "room-2", roomName: "Guest Room" },
+    ));
+    expect(createdAfterSecondLeave.hostUserId).toBe(guestContext.userId);
+  });
+
   test("known PlatformApplicationError codes remain distinguishable", () => {
     const { socket } = registerSocket(new PlatformApplication());
 

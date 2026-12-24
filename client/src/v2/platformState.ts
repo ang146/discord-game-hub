@@ -89,6 +89,19 @@ export function isCreateRoomEnabled(
   return connectionState === "READY" && !isBusy && roomName.trim().length > 0;
 }
 
+export function getDefaultV2RoomName(displayName: string): string {
+  const trimmedName = displayName.trim();
+  return trimmedName ? `${trimmedName}'s Room` : "My Room";
+}
+
+export async function refreshV2LobbyAfterLeave(
+  pendingLobbyRefresh: Promise<void> | null,
+  refreshLobby: () => Promise<void>,
+): Promise<void> {
+  if (pendingLobbyRefresh) await pendingLobbyRefresh;
+  await refreshLobby();
+}
+
 export function reduceV2PlatformDataState(
   state: V2PlatformDataState,
   action: V2PlatformDataAction,
