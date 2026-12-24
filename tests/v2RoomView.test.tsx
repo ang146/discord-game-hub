@@ -75,6 +75,17 @@ function renderRoom(room: V2RoomSnapshot, userId: string): string {
 }
 
 describe("V2 Room shell", () => {
+  test("shows seated and spectator avatars and falls back to a name initial", () => {
+    const room = createRoom("viewer");
+    const withAvatar = (member: V2RoomSnapshot["members"][number]) =>
+      member.userId === "player-2" ? member : { ...member, avatarUrl: "/api/avatars/" + member.userId + ".png" };
+    const markup = renderRoom({ ...room, members: room.members.map(withAvatar),
+      spectators: room.spectators.map(withAvatar) }, "viewer");
+    expect(markup).toContain('src="/api/avatars/host.png"');
+    expect(markup).toContain('src="/api/avatars/viewer.png"');
+    expect(markup).toContain(">B</span>");
+  });
+
   test("places ready and spectate actions inside the current player's seat", () => {
     const markup = renderRoom(createRoom(), "host");
     const seatStart = markup.indexOf('aria-label="Alice&#x27;s seat"');

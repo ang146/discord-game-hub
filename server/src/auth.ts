@@ -73,6 +73,22 @@ export function createAuthRouter(
     }
   });
 
+  // Keep images on the Activity's mapped origin. Never forward user credentials to the CDN.
+  router.get('/api/avatars/:id/:hash.png', async (req, res) => {
+    const { id, hash } = req.params;
+    if (!isDiscordId(id) || !/^(?:a_)?[a-f0-9]{32}$/.test(hash)) return res.sendStatus(404);
+    try {
+      const image = await discordFetch(`https://cdn.discordapp.com/avatars/${id}/${hash}.png?size=128`, {
+        redirect: 'error', signal: AbortSignal.timeout(5000),
+      });
+      if (!image.ok || image.headers.get('content-type') !== 'image/png') return res.sendStatus(404);
+      return res.type('png').set('Cache-Control', 'public, max-age=86400')
+        .send(Buffer.from(await image.arrayBuffer()));
+    } catch {
+      return res.sendStatus(502);
+    }
+  });
+
   router.get('/health', (_req, res) => res.json({ ok: true }));
 
   return router;
@@ -134,7 +150,7 @@ async function exchangeAndVerifyDiscordIdentity(
       // server-verifiable claim here that proves it is the Activity's launch guild.
       guildId: candidateGuildId,
       displayName: user.global_name?.trim() || user.username,
-      ...(user.avatar && { avatarUrl: `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128` }),
+      ...(user.avatar && { avatarUrl: `/api/avatars/${user.id}/${user.avatar}.png` }),
     },
   };
 }

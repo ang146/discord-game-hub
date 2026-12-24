@@ -11,6 +11,7 @@ export type V2GameDefinitionSnapshot = Readonly<{
 export type V2RoomMemberSnapshot = Readonly<{
   userId: string;
   displayName: string;
+  avatarUrl?: string;
   role: "SEATED_PLAYER" | "SPECTATOR";
   seatNumber: number | null;
   ready: boolean;
