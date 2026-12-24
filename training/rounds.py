@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Bridge:
+    def __init__(self, reward="winner"):
+        self.reward = reward
+
     def __enter__(self):
         self.node = subprocess.Popen(
             ["node", "-r", "ts-node/register/transpile-only", "training/bridge.ts"],
@@ -19,6 +22,8 @@ class Bridge:
         return self
 
     def request(self, **message):
+        if "seeds" in message:
+            message["reward"] = self.reward
         print(json.dumps(message), file=self.node.stdin, flush=True)
         reply = self.node.stdout.readline()
         if not reply:
@@ -96,6 +101,7 @@ def matchup(env, learner, deals, level):
     # Four copies of each deal. Only the model seat changes.
     observations = env.request(seeds=[d for d in deals for _ in range(4)])
     wins = [0] * len(deals)
+    outcomes = [None] * len(observations)
     latency = []
     steps = decisions = 0
     while any(observations):
@@ -112,6 +118,8 @@ def matchup(env, learner, deals, level):
             if result:
                 steps += 1
                 observations[i] = result["next"]
-                if not result["next"] and result["rewards"][i % 4] == 3:
-                    wins[i // 4] += 1
-    return wins, steps, latency, decisions
+                if result["next"] is None:
+                    outcomes[i] = result["outcome"]
+                    if outcomes[i]["winner"] == i % 4:
+                        wins[i // 4] += 1
+    return wins, steps, latency, decisions, outcomes
