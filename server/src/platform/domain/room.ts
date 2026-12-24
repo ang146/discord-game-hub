@@ -123,7 +123,6 @@ export class Room {
   }
 
   addMember(identity: HumanMemberIdentity, preference: JoinPreference): RoomMember {
-    this.assertWaiting();
     assertValidMember(identity);
     if (this.getStoredMember(identity.memberId)) {
       throw new Error(`Member ${identity.memberId} already belongs to room ${this.roomId}`);
@@ -135,13 +134,13 @@ export class Room {
     };
     this.memberRecords.push(member);
 
-    if (preference === "AUTO_SEAT") this.assignAvailableSeat(member.memberId);
+    if (preference === "AUTO_SEAT" && this.status === "WAITING") this.assignAvailableSeat(member.memberId);
 
     return this.toMemberView(member);
   }
 
   moveToSpectator(memberId: string): void {
-    this.assertWaiting();
+    if (!this.currentActiveGame?.intermission) this.assertWaiting();
     this.requireMember(memberId);
     const seat = this.seatRecords.find((candidate) => candidate.memberId === memberId);
     if (!seat) throw new Error(`Member ${memberId} is already a spectator`);
@@ -149,10 +148,11 @@ export class Room {
     clearSeat(seat);
     this.countdownDeadline = null;
     this.readyMemberIds.delete(memberId);
+    this.currentActiveGame?.onSeatChange?.();
   }
 
   takeAvailableSeat(memberId: string): number {
-    this.assertWaiting();
+    if (!this.currentActiveGame?.intermission) this.assertWaiting();
     this.requireMember(memberId);
     if (this.seatRecords.some((seat) => seat.memberId === memberId)) {
       throw new Error(`Member ${memberId} is already seated`);
@@ -160,6 +160,7 @@ export class Room {
 
     const seat = this.assignAvailableSeat(memberId);
     if (!seat) throw new Error(`Room ${this.roomId} has no available seat`);
+    this.currentActiveGame?.onSeatChange?.();
     return seat.seatNumber;
   }
 
@@ -178,6 +179,7 @@ export class Room {
     if (occupiedSeat) {
       clearSeat(occupiedSeat);
       this.countdownDeadline = null;
+      this.currentActiveGame?.onSeatChange?.();
     }
     this.disconnected.delete(memberId);
     this.readyMemberIds.delete(memberId);
@@ -244,6 +246,12 @@ export class Room {
   updateCountdown(now: number, runtimeAvailable: boolean): void {
     if (!runtimeAvailable || !this.canStart()) this.countdownDeadline = null;
     else this.countdownDeadline ??= now + 5_000;
+  }
+
+  endGame(): void {
+    this.currentActiveGame = null;
+    this.currentStatus = "WAITING";
+    this.readyMemberIds.clear();
   }
 
   isReady(memberId: string): boolean {

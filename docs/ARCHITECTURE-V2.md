@@ -546,12 +546,9 @@ Once `IN_PLAY`, internal game lifecycle belongs to the Game Runtime.
 
 This includes game-specific post-round continuation.
 
-For Big Two, the Game Runtime may choose to:
+Big Two uses one runtime across rounds. The first play of a fresh round must contain 3♦. Passing on the opening play or a free lead is forbidden. Three consecutive passes give the last player a free lead.
 
-- display a longer post-round intermission;
-- allow humans to ready for the next round;
-- reduce the remaining countdown to 5 seconds once everyone is ready;
-- react to roster changes by starting the next round as a fresh Big Two round.
+The winner leads the next round after a 15-second intermission. When all seated humans ready, the remaining time is capped at five seconds. A participating roster change resets winner priority for the next deal. Joins during play start as spectators. Seats can change between rounds without revealing the previous occupant's hand.
 
 A future game may instead automatically begin a new hand after a short fixed countdown.
 
@@ -565,7 +562,7 @@ The Room may own bot seat configuration required to prepare a game.
 
 The Game Runtime owns bot gameplay behaviour.
 
-For Big Two, empty required seats may be filled according to Big Two's Room/Game configuration.
+Big Two fills all four seats. The host selects Easy (default), Normal, Hard or Professional before the game. A bot takes over a departing player's hand through the end of the round on explicit leave or reservation expiry. When the last seated human leaves, the runtime ends immediately and remaining spectators return to the waiting Room.
 
 Bot gameplay actions should be validated through the same rule pathway as human gameplay actions where practical.
 
@@ -682,7 +679,7 @@ During `DISCONNECTED_RESERVED`:
 - an active Game Runtime keeps that player's game-specific state;
 - neither Room nor Game treats the disconnect as an explicit leave.
 
-The final connection for a user in a guild starts a 60-second reservation. The pre-game countdown stops while a seated human is disconnected. Reconnection synchronizes the Room from authenticated server state.
+The final connection for a user in a guild starts a 60-second reservation. The pre-game countdown stops while a seated human is disconnected. In Big Two an absent player's turn waits for reconnect or expiry. Reconnection synchronizes the Room and the viewer's own hand from authenticated server state.
 
 ## Current implementation strategy
 
@@ -772,7 +769,6 @@ These are intentionally not required for initial V2:
 
 - seat queue UX/policy;
 - exact post-round Big Two UI;
-- exact bot replacement behaviour after disconnect;
 - room privacy/invites;
 - cross-guild/global room discovery;
 - PostgreSQL schema/ORM/migration design;

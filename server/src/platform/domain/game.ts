@@ -13,11 +13,13 @@ export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
 });
 
 /**
- * The platform only needs to identify the runtime it wraps. Game-specific
- * state and behavior belong to the concrete runtime, not to Room.
+ * Room coordinates seat changes with its runtime. Game-specific state
+ * and behavior belong to the concrete runtime.
  */
 export interface GameRuntime {
   readonly runtimeId: string;
+  readonly intermission?: boolean;
+  onSeatChange?(): void;
   readonly gameId: string;
 }
 

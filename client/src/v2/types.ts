@@ -1,3 +1,4 @@
+import type { BigTwoSnapshot } from "../../../shared/v2BigTwo";
 export type V2RoomStatus = "WAITING" | "IN_PLAY";
 
 export type V2GameDefinitionSnapshot = Readonly<{
@@ -37,6 +38,7 @@ export type V2RoomSnapshot = Readonly<{
   activeGameGameId: string | null;
   startsAt?: number | null;
   serverTime?: number;
+  game?: BigTwoSnapshot;
 }>;
 
 export type V2RoomSummarySnapshot = Readonly<{

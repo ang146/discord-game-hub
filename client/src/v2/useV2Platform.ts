@@ -1,3 +1,4 @@
+import type { BigTwoAction } from "../../../shared/v2BigTwo";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   getV2ErrorMessage,
@@ -27,6 +28,8 @@ export type V2PlatformState = Readonly<{
   isBusy: boolean;
   errorMessage: string | null;
   refreshLobby: () => Promise<void>;
+  play: (action: BigTwoAction) => Promise<void>;
+  setBotLevel: (level: string) => Promise<void>;
   retry: () => void;
   createRoom: (request: V2CreateRoomRequest) => Promise<void>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;
@@ -161,6 +164,13 @@ export function useV2Platform(
     [activeClient, updateRoom],
   );
 
+  async function play(action: BigTwoAction) {
+    const game = state.room?.game;
+    if (!game) return;
+    const { runtimeId, round, turn } = game;
+    await updateRoom(roomId => activeClient.bigTwo({ roomId, runtimeId, round, turn, ...action }));
+  }
+
   useEffect(() => {
     const stopSnapshots = activeClient.subscribe(snapshot => {
       revision.current++;
@@ -216,6 +226,8 @@ export function useV2Platform(
     isBusy: pending > 0,
     errorMessage: state.errorMessage,
     refreshLobby,
+    play,
+    setBotLevel: botLevel => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { botLevel })),
     retry,
     createRoom,
     joinRoom,

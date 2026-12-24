@@ -1,9 +1,10 @@
+import { BigTwoGame } from "../bigTwoGame";
+import { BOT_LEVELS, type BigTwoRequest } from "../../../../shared/v2BigTwo";
 import {
   assertValidGameDefinition,
   BIG_TWO_GAME_DEFINITION,
   Lobby,
   type GameDefinition,
-  type GameRuntime,
   type HumanMemberIdentity,
   type JoinPreference,
   type Room,
@@ -81,7 +82,7 @@ export class PlatformApplication {
   sync({ guildId, userId }: { guildId: string; userId: string }) {
     const lobby = this.lobbiesByGuildId.get(guildId);
     const room = lobby && this.findMemberRoom(lobby, userId);
-    return { lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room) : null };
+    return { lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId) : null };
   }
 
   presenceChanged(
@@ -99,17 +100,30 @@ export class PlatformApplication {
     }
   }
 
+  bigTwo(command: RoomMemberCommand & BigTwoRequest): RoomSnapshot {
+    const room = this.requireRoom(command.guildId, command.roomId);
+    this.requireMember(room, command.userId);
+    if (!(room.activeGame instanceof BigTwoGame) || !room.activeGame.act(command.userId, command)) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Illegal or stale game action");
+    }
+    return this.changed(command.guildId, room, command.userId);
+  }
+
   // One wake-up per Room. Only Room and Runtime decide which deadline applies.
-  private changed(guildId: string, room: Room): RoomSnapshot {
+  private changed(guildId: string, room: Room, viewerId?: string): RoomSnapshot {
     clearTimeout(this.timers.get(room));
     this.timers.delete(room);
-    room.updateCountdown(Date.now(), this.createRuntime !== undefined && room.selectedGame.gameId === BIG_TWO_GAME_DEFINITION.gameId);
-    const deadline = room.startsAt;
+    if (room.activeGame && !room.seatedMembers.length) room.endGame();
+    room.updateCountdown(Date.now(), room.selectedGame.gameId === BIG_TWO_GAME_DEFINITION.gameId);
+    const deadline = room.activeGame instanceof BigTwoGame ? room.activeGame.deadline : room.startsAt;
     if (deadline !== null && !room.isEmpty) {
       const timer = setTimeout(() => {
         if (this.timers.get(room) !== timer) return;
-        if (this.createRuntime && room.startsAt !== null && Date.now() >= room.startsAt && room.canStart()) {
-          room.activateGame(this.createRuntime(room));
+        if (room.activeGame instanceof BigTwoGame) {
+          room.activeGame.advance();
+        } else if (room.startsAt !== null && Date.now() >= room.startsAt && room.canStart()) {
+          const botLevel = BOT_LEVELS.find(level => level === room.preGameConfiguration.botLevel) ?? "easy";
+          room.activateGame(new BigTwoGame(room, { botLevel }));
         }
         this.changed(guildId, room);
       }, Math.max(0, deadline - Date.now()));
@@ -117,13 +131,12 @@ export class PlatformApplication {
       this.timers.set(room, timer);
     }
     for (const listener of this.listeners) listener(guildId);
-    return toRoomSnapshot(room);
+    return toRoomSnapshot(room, viewerId);
   }
 
   constructor(
     gameDefinitions: readonly GameDefinition[] = [BIG_TWO_GAME_DEFINITION],
     private readonly defaultGameId: string = BIG_TWO_GAME_DEFINITION.gameId,
-    private readonly createRuntime?: (room: Room) => GameRuntime,
   ) {
     for (const game of gameDefinitions) {
       assertValidGameDefinition(game);
@@ -159,7 +172,7 @@ export class PlatformApplication {
       creator: toMemberIdentity(command),
       selectedGame,
     });
-    return this.changed(command.guildId, room);
+    return this.changed(command.guildId, room, command.userId);
   }
 
   listRooms(command: Readonly<{ guildId: string }>): LobbySnapshot {
@@ -174,7 +187,7 @@ export class PlatformApplication {
   getRoom(command: Readonly<{ guildId: string; roomId: string; userId?: string }>): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
     if (command.userId !== undefined) this.requireMember(room, command.userId);
-    return toRoomSnapshot(room);
+    return toRoomSnapshot(room, command.userId);
   }
 
   joinRoom(command: JoinRoomCommand): RoomSnapshot {
@@ -191,7 +204,7 @@ export class PlatformApplication {
       toMemberIdentity(command),
       command.preference,
     );
-    return this.changed(command.guildId, this.requireRoom(command.guildId, command.roomId));
+    return this.changed(command.guildId, this.requireRoom(command.guildId, command.roomId), command.userId);
   }
 
   leaveRoom(command: RoomMemberCommand): LeaveRoomResult {
@@ -199,10 +212,10 @@ export class PlatformApplication {
     const room = this.requireRoom(command.guildId, command.roomId);
     this.requireMember(room, command.userId);
 
-    if (room.status === "IN_PLAY") {
+    if (room.activeGame && !room.activeGame.onSeatChange) {
       throw new PlatformApplicationError(
         "INVALID_OPERATION",
-        "Cannot explicitly leave a Room while its Game Runtime is active",
+        "This runtime does not support changing the roster",
       );
     }
 
@@ -219,6 +232,9 @@ export class PlatformApplication {
   takeSeat(command: RoomMemberCommand): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
     const member = this.requireMember(room, command.userId);
+    if (room.activeGame && !room.activeGame.intermission) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Seats are locked during play");
+    }
     if (member.role === "SEATED_PLAYER") {
       throw new PlatformApplicationError("INVALID_OPERATION", "User is already seated");
     }
@@ -227,18 +243,21 @@ export class PlatformApplication {
     }
 
     room.takeAvailableSeat(command.userId);
-    return this.changed(command.guildId, room);
+    return this.changed(command.guildId, room, command.userId);
   }
 
   becomeSpectator(command: RoomMemberCommand): RoomSnapshot {
     const room = this.requireRoom(command.guildId, command.roomId);
     const member = this.requireMember(room, command.userId);
+    if (room.activeGame && !room.activeGame.intermission) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Seats are locked during play");
+    }
     if (member.role === "SPECTATOR") {
       throw new PlatformApplicationError("INVALID_OPERATION", "User is already a spectator");
     }
 
     room.moveToSpectator(command.userId);
-    return this.changed(command.guildId, room);
+    return this.changed(command.guildId, room, command.userId);
   }
 
   setReady(command: SetReadyCommand): RoomSnapshot {
@@ -247,7 +266,7 @@ export class PlatformApplication {
       throw new PlatformApplicationError("INVALID_OPERATION", "Only seated players may ready before start");
     }
     room.setReady(command.userId, command.ready);
-    return this.changed(command.guildId, room);
+    return this.changed(command.guildId, room, command.userId);
   }
 
   transferHost(command: TransferHostCommand): RoomSnapshot {
@@ -256,7 +275,7 @@ export class PlatformApplication {
     this.requireMember(room, command.newHostUserId);
 
     room.transferHost(command.userId, command.newHostUserId);
-    return this.changed(command.guildId, room);
+    return this.changed(command.guildId, room, command.userId);
   }
 
   changeSelectedGame(command: ChangeSelectedGameCommand): RoomSnapshot {
@@ -266,7 +285,7 @@ export class PlatformApplication {
     const game = this.resolveGame(command.gameId);
 
     room.selectGame(command.userId, game);
-    return this.changed(command.guildId, room);
+    return this.changed(command.guildId, room, command.userId);
   }
 
   updatePreGameConfig(command: UpdatePreGameConfigCommand): RoomSnapshot {
@@ -274,9 +293,14 @@ export class PlatformApplication {
     this.requireHost(room, command.userId);
     if (room.activeGame) throw new PlatformApplicationError("INVALID_OPERATION", "Game in progress");
     const configuration = cloneJsonObject(command.configuration);
+    if (room.selectedGame.gameId === "big-two" &&
+        (configuration.botsEnabled !== undefined ||
+         (configuration.botLevel !== undefined && !BOT_LEVELS.some(level => level === configuration.botLevel)))) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Invalid bot setting");
+    }
 
     room.updatePreGameConfiguration(command.userId, configuration);
-    return this.changed(command.guildId, room);
+    return this.changed(command.guildId, room, command.userId);
   }
 
   private resolveLobby(guildId: string): Lobby {

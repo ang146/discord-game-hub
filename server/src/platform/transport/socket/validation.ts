@@ -1,3 +1,5 @@
+import { RANKS, SUITS, type Card } from "../../../../../shared/types";
+import type { BigTwoRequest } from "../../../../../shared/v2BigTwo";
 import type { JsonObject, JsonValue } from "../../application";
 import type {
   ChangeSelectedGameRequest,
@@ -219,4 +221,32 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   }
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
+}
+
+export function parseBigTwoRequest(payload: unknown): BigTwoRequest {
+  const request = requireObject(payload);
+  const { action, round, turn, cards } = request;
+  requireExactKeys(request, ["roomId", "runtimeId", "round", "turn", "action",
+    ...(action === "play" ? ["cards"] : [])]);
+  if (typeof round !== "number" || typeof turn !== "number" ||
+      !Number.isSafeInteger(round) || !Number.isSafeInteger(turn)) {
+    throw new TransportPayloadValidationError("Invalid round or turn");
+  }
+  const target = {
+    roomId: requireNonEmptyString(request, "roomId"),
+    runtimeId: requireNonEmptyString(request, "runtimeId"), round, turn,
+  };
+  if (action === "next" || action === "pass") return { ...target, action };
+  if (action !== "play" || !Array.isArray(cards) || ![1, 2, 3, 5].includes(cards.length)) {
+    throw new TransportPayloadValidationError("Invalid Big Two action");
+  }
+  const parsed = Array.from(cards, value => {
+    const card = requireObject(value);
+    requireExactKeys(card, ["rank", "suit"]);
+    const rank = RANKS.find(r => r === card.rank);
+    const suit = SUITS.find(s => s === card.suit);
+    if (!rank || !suit) throw new TransportPayloadValidationError("Invalid card");
+    return { rank, suit } satisfies Card;
+  });
+  return { ...target, action, cards: parsed };
 }

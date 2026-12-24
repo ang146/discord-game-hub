@@ -500,7 +500,7 @@ describe("Room application commands", () => {
     expect(result.room?.status).toBe("WAITING");
   });
 
-  test("explicit leave during IN_PLAY is rejected without mutating Room or runtime state", () => {
+  test("an unknown runtime without leave support rejects leave without mutating its state", () => {
     const application = new PlatformApplication();
     createRoom(application);
     application.setReady({

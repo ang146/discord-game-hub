@@ -1,0 +1,183 @@
+import { randomUUID } from "node:crypto";
+import { validatePlay } from "../../../shared/cardLogic";
+import type { BotLevel, Card, PlayedTurn, Player } from "../../../shared/types";
+import type { BigTwoRequest, BigTwoSnapshot } from "../../../shared/v2BigTwo";
+import { calcBotMove, type BotMove } from "../botLogic";
+import { deal } from "../deal";
+import type { GameRuntime, Room } from "./domain";
+
+const names = ["Bot Alice", "Bot Bob", "Bot Carol", "Bot Dave"];
+
+export class BigTwoGame implements GameRuntime {
+  readonly gameId = "big-two";
+  readonly runtimeId = randomUUID();
+  private hands: Card[][] = [];
+  private history: PlayedTurn[] = [];
+  private lastPlayedBy: string | null = null;
+  private current = 0;
+  private passes = 0;
+  private free = false;
+  private first = true;
+  private round = 0;
+  private turn = 0;
+  private winner: Player | null = null;
+  private readonly ready = new Set<string>();
+  private rosterChanged = false;
+  private nextRoundAt: number | null = null;
+  private botAt: number | null = null;
+
+  constructor(
+    private readonly room: Room,
+    readonly settings: Readonly<{ botLevel: BotLevel }>,
+  ) {
+    this.startRound();
+  }
+
+  // Hands follow physical seats. A vacancy during play changes the controller only.
+  private get players(): Player[] {
+    return this.room.seats.map(({ memberId }, index) => {
+      if (memberId !== null) {
+        const member = this.room.getMember(memberId)!;
+        return { type: "human", userId: memberId, displayName: member.displayName,
+          ...(member.avatarUrl && { avatarUrl: member.avatarUrl }), isReady: this.ready.has(memberId) };
+      }
+      const botId = "bot-" + index;
+      return { type: "bot", botId, userId: botId, displayName: names[index],
+        level: this.settings.botLevel, isReady: true };
+    });
+  }
+
+  get intermission(): boolean {
+    return this.winner !== null;
+  }
+
+  get deadline(): number | null {
+    return this.nextRoundAt ?? this.botAt;
+  }
+
+  private startRound(): void {
+    const players = this.players;
+    const cards = deal(players);
+    this.hands = players.map(player => cards.get(player.userId)!);
+    const continuing = this.winner && !this.rosterChanged;
+    this.current = continuing
+      ? players.findIndex(player => player.userId === this.winner?.userId)
+      : this.hands.findIndex(hand => hand.some(c => c.rank === "3" && c.suit === "♦"));
+    this.first = !continuing;
+    this.free = !!continuing;
+    this.history = [];
+    this.lastPlayedBy = null;
+    this.passes = this.turn = 0;
+    this.round++;
+    this.ready.clear();
+    this.winner = null;
+    this.rosterChanged = false;
+    this.nextRoundAt = null;
+    this.scheduleBot();
+  }
+
+  private scheduleBot(): void {
+    this.botAt = !this.intermission && this.players[this.current].type === "bot"
+      ? Date.now() + 1_200 : null;
+  }
+
+  onSeatChange(): void {
+    this.rosterChanged = true;
+    if (this.intermission) {
+      this.ready.clear();
+    } else if (this.botAt === null) {
+      this.scheduleBot();
+    }
+  }
+
+  private get previous(): Card[] | null {
+    return this.free ? null : this.history.at(-1)?.cards ?? null;
+  }
+
+  private counts() {
+    return this.players.map(({ userId }, i) => ({ userId, count: this.hands[i].length }));
+  }
+
+  act(userId: string, request: BigTwoRequest): boolean {
+    if (request.runtimeId !== this.runtimeId || request.round !== this.round ||
+        request.turn !== this.turn) return false;
+    const member = this.room.getMember(userId);
+    if (member?.role !== "SEATED_PLAYER" || this.room.isDisconnected(userId)) return false;
+    if (request.action === "next") {
+      if (this.nextRoundAt === null) return false;
+      this.ready.add(userId);
+      if (this.room.seatedMembers.every(m => this.ready.has(m.memberId))) {
+        this.nextRoundAt = Math.min(this.nextRoundAt, Date.now() + 5_000);
+      }
+      return true;
+    }
+    if (this.intermission || member.seatNumber !== this.current + 1) return false;
+    return this.move(request);
+  }
+
+  private move(move: BotMove): boolean {
+    const player = this.players[this.current];
+    if (move.action === "pass") {
+      if (!this.previous) return false;
+      this.free = ++this.passes === this.hands.length - 1;
+    } else {
+      const remaining = [...this.hands[this.current]];
+      const cards: Card[] = [];
+      for (const card of move.cards) {
+        const index = remaining.findIndex(c => c.rank === card.rank && c.suit === card.suit);
+        if (index < 0) return false;
+        cards.push(...remaining.splice(index, 1));
+      }
+      if (!validatePlay(cards, this.previous, this.first).valid) return false;
+      this.hands[this.current] = remaining;
+      this.lastPlayedBy = player.displayName;
+      this.history.push({ userId: player.userId, cards });
+      this.passes = 0;
+      this.first = this.free = false;
+      if (!remaining.length) {
+        this.winner = player;
+        this.nextRoundAt = Date.now() + 15_000;
+      }
+    }
+    this.turn++;
+    if (!this.winner) this.current = (this.current + 1) % this.hands.length;
+    this.scheduleBot();
+    return true;
+  }
+
+  /** Called only by the application's deadline scheduler. */
+  advance(): void {
+    if (this.deadline === null || Date.now() < this.deadline) return;
+    if (this.intermission) return this.startRound();
+    const player = this.players[this.current];
+    if (player.type !== "bot") return;
+    const hand = this.hands[this.current];
+    const move = calcBotMove({
+      hand, lastPlayed: this.previous, isFirstTurn: this.first,
+      level: player.level, opponentCounts: this.counts(), centerPile: this.history,
+    });
+    if (!this.move(move)) {
+      // A rejected strategy suggestion must never stall the table.
+      const lead = this.first ? hand.find(c => c.rank === "3" && c.suit === "♦")! : hand[0];
+      this.move(this.previous ? { action: "pass" } : { action: "play", cards: [lead] });
+    }
+  }
+
+  snapshot(userId: string): BigTwoSnapshot {
+    const players = this.players;
+    const seat = this.room.getMember(userId)?.seatNumber;
+    return {
+      runtimeId: this.runtimeId, round: this.round, turn: this.turn,
+      phase: this.intermission ? "POST_ROUND" : "PLAYING",
+      players, currentTurn: players[this.current].userId,
+      playerCardCounts: this.counts(), centerPile: structuredClone(this.history),
+      lastPlayedBy: this.lastPlayedBy,
+      passedUserIds: Array.from({ length: this.passes }, (_, i) =>
+        players[(this.current + players.length - 1 - i) % players.length].userId),
+      freeTurn: this.free, firstTurn: this.first,
+      hand: seat && !this.intermission ? structuredClone(this.hands[seat - 1]) : [],
+      winner: this.winner?.displayName ?? null,
+      nextReady: [...this.ready], nextRoundAt: this.nextRoundAt,
+    };
+  }
+}

@@ -1,3 +1,5 @@
+import { BigTwoGame } from "../bigTwoGame";
+import type { BigTwoSnapshot } from "../../../../shared/v2BigTwo";
 import type { GameDefinition, Lobby, Room, RoomMember, RoomStatus } from "../domain";
 
 export type JsonPrimitive = string | number | boolean | null;
@@ -41,6 +43,7 @@ export type RoomSnapshot = Readonly<{
   activeGameGameId: string | null;
   startsAt?: number | null;
   serverTime?: number;
+  game?: BigTwoSnapshot;
 }>;
 
 export type RoomSummarySnapshot = Readonly<{
@@ -62,7 +65,7 @@ export type LobbySnapshot = Readonly<{
   rooms: readonly RoomSummarySnapshot[];
 }>;
 
-export function toRoomSnapshot(room: Room): RoomSnapshot {
+export function toRoomSnapshot(room: Room, viewerId?: string): RoomSnapshot {
   const members = [...room.members]
     .sort((a, b) => a.joinedOrder - b.joinedOrder)
     .map((member) => toMemberSnapshot(room, member));
@@ -88,6 +91,8 @@ export function toRoomSnapshot(room: Room): RoomSnapshot {
     activeGameGameId: room.activeGame?.gameId ?? null,
     startsAt: room.startsAt,
     serverTime: Date.now(),
+    ...(viewerId && room.getMember(viewerId) && room.activeGame instanceof BigTwoGame
+      ? { game: room.activeGame.snapshot(viewerId) } : {}),
   };
 }
 

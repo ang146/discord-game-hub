@@ -143,8 +143,9 @@ Gameplay controlled by that Game Runtime
 
 To return to the Lobby, a user leaves the Room.
 
-A user belongs to only one Room at a time within the current guild. Their last connection closing reserves their seat and host role for 60 seconds.
+A user belongs to only one Room at a time within the current guild. Their last connection closing reserves their seat, hand and host role for 60 seconds.
 
+Big Two fills empty seats with bots and supports one to four seated humans. During play, a bot finishes the round for a player who leaves or whose reservation expires. The last seated human leaving ends the game immediately. Spectators can take a seat between rounds. The intermission lasts 15 seconds, shortened to at most five seconds when all seated humans are ready.
 
 ## Initial V2 scope
 
