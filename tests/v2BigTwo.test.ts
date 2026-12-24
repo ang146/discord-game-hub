@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PlatformApplication } from "../server/src/platform/application";
 import { PlayerPresenceManager } from "../server/src/platform/application/playerPresenceManager";
 import { calcBotMove } from "../server/src/botLogic";
+import * as botSearch from "../server/src/botSearch";
 import { validatePlay } from "../shared/cardLogic";
 import type { BigTwoSnapshot } from "../shared/v2BigTwo";
 
@@ -177,6 +178,30 @@ test.each(["easy", "normal", "hard", "professional"])("%s bots finish a legal ro
   expect(app.getRoom(host).game).toMatchObject({
     runtimeId: game.runtimeId, round: 2, currentTurn: end.currentTurn, freeTurn: true, firstTurn: false,
   });
+});
+
+test.each(["leave", "dispose"])("Professional receives only public state and its own hand, cancels on %s", stop => {
+  app.updatePreGameConfig({ ...host, configuration: { botLevel: "professional" } });
+  const random = vi.spyOn(Math, "random").mockImplementation(botSearch.seededRandom(243));
+  const search = vi.spyOn(botSearch, "search");
+  try {
+    const game = start();
+    expect(game.currentTurn).toBe("bot-1");
+    const [ctx] = search.mock.calls[0];
+    expect(ctx).toEqual({
+      level: "professional", actorSeat: 1, passes: 0, isFirstTurn: true,
+      turnOrder: game.playerCardCounts, centerPile: [], lastPlayed: null, hand: expect.any(Array),
+    });
+    expect(ctx.hand).toHaveLength(13);
+    for (const card of game.hand) expect(ctx.hand).not.toContainEqual(card);
+    expect(search.mock.results[0].value).not.toBeNull();
+    if (stop === "leave") app.leaveRoom(host);
+    else app.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    search.mockRestore();
+    random.mockRestore();
+  }
 });
 
 test("only the last connection reserves a seat, expiry transfers host and a bot inherits the hand", () => {

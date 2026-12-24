@@ -181,6 +181,12 @@ describe("whole-hand planning", () => {
     expect(validatePlay(ctx.hand.filter(c => !move.cards.includes(c)), null, false).valid).toBe(true);
   });
 
+  test.each(["normal", "hard"] as const)("%s can split a pair without adding a turn", level => {
+    const ctx = context(level, cards("6♣", "6♥", "4♠"), cards("5♥"));
+    ctx.turnOrder[1].count = 7;
+    expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("6♣") });
+  });
+
   test.each(["normal", "hard"] as const)("%s passes to keep an intact straight", level => {
     const ctx = context(level, cards("4♣", "5♥", "6♠", "7♦", "8♣"), cards("7♥"));
     ctx.turnOrder[1].count = 7;

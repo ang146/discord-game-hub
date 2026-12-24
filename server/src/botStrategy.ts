@@ -3,7 +3,7 @@ import { combinations, compareCombo, isError, parseCombo, sortCards, STRAIGHT_WI
 import { RANKS, SUITS, type Card } from "../../shared/types";
 import { beatProbability, opponents, strength, unknownCards, type BotContext, type BotMove } from "./botModel";
 
-type Group = { mask: number; cards: Card[]; combo: ParsedCombo };
+type Group = { mask: number; cards: Card[]; combo: ParsedCombo; high: number };
 
 function byRank(cards: Card[]) {
   return RANKS.map(rank => cards.filter(c => c.rank === rank));
@@ -21,7 +21,7 @@ export function planHand(hand: Card[]) {
     if (seen.has(mask)) return;
     seen.add(mask);
     const combo = parseCombo(cards);
-    if (!isError(combo)) groups.push({ mask, cards, combo });
+    if (!isError(combo)) groups.push({ mask, cards, combo, high: Math.max(...cards.map(strength)) });
   }
   for (const c of sorted) add([c]);
   for (const rank of ranks) {
@@ -110,8 +110,7 @@ function strongestPossible(unseen: Card[], size: number): ParsedCombo | undefine
   return best;
 }
 
-export function rankedMoves(ctx: BotContext): BotMove[] {
-  const plan = planHand(ctx.hand);
+export function rankedMoves(ctx: BotContext, plan = planHand(ctx.hand)): BotMove[] {
   const previous = ctx.lastPlayed?.length ? parseCombo(ctx.lastPlayed) : null;
   const hard = ctx.level !== "normal";
   const others = opponents(ctx);
@@ -123,15 +122,14 @@ export function rankedMoves(ctx: BotContext): BotMove[] {
   const turns = plan.turns(plan.full);
   const choices: { move: BotMove; score: number; group?: Group }[] = [];
   for (const group of plan.groups) {
-    const { cards, mask, combo } = group;
+    const { cards, mask, combo, high } = group;
     if (ctx.isFirstTurn && !cards.some(c => c.rank === "3" && c.suit === "♦")) continue;
     if (previous && (isError(previous) || (compareCombo(combo, previous) ?? 0) <= 0)) continue;
     const left = plan.turns(plan.full ^ mask);
     const size = cards.length;
-    const high = Math.max(...cards.map(strength));
     // Prefer one fewer turn over small differences in strength. A costly
     // split can be worse than passing if the lead isn't ours.
-    let score = (turns - left) * 100 + size * 7 - high * 0.6;
+    let score = (turns - left) * 45 + size * 7 - high * 0.6;
     if (hard) {
       if (!strongest.has(size)) {
         strongest.set(size, others.some(o => o.count >= size) ? strongestPossible(unseen, size) : undefined);
@@ -139,7 +137,11 @@ export function rankedMoves(ctx: BotContext): BotMove[] {
       const best = strongest.get(size);
       const control = !best || (compareCombo(best, combo) ?? 0) <= 0;
       if (control && left === 1) score += 1000;
-      else if (control && previous) score += 36;
+      else if (control && previous && leader && leader.count <= 2) score += 25;
+      // Save a guaranteed entry while shedding weaker cards. With only one
+      // play left after this one, prefer a strong response to regain the lead.
+      else if (control && size === 1) score -= 10;
+      if (left === 1 && previous && size === 1 && high >= 44 && leader && leader.count <= 3) score += 21;
       if (next.count === 1 && size === 1) {
         // A pass with two earlier passes hands the lead directly back.
         score -= 180 * beatProbability(unseen, cards[0], 1);
@@ -147,14 +149,17 @@ export function rankedMoves(ctx: BotContext): BotMove[] {
       } else if (next.count === size && size <= 3 && !control) {
         score -= 35;
       }
-      if (leader && leader.count <= 2 && control) score += 55;
+      if (leader?.count === 1 && control) score += 55;
       if (others.some(o => o.count === 1) && size === 1 && !control) score += high * 0.85;
+      if (!previous && next.count > 1 && size === 1 && high < 24) score += 16;
     }
     choices.push({ move: { action: "play", cards }, score, group });
   }
   if (previous) {
     const urgent = hard && (leader?.count === 1 || (next.count === 1 && ctx.lastPlayed!.length === 1));
-    choices.push({ move: { action: "pass" }, score: urgent ? -500 : 0 });
+    // Splitting a pair for a single can keep us in the trick without
+    // increasing our remaining turn count. Don't concede that tempo for free.
+    choices.push({ move: { action: "pass" }, score: urgent ? -500 : -35 });
   }
   choices.sort((a, b) => b.score - a.score ||
     (a.group && b.group ? compareCombo(a.group.combo, b.group.combo) ?? 0 : 0));
