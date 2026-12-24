@@ -1,7 +1,7 @@
-import type { BotLevel, Card, GameTurnState, Player } from "./types";
+import type { Card, GameTurnState, Player } from "./types";
 
 export const BIG_TWO_GAME_ID = "big-two";
-export const BOT_LEVELS: readonly BotLevel[] = ["easy", "normal", "hard", "professional"];
+export { BOT_LEVELS } from "./types";
 
 export type BigTwoAction =
   | { action: "play"; cards: Card[] }

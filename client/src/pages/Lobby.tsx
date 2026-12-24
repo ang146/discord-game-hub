@@ -8,7 +8,7 @@ import { StatusBar } from '../components/StatusBar';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { HostBadge } from '../components/HostBadge';
 import { BigTwoGame } from './BigTwoGame';
-import { GAMES, type HumanPlayer } from '../types';
+import { GAMES, isBotLevel, type HumanPlayer } from '../types';
 import styles from '../styles/Lobby.module.css';
 
 type Props = {
@@ -61,7 +61,7 @@ export function LobbyPage({ sdk, userId, displayName, avatarUrl, instanceId }: P
   const selectedGame = roomState?.selectedGame ?? 'big-two';
   const hostUserId   = roomState?.hostUserId   ?? '';
   const botsEnabled  = roomState?.botsEnabled  ?? true;
-  const botLevel     = roomState?.botLevel     ?? 'easy';
+  const botLevel     = isBotLevel(roomState?.botLevel) ? roomState.botLevel : 'easy';
   const gameInfo     = GAMES.find(g => g.id === selectedGame)!;
   const maxPlayers   = gameInfo.maxPlayers;
 

@@ -112,12 +112,11 @@ function strongestPossible(unseen: Card[], size: number): ParsedCombo | undefine
 
 export function rankedMoves(ctx: BotContext, plan = planHand(ctx.hand)): BotMove[] {
   const previous = ctx.lastPlayed?.length ? parseCombo(ctx.lastPlayed) : null;
-  const hard = ctx.level !== "normal";
   const others = opponents(ctx);
   const next = others[0];
   // No reliance on a previous occupant's ID after a takeover.
   const leader = previous ? others[others.length - 1 - ctx.passes] : undefined;
-  const unseen = hard ? unknownCards(ctx) : [];
+  const unseen = unknownCards(ctx);
   const strongest = new Map<number, ParsedCombo | undefined>();
   const turns = plan.turns(plan.full);
   const choices: { move: BotMove; score: number; group?: Group }[] = [];
@@ -130,33 +129,31 @@ export function rankedMoves(ctx: BotContext, plan = planHand(ctx.hand)): BotMove
     // Prefer one fewer turn over small differences in strength. A costly
     // split can be worse than passing if the lead isn't ours.
     let score = (turns - left) * 45 + size * 7 - high * 0.6;
-    if (hard) {
-      if (!strongest.has(size)) {
-        strongest.set(size, others.some(o => o.count >= size) ? strongestPossible(unseen, size) : undefined);
-      }
-      const best = strongest.get(size);
-      const control = !best || (compareCombo(best, combo) ?? 0) <= 0;
-      if (control && left === 1) score += 1000;
-      else if (control && previous && leader && leader.count <= 2) score += 25;
-      // Save a guaranteed entry while shedding weaker cards. With only one
-      // play left after this one, prefer a strong response to regain the lead.
-      else if (control && size === 1) score -= 10;
-      if (left === 1 && previous && size === 1 && high >= 44 && leader && leader.count <= 3) score += 21;
-      if (next.count === 1 && size === 1) {
-        // A pass with two earlier passes hands the lead directly back.
-        score -= 180 * beatProbability(unseen, cards[0], 1);
-        if (!previous) score -= 105;
-      } else if (next.count === size && size <= 3 && !control) {
-        score -= 35;
-      }
-      if (leader?.count === 1 && control) score += 55;
-      if (others.some(o => o.count === 1) && size === 1 && !control) score += high * 0.85;
-      if (!previous && next.count > 1 && size === 1 && high < 24) score += 16;
+    if (!strongest.has(size)) {
+      strongest.set(size, others.some(o => o.count >= size) ? strongestPossible(unseen, size) : undefined);
     }
+    const best = strongest.get(size);
+    const control = !best || (compareCombo(best, combo) ?? 0) <= 0;
+    if (control && left === 1) score += 1000;
+    else if (control && previous && leader && leader.count <= 2) score += 25;
+    // Save a guaranteed entry while shedding weaker cards. With only one
+    // play left after this one, prefer a strong response to regain the lead.
+    else if (control && size === 1) score -= 10;
+    if (left === 1 && previous && size === 1 && high >= 44 && leader && leader.count <= 3) score += 21;
+    if (next.count === 1 && size === 1) {
+      // A pass with two earlier passes hands the lead directly back.
+      score -= 180 * beatProbability(unseen, cards[0], 1);
+      if (!previous) score -= 105;
+    } else if (next.count === size && size <= 3 && !control) {
+      score -= 35;
+    }
+    if (leader?.count === 1 && control) score += 55;
+    if (others.some(o => o.count === 1) && size === 1 && !control) score += high * 0.85;
+    if (!previous && next.count > 1 && size === 1 && high < 24) score += 16;
     choices.push({ move: { action: "play", cards }, score, group });
   }
   if (previous) {
-    const urgent = hard && (leader?.count === 1 || (next.count === 1 && ctx.lastPlayed!.length === 1));
+    const urgent = leader?.count === 1 || (next.count === 1 && ctx.lastPlayed!.length === 1);
     // Splitting a pair for a single can keep us in the trick without
     // increasing our remaining turn count. Don't concede that tempo for free.
     choices.push({ move: { action: "pass" }, score: urgent ? -500 : -35 });

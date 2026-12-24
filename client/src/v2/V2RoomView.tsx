@@ -1,5 +1,6 @@
 import { V2Avatar } from "./V2Avatar";
 import { BOT_LEVELS, type BigTwoAction } from "../../../shared/v2BigTwo";
+import { isBotLevel, type BotLevel } from "../../../shared/types";
 import { Countdown, V2BigTwo } from "./V2BigTwo";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -12,7 +13,7 @@ type Props = Readonly<{
   userId: string;
   isBusy: boolean;
   onPlay: (action: BigTwoAction) => Promise<void>;
-  onSetBotLevel: (level: string) => Promise<void>;
+  onSetBotLevel: (level: BotLevel) => Promise<void>;
   onLeave: () => Promise<void>;
   onTakeSeat: (seatNumber?: number) => Promise<void>;
   onBecomeSpectator: () => Promise<void>;
@@ -142,10 +143,15 @@ export function V2RoomView({
               </dl>
               <label className={styles.fieldLabel}>
                 Bot difficulty
-                <select value={String(room.preGameConfiguration.botLevel ?? "easy")}
+                <select value={isBotLevel(room.preGameConfiguration.botLevel) ? room.preGameConfiguration.botLevel : "easy"}
                   disabled={isBusy || !isHost || room.status !== "WAITING"}
-                  onChange={event => void onSetBotLevel(event.target.value)}>
-                  {BOT_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}
+                  onChange={event => {
+                    const level = event.target.value;
+                    if (isBotLevel(level)) void onSetBotLevel(level);
+                  }}>
+                  {BOT_LEVELS.map(level => (
+                    <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>
+                  ))}
                 </select>
               </label>
               {isHost && otherMembers.length > 0 && (

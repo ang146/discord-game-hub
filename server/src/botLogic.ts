@@ -23,9 +23,8 @@ export function calcBotMove(ctx: BotContext): BotMove {
     case "easy":
       return easyMove(ctx);
     case "normal":
-    case "hard":
       return rankedMoves(ctx)[0];
-    case "professional": {
+    case "hard": {
       const simulation = search(ctx);
       if (!simulation) return rankedMoves(ctx)[0];
       while (simulation.step()) { /* complete the fixed sample budget */ }

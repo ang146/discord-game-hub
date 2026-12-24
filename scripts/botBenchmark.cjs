@@ -25,7 +25,7 @@ const [n = "10", start = "1", ...filters] = process.argv.slice(2);
 const deals = Number(n);
 const seed = Number(start);
 assert(Number.isSafeInteger(deals) && deals > 0 && Number.isSafeInteger(seed));
-const players = BOT_LEVELS.map((_, i) => ({ userId: String(i) }));
+const players = Array.from({ length: 4 }, (_, i) => ({ userId: String(i) }));
 function fixture(index) {
   const original = Math.random;
   try {
@@ -50,7 +50,7 @@ async function profile() {
   const setup = [], batches = [], total = [];
   for (const initial of hands) {
     const actorSeat = initial.findIndex(hand => hand.some(c => key(c) === "3♦"));
-    const ctx = { hand: initial[actorSeat], lastPlayed: null, isFirstTurn: true, level: "professional",
+    const ctx = { hand: initial[actorSeat], lastPlayed: null, isFirstTurn: true, level: "hard",
       actorSeat, passes: 0, turnOrder: players.map(p => ({ ...p, count: 13 })), centerPile: [] };
     const start = performance.now();
     const simulation = search(ctx);
@@ -119,25 +119,45 @@ function round(initial, seats) {
   throw new Error("Round stalled");
 }
 
-const matches = { mixed: BOT_LEVELS };
+// Each level occupies the extra seat equally often. Include both adjacent
+// and opposite duplicates, and balance the direction of play.
+function permutations(values) {
+  if (!values.length) return [[]];
+  return [...new Set(values)].flatMap(first => {
+    const rest = values.slice();
+    rest.splice(rest.indexOf(first), 1);
+    return permutations(rest).map(row => [first, ...row]);
+  });
+}
+function alternating(a, b) {
+  return [[a, b, a, b], [b, a, b, a]];
+}
+const matches = { mixed: BOT_LEVELS.flatMap(level => permutations([...BOT_LEVELS, level])) };
+// Preserve the historical pre-010 policy as a comparison, by strategy lineage.
+const historical = { easy: "easy", normal: "hard", hard: "professional" };
 for (const [i, level] of BOT_LEVELS.entries()) {
-  if (i) matches[level] = [BOT_LEVELS[i - 1], level, BOT_LEVELS[i - 1], level];
-  matches["old-" + level] = ["old-" + level, level, "old-" + level, level];
+  if (i) matches[level] = alternating(BOT_LEVELS[i - 1], level);
+  matches["old-" + level] = alternating("old-" + historical[level], level);
 }
 console.log({ seed, deals, samples: SAMPLES });
 for (const name of filters.length ? filters : Object.keys(matches)) {
-  const lineup = matches[name];
-  assert(Array.isArray(lineup));
-  const labels = [...new Set(lineup)];
-  // Alternating pairs have just two distinct rotations.
-  const rotations = labels.length;
+  const lineups = matches[name];
+  assert(Array.isArray(lineups));
+  const labels = [...new Set(lineups.flat())];
+  const rotations = lineups.length;
+  for (const lineup of lineups) assert.equal(lineup.length, players.length);
+  for (const label of labels) {
+    for (const seat of players.keys()) {
+      assert.equal(lineups.filter(row => row[seat] === label).length, rotations / labels.length);
+    }
+  }
   const wins = Object.fromEntries(labels.map(l => [l, 0]));
   const shares = Object.fromEntries(labels.map(l => [l, []]));
   let actions = 0;
   for (const initial of hands) {
     const winners = [];
-    for (let r = 0; r < rotations; r++) {
-      const { winner, actions: turns } = round(initial, lineup.slice(r).concat(lineup.slice(0, r)));
+    for (const lineup of lineups) {
+      const { winner, actions: turns } = round(initial, lineup);
       wins[winner]++;
       winners.push(winner);
       actions += turns;
@@ -149,7 +169,7 @@ for (const name of filters.length ? filters : Object.keys(matches)) {
   const results = labels.map(label => {
     const mean = wins[label] / rounds;
     const variance = shares[label].reduce((s, x) => s + (x - mean) ** 2, 0) / (deals - 1);
-    return [label, wins[label], (mean * 100).toFixed(1), (196 * Math.sqrt(variance / deals)).toFixed(1)];
+    return [label, wins[label], (mean * 100).toFixed(1), deals > 1 ? (196 * Math.sqrt(variance / deals)).toFixed(1) : null];
   });
   console.log(JSON.stringify({ name, rounds, actions, results }));
 }

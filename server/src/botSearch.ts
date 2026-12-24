@@ -73,7 +73,7 @@ export function rollout(plans: Plan[], actor: number, passes: number, previous: 
   throw new Error("Big Two rollout failed to progress");
 }
 
-// Keep different shapes and the strongest response alongside Hard's top plans.
+// Keep different shapes and the strongest response alongside Normal's top plans.
 // Pass is always evaluated when legal. The first candidate wins ties.
 function candidates(ranked: BotMove[]) {
   const result = new Set(ranked.slice(0, 6));

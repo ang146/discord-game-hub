@@ -306,6 +306,19 @@ describe("V2 Socket.IO payload validation", () => {
     expect(updateConfig).not.toHaveBeenCalled();
   });
 
+  test("a retired difficulty cannot replace the host's selected level over the socket", () => {
+    const { socket } = registerSocket(createV2Platform());
+    const roomId = "room-1";
+    requireSuccess(socket.request(V2_SOCKET_EVENTS.CREATE_ROOM, { roomId, roomName: "Table" }));
+    const select = (botLevel: string) => socket.request<RoomSnapshot>(
+      V2_SOCKET_EVENTS.UPDATE_PRE_GAME_CONFIG, { roomId, configuration: { botLevel } },
+    );
+    requireSuccess(select("hard"));
+    expectFailure(select("professional"), "INVALID_OPERATION");
+    const room = requireSuccess(socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.GET_ROOM, { roomId }));
+    expect(room.preGameConfiguration).toEqual({ botLevel: "hard" });
+  });
+
   test("updatePreGameConfig rejects circular objects", () => {
     const application = createV2Platform();
     const updateConfig = vi.spyOn(application, "updatePreGameConfig");

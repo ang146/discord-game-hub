@@ -1,12 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { validatePlay } from "../shared/cardLogic";
-import type { BotLevel, Card } from "../shared/types";
+import { BOT_LEVELS, type BotLevel, type Card } from "../shared/types";
 import { calcBotMove, type BotContext, type BotMove } from "../server/src/botLogic";
 import { beatProbability, opponents, unknownCards } from "../server/src/botModel";
 import { planHand } from "../server/src/botStrategy";
 import { cardKey, cards } from "./fixtures/cards";
-
-const LEVELS: BotLevel[] = ["easy", "normal", "hard", "professional"];
 
 function context(
   level: BotLevel,
@@ -72,8 +70,8 @@ describe("representative strategic behavior", () => {
     expect(move.cards.map(cardKey)).toEqual(["3♦", "3♣"]);
   });
 
-  test("Hard preserves a 2 when a non-power card can beat the single", () => {
-    const ctx = context("hard", cards("8♣", "2♦"), cards("7♠"));
+  test("Normal preserves a 2 when a non-power card can beat the single", () => {
+    const ctx = context("normal", cards("8♣", "2♦"), cards("7♠"));
     ctx.turnOrder = [
       { userId: "self", count: 2 },
       { userId: "next", count: 5 },
@@ -85,15 +83,15 @@ describe("representative strategic behavior", () => {
     expect(move.cards.map(cardKey)).toEqual(["8♣"]);
   });
 
-  test("Professional uses its strongest single against an immediate threat", () => {
-    const ctx = context("professional", cards("8♣", "K♦", "2♦"), cards("7♠"));
+  test("Hard uses its strongest single against an immediate threat", () => {
+    const ctx = context("hard", cards("8♣", "K♦", "2♦"), cards("7♠"));
     const move = calcBotMove(ctx);
     expectLegalPlay(move, ctx);
     expect(move.cards.map(cardKey)).toEqual(["2♦"]);
   });
 });
 
-describe.each(LEVELS)("%s bot safety", (level) => {
+describe.each(BOT_LEVELS)("%s bot safety", (level) => {
   test.each([
     { hand: cards("3♦", "3♠"), first: true },
     { hand: cards("5♦", "5♣", "5♥"), first: false },
@@ -193,29 +191,29 @@ describe("whole-hand planning", () => {
     expect(calcBotMove(ctx)).toEqual({ action: "pass" });
   });
 
-  test("Hard leads a pair past a one-card player or blocks with its highest single", () => {
-    const ctx = context("hard", cards("4♣", "7♥", "7♠", "J♦"));
+  test("Normal leads a pair past a one-card player or blocks with its highest single", () => {
+    const ctx = context("normal", cards("4♣", "7♥", "7♠", "J♦"));
     expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("7♥", "7♠") });
-    expect(calcBotMove(context("hard", cards("4♠", "9♦"))))
+    expect(calcBotMove(context("normal", cards("4♠", "9♦"))))
       .toEqual({ action: "play", cards: cards("9♦") });
   });
 
-  test("Hard recognizes an unbeatable ace only after higher cards have appeared", () => {
-    const ctx = context("hard", cards("5♥", "A♠"));
+  test("Normal recognizes an unbeatable ace only after higher cards have appeared", () => {
+    const ctx = context("normal", cards("5♥", "A♠"));
     ctx.turnOrder[1].count = 6;
     expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("5♥") });
     for (const c of cards("2♦", "2♣", "2♥", "2♠")) ctx.centerPile.push({ userId: "across", cards: [c] });
     expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("A♠") });
   });
 
-  test("Hard takes control with the top pair to go out on the next lead", () => {
-    const ctx = context("hard", cards("5♥", "2♣", "2♠"));
+  test("Normal takes control with the top pair to go out on the next lead", () => {
+    const ctx = context("normal", cards("5♥", "2♣", "2♠"));
     ctx.turnOrder[1].count = 6;
     expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("2♣", "2♠") });
   });
 
-  test("Hard stops a one-card leader after two passes, even at the cost of a straight", () => {
-    const ctx = context("hard", cards("4♣", "5♥", "6♠", "7♦", "8♣"), cards("7♥"));
+  test("Normal stops a one-card leader after two passes, even at the cost of a straight", () => {
+    const ctx = context("normal", cards("4♣", "5♥", "6♠", "7♦", "8♣"), cards("7♥"));
     ctx.passes = 2;
     ctx.centerPile[0].userId = "replaced human";
     expect(calcBotMove(ctx)).toEqual({ action: "play", cards: cards("8♣") });
@@ -224,13 +222,13 @@ describe("whole-hand planning", () => {
 
 describe("public opponent model", () => {
   test("a short hand held by the actor alone is not an opponent threat", () => {
-    const ctx = context("hard", cards("4♣"));
+    const ctx = context("normal", cards("4♣"));
     ctx.turnOrder[1].count = 7;
     expect(opponents(ctx).map(o => o.count)).toEqual([7, 8, 9]);
   });
 
   test("rotates around the acting seat even with identical counts and a replacement controller", () => {
-    const ctx = context("professional", cards("8♦", "K♠"));
+    const ctx = context("hard", cards("8♦", "K♠"));
     ctx.actorSeat = 2;
     ctx.turnOrder = ["a", "b", "bot-2", "d"].map(userId => ({ userId, count: 2 }));
     expect(opponents(ctx).map(o => o.userId)).toEqual(["d", "a", "b"]);
@@ -239,7 +237,7 @@ describe("public opponent model", () => {
   });
 
   test("uses only unseen cards, counting the latest public play once", () => {
-    const ctx = context("professional", cards("8♦", "K♠"), cards("6♠"));
+    const ctx = context("hard", cards("8♦", "K♠"), cards("6♠"));
     ctx.centerPile.unshift({ userId: "former occupant", cards: cards("4♣", "4♥") });
     const unknown = unknownCards(ctx).map(cardKey);
     expect(new Set(unknown).size).toBe(47);
