@@ -1,5 +1,6 @@
 import type { BotLevel, Card, GameTurnState, Player } from "./types";
 
+export const BIG_TWO_GAME_ID = "big-two";
 export const BOT_LEVELS: readonly BotLevel[] = ["easy", "normal", "hard", "professional"];
 
 export type BigTwoAction =

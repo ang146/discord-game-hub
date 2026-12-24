@@ -1,3 +1,6 @@
+import { createV2Platform } from "../server/src/platform/attachV2Platform";
+import { BIG_TWO_GAME_DEFINITION, bigTwoRegistration } from "../server/src/platform/bigTwoGame";
+import { idleRuntime } from "./fixtures/runtime";
 import { describe, expect, test, vi } from "vitest";
 import {
   PlatformApplication,
@@ -6,7 +9,6 @@ import {
 } from "../server/src/platform/application";
 import { toRoomSnapshot } from "../server/src/platform/application/snapshots";
 import {
-  BIG_TWO_GAME_DEFINITION,
   Lobby,
   Room,
   type GameDefinition,
@@ -65,7 +67,7 @@ function expectApplicationError(
 
 describe("guild-scoped Lobby registry", () => {
   test("first Room creation resolves the correct guild Lobby", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
 
     createRoom(application);
 
@@ -80,7 +82,7 @@ describe("guild-scoped Lobby registry", () => {
   });
 
   test("listing an unseen guild is read-only and does not persist a Lobby", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
 
     expect(application.listRooms({ guildId: "unseen-guild" })).toEqual({
       guildId: "unseen-guild",
@@ -90,7 +92,7 @@ describe("guild-scoped Lobby registry", () => {
   });
 
   test("multiple Rooms can exist in one guild", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     createRoom(application, {
       roomId: "room-2",
@@ -105,7 +107,7 @@ describe("guild-scoped Lobby registry", () => {
   });
 
   test("different guilds maintain independent Lobbies", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application, { guildId: "guild-a", roomId: "same-room" });
     createRoom(application, { guildId: "guild-b", roomId: "same-room" });
 
@@ -114,7 +116,7 @@ describe("guild-scoped Lobby registry", () => {
   });
 
   test("the same user cannot belong to two Rooms in one guild", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     createRoom(application, {
       roomId: "room-2",
@@ -137,7 +139,7 @@ describe("guild-scoped Lobby registry", () => {
   });
 
   test("the same user may independently belong to Rooms in different guilds", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application, { guildId: "guild-a" });
     createRoom(application, { guildId: "guild-b", roomId: "room-b" });
 
@@ -152,7 +154,7 @@ describe("guild-scoped Lobby registry", () => {
 
 describe("transport-safe snapshots", () => {
   test("createRoom returns a Room snapshot instead of a domain Room", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
 
     const snapshot = createRoom(application);
 
@@ -177,7 +179,7 @@ describe("transport-safe snapshots", () => {
   });
 
   test("listRooms returns Lobby summaries with UI-safe counts", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     application.joinRoom({
       guildId: "guild-a",
@@ -213,7 +215,7 @@ describe("transport-safe snapshots", () => {
   });
 
   test("Room snapshot contains deterministic member, seat, and spectator data", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     application.joinRoom({
       guildId: "guild-a",
@@ -245,7 +247,7 @@ describe("transport-safe snapshots", () => {
   });
 
   test("Room snapshots expose current start eligibility", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
 
     const snapshot = application.setReady({
@@ -261,7 +263,7 @@ describe("transport-safe snapshots", () => {
   });
 
   test("snapshots pass through JSON serialization without losing data", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     const snapshot = application.updatePreGameConfig({
       guildId: "guild-a",
@@ -277,7 +279,7 @@ describe("transport-safe snapshots", () => {
   });
 
   test("snapshot objects cannot mutate authoritative domain state", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     const snapshot = createRoom(application);
 
     (snapshot.members[0] as { displayName: string }).displayName = "Tampered";
@@ -301,8 +303,7 @@ describe("transport-safe snapshots", () => {
     });
     domainRoom.setReady("host", true);
     const runtime: PrivateRuntime = {
-      runtimeId: "runtime-1",
-      gameId: "big-two",
+      ...idleRuntime,
       secret: "private-game-state",
     };
     domainRoom.activateGame(runtime);
@@ -318,7 +319,7 @@ describe("transport-safe snapshots", () => {
 
 describe("Room application commands", () => {
   test("joinRoom updates the authoritative Room snapshot", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
 
     const snapshot = application.joinRoom({
@@ -334,7 +335,7 @@ describe("Room application commands", () => {
   });
 
   test("takeSeat moves a spectator into an available Room seat", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     application.joinRoom({
       guildId: "guild-a",
@@ -357,7 +358,7 @@ describe("Room application commands", () => {
   });
 
   test("becomeSpectator releases the user's seat and ready state", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     application.setReady({
       guildId: "guild-a",
@@ -377,7 +378,7 @@ describe("Room application commands", () => {
   });
 
   test("setReady updates ready state and canStart for ready and unready", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
 
     const ready = application.setReady({
@@ -401,8 +402,8 @@ describe("Room application commands", () => {
 
   test("changeSelectedGame resolves a registered definition and applies seat overflow", () => {
     const application = new PlatformApplication([
-      BIG_TWO_GAME_DEFINITION,
-      TWO_SEAT_TEST_GAME,
+      bigTwoRegistration,
+      { definition: TWO_SEAT_TEST_GAME },
     ]);
     createRoom(application);
     for (const userId of ["second", "newest"]) {
@@ -429,7 +430,7 @@ describe("Room application commands", () => {
   });
 
   test("updatePreGameConfig deep-copies JSON data and resets readiness", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     application.setReady({
       guildId: "guild-a",
@@ -456,7 +457,7 @@ describe("Room application commands", () => {
   });
 
   test("transferHost delegates manual transfer through the application API", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     application.joinRoom({
       guildId: "guild-a",
@@ -477,7 +478,7 @@ describe("Room application commands", () => {
   });
 
   test("explicit host leave transfers host to the oldest remaining member", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     for (const userId of ["oldest", "newest"]) {
       application.joinRoom({
@@ -501,7 +502,7 @@ describe("Room application commands", () => {
   });
 
   test("an unknown runtime without leave support rejects leave without mutating its state", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     application.setReady({
       guildId: "guild-a",
@@ -511,8 +512,7 @@ describe("Room application commands", () => {
     });
     const domainRoom = getDomainRoom(application);
     const runtime: GameRuntime & { readonly secret: string } = {
-      runtimeId: "runtime-1",
-      gameId: "big-two",
+      ...idleRuntime,
       secret: "unchanged-private-state",
     };
     domainRoom.activateGame(runtime);
@@ -537,7 +537,7 @@ describe("Room application commands", () => {
   });
 
   test("the final explicit leave removes the empty Room from its Lobby", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
 
     const result = application.leaveRoom({
@@ -553,7 +553,7 @@ describe("Room application commands", () => {
 
 describe("stable application errors", () => {
   test("missing Room lookup returns ROOM_NOT_FOUND", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
 
     expectApplicationError(
       () => application.getRoom({ guildId: "guild-a", roomId: "missing" }),
@@ -562,7 +562,7 @@ describe("stable application errors", () => {
   });
 
   test("invalid membership and host operations have stable codes", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     application.joinRoom({
       guildId: "guild-a",
@@ -596,8 +596,8 @@ describe("stable application errors", () => {
 
   test("seat capacity and game lookup failures have stable codes", () => {
     const application = new PlatformApplication([
-      BIG_TWO_GAME_DEFINITION,
-      TWO_SEAT_TEST_GAME,
+      bigTwoRegistration,
+      { definition: TWO_SEAT_TEST_GAME },
     ]);
     createRoom(application, { gameId: "test-two-seat" });
     application.joinRoom({
@@ -637,7 +637,7 @@ describe("stable application errors", () => {
   });
 
   test("unexpected domain errors propagate without being disguised", () => {
-    const application = new PlatformApplication();
+    const application = createV2Platform();
     createRoom(application);
     const domainRoom = getDomainRoom(application);
     const unexpectedError = new TypeError("unexpected domain failure");

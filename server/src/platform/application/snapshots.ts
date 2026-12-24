@@ -1,5 +1,3 @@
-import { BigTwoGame } from "../bigTwoGame";
-import type { BigTwoSnapshot } from "../../../../shared/v2BigTwo";
 import type { GameDefinition, Lobby, Room, RoomMember, RoomStatus } from "../domain";
 
 export type JsonPrimitive = string | number | boolean | null;
@@ -28,7 +26,7 @@ export type RoomSeatSnapshot = Readonly<{
   userId: string | null;
 }>;
 
-export type RoomSnapshot = Readonly<{
+export type RoomSnapshot<View = unknown> = Readonly<{
   roomId: string;
   name: string;
   status: RoomStatus;
@@ -44,7 +42,7 @@ export type RoomSnapshot = Readonly<{
   activeGameGameId: string | null;
   startsAt?: number | null;
   serverTime?: number;
-  game?: BigTwoSnapshot;
+  game?: View;
 }>;
 
 export type RoomSummarySnapshot = Readonly<{
@@ -66,7 +64,7 @@ export type LobbySnapshot = Readonly<{
   rooms: readonly RoomSummarySnapshot[];
 }>;
 
-export function toRoomSnapshot(room: Room, viewerId?: string): RoomSnapshot {
+export function toRoomSnapshot<View>(room: Room<View>, viewerId?: string): RoomSnapshot<View> {
   const members = [...room.members]
     .sort((a, b) => a.joinedOrder - b.joinedOrder)
     .map((member) => toMemberSnapshot(room, member));
@@ -92,7 +90,7 @@ export function toRoomSnapshot(room: Room, viewerId?: string): RoomSnapshot {
     activeGameGameId: room.activeGame?.gameId ?? null,
     startsAt: room.startsAt,
     serverTime: Date.now(),
-    ...(viewerId && room.getMember(viewerId) && room.activeGame instanceof BigTwoGame
+    ...(viewerId && room.getMember(viewerId) && room.activeGame
       ? { game: room.activeGame.snapshot(viewerId) } : {}),
   };
 }

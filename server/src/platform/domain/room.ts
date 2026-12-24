@@ -45,7 +45,7 @@ type StoredSeat = {
   seatedOrder: number | null;
 };
 
-export class Room {
+export class Room<View = unknown> {
   readonly roomId: string;
   readonly name: string;
 
@@ -60,7 +60,7 @@ export class Room {
   private readonly disconnected = new Set<string>();
   private countdownDeadline: number | null = null;
   private currentStatus: RoomStatus = "WAITING";
-  private currentActiveGame: GameRuntime | null = null;
+  private currentActiveGame: GameRuntime<View> | null = null;
 
   constructor(input: CreateRoomInput) {
     if (!input.roomId.trim()) throw new Error("Room ID is required");
@@ -93,7 +93,7 @@ export class Room {
     return this.currentStatus;
   }
 
-  get activeGame(): GameRuntime | null {
+  get activeGame(): GameRuntime<View> | null {
     return this.currentActiveGame;
   }
 
@@ -267,7 +267,7 @@ export class Room {
     );
   }
 
-  activateGame(runtime: GameRuntime): void {
+  activateGame(runtime: GameRuntime<View>): void {
     if (!this.canStart()) throw new Error("Room is not ready to start");
     if (runtime.gameId !== this.currentSelectedGame.gameId) {
       throw new Error("Game runtime does not match the selected game");

@@ -499,6 +499,14 @@ BigTwoGame
 
 Future games may have completely different internals.
 
+### Runtime registration and application boundary
+
+The composition root registers each game definition with its configuration validator and runtime factory. A definition without a factory can be selected for preview but cannot start a countdown. The factory reads the Room's current roster and configuration. The game owns settings defaults and snapshots its settings at creation.
+
+The application schedules the Room countdown or the active runtime's next deadline. The runtime handles advancement, roster changes, intermission and the decision to end play. The application disposes the runtime when play ends, the Room is destroyed or the application shuts down, including runtimes with no pending deadline.
+
+The socket adapter binds the game event to its game ID and obtains the actor from the authenticated connection. The application checks membership, seat, connection and active game ID. The runtime validates its request, rejects stale or unauthorized actions and produces each viewer's game snapshot. The current Activity socket and client contracts retain the Big Two payload and snapshot types. The application and domain do not interpret those types.
+
 ## Game Runtime may span multiple rounds
 
 Do not recreate the entire Game Runtime after every round.

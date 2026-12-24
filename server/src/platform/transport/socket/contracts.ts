@@ -1,11 +1,16 @@
 import type {
   JsonObject,
-  LeaveRoomResult,
+  LeaveRoomResult as PlatformLeaveResult,
   LobbySnapshot,
   PlatformApplicationErrorCode,
-  RoomSnapshot,
+  RoomSnapshot as PlatformRoomSnapshot,
 } from "../../application";
 import { V2_SOCKET_EVENTS } from "../../../../../shared/v2SocketEvents";
+import type { BigTwoSnapshot } from "../../../../../shared/v2BigTwo";
+
+// The current Activity wire contract carries only Big Two game views.
+type RoomSnapshot = PlatformRoomSnapshot<BigTwoSnapshot>;
+type LeaveRoomResult = PlatformLeaveResult<BigTwoSnapshot>;
 
 export { V2_SOCKET_EVENTS };
 export type { V2SocketEventName } from "../../../../../shared/v2SocketEvents";

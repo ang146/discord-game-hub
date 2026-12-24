@@ -1,6 +1,7 @@
+import { BIG_TWO_GAME_DEFINITION } from "../server/src/platform/bigTwoGame";
+import { idleRuntime } from "./fixtures/runtime";
 import { describe, expect, test } from "vitest";
 import {
-  BIG_TWO_GAME_DEFINITION,
   Lobby,
   Room,
   type GameDefinition,
@@ -326,8 +327,7 @@ describe("optional Game Runtime boundary", () => {
     const subject = room();
     subject.setReady("creator", true);
     const runtime: TestRuntime = {
-      runtimeId: "runtime-1",
-      gameId: "big-two",
+      ...idleRuntime,
       privateGameState: { secret: "owned by the runtime" },
     };
 

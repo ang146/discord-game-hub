@@ -1,16 +1,38 @@
 import { randomUUID } from "node:crypto";
 import { validatePlay } from "../../../shared/cardLogic";
 import type { BotLevel, Card, PlayedTurn, Player } from "../../../shared/types";
-import type { BigTwoRequest, BigTwoSnapshot } from "../../../shared/v2BigTwo";
+import { BIG_TWO_GAME_ID, BOT_LEVELS, type BigTwoSnapshot } from "../../../shared/v2BigTwo";
+import { readBigTwoRequest } from "./bigTwoRequest";
 import { calcBotMove, type BotContext, type BotMove } from "../botLogic";
 import { search } from "../botSearch";
 import { deal } from "../deal";
-import type { GameRuntime, Room } from "./domain";
+import type { GameDefinition, GameRuntime } from "./domain";
+import type { GameRegistration, GameRoom } from "./application";
 
 const names = ["Bot Alice", "Bot Bob", "Bot Carol", "Bot Dave"];
 
-export class BigTwoGame implements GameRuntime {
-  readonly gameId = "big-two";
+export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
+  gameId: BIG_TWO_GAME_ID,
+  displayName: "Big Two",
+  minHumanPlayers: 1,
+  maxPlayers: 4,
+});
+
+export const bigTwoRegistration: GameRegistration<BigTwoSnapshot> = {
+  definition: BIG_TWO_GAME_DEFINITION,
+  configurationError({ botsEnabled, botLevel }) {
+    if (botsEnabled !== undefined || (botLevel !== undefined && !BOT_LEVELS.some(level => level === botLevel))) {
+      return "Invalid bot setting";
+    }
+  },
+  create(room) {
+    const botLevel = BOT_LEVELS.find(level => level === room.preGameConfiguration.botLevel) ?? "easy";
+    return new BigTwoGame(room, { botLevel });
+  },
+};
+
+export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
+  readonly gameId = BIG_TWO_GAME_ID;
   readonly runtimeId = randomUUID();
   private hands: Card[][] = [];
   private history: PlayedTurn[] = [];
@@ -30,7 +52,7 @@ export class BigTwoGame implements GameRuntime {
   private suggestion?: BotMove;
 
   constructor(
-    private readonly room: Room,
+    private readonly room: GameRoom,
     readonly settings: Readonly<{ botLevel: BotLevel }>,
   ) {
     this.startRound();
@@ -52,6 +74,10 @@ export class BigTwoGame implements GameRuntime {
 
   get intermission(): boolean {
     return this.winner !== null;
+  }
+
+  get shouldEnd(): boolean {
+    return this.room.seatedMembers.length === 0;
   }
 
   get deadline(): number | null {
@@ -99,7 +125,11 @@ export class BigTwoGame implements GameRuntime {
     this.pending = setImmediate(batch);
   }
 
-  cancelSearch(): void {
+  dispose(): void {
+    this.cancelSearch();
+  }
+
+  private cancelSearch(): void {
     clearImmediate(this.pending);
     this.pending = undefined;
     this.suggestion = undefined;
@@ -130,8 +160,10 @@ export class BigTwoGame implements GameRuntime {
     return this.players.map(({ userId }, i) => ({ userId, count: this.hands[i].length }));
   }
 
-  act(userId: string, request: BigTwoRequest): boolean {
-    if (request.runtimeId !== this.runtimeId || request.round !== this.round ||
+  act(userId: string, payload: unknown): boolean {
+    const request = readBigTwoRequest(payload);
+    if (!request || request.roomId !== this.room.roomId ||
+        request.runtimeId !== this.runtimeId || request.round !== this.round ||
         request.turn !== this.turn) return false;
     const member = this.room.getMember(userId);
     if (member?.role !== "SEATED_PLAYER" || this.room.isDisconnected(userId)) return false;

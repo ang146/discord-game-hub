@@ -5,11 +5,16 @@ import {
   type V2SessionStore,
 } from "../auth/session";
 import { PlatformApplication } from "./application";
+import { bigTwoRegistration } from "./bigTwoGame";
 import { PlayerPresenceManager } from "./application/playerPresenceManager";
 import { registerV2SocketAdapter } from "./transport/socket";
 
+export function createV2Platform() {
+  return new PlatformApplication([bigTwoRegistration]);
+}
+
 export function attachV2Platform(io: Server, sessions: V2SessionStore) {
-  const platform = new PlatformApplication();
+  const platform = createV2Platform();
   const presence = new PlayerPresenceManager(60_000, (identity, transition) =>
     platform.presenceChanged(identity, transition));
   registerV2SocketSessionAuthentication(io, sessions);
