@@ -63,6 +63,24 @@ Version 2 preserves the version 1 prefixes, candidate order and legal actions. Z
 
 Each decision shares one memoized `planHand` partition across candidates. Its exact minimum counts legal groups under free leads and ignores future interference. Single-card risk uses `beatProbability` on the unseen public pool, assuming uniform holdings without replacement. Multi-card targets get no single-risk estimate (zero). Matching size does not guarantee a valid combination. No inference about hidden holdings follows from a Pass. No Monte Carlo search runs in feature extraction. The experiment changes the feature set and network together.
 
+## Offline Deep Monte Carlo experiment
+
+Use the same project environment from the repository root. The first command starts from a v2 imitation checkpoint and requires a new output path. Subsequent training without `--warm` continues the DMC file in place. Evaluation uses validation deals only.
+
+```powershell
+$py = "training/.venv/Scripts/python.exe"
+$q = "training/runs/dmc-trial.pt"
+& $py training/dmc.py train --warm training/runs/pilot017-strategy-s142512/warm.pt --path $q --updates 1
+& $py training/dmc.py train --path $q --updates 1
+& $py training/dmc.py eval --path $q --deals 2
+```
+
+The DMC network copies the v2 state, context and action projections. A fresh nonlinear 256→128→1 head estimates terminal rank return for a legal candidate. All Q parameters train with a new Adam optimizer. The frozen imitation policy only guides data collection. It never supplies a regression target. Each training decision explores uniformly over legal actions with probability 0.1. Otherwise, the probability of using the imitation recommendation decreases linearly from 1 to 0 over the first 1,024 games, measured at batch boundaries. Remaining decisions and all evaluation use maximum masked Q.
+
+Each game rotates one learner against three independently drawn Normal/Hard seats. Every chosen learner action receives the observed undiscounted terminal rank return, including ties. No opponent action, future observation, bootstrapped value or unchosen alternative enters the loss. Three shuffled epochs of minibatch MSE reuse the current complete batch, then discard it. This limits stale samples as the behavior policy changes. The training target reflects that behavior policy and opponent mixture. It is neither an optimal-play guarantee nor a direct win probability.
+
+The separate `dmc-v1` checkpoint stores the Q network, frozen guide, Adam, game offset and RNG states. Use a dedicated output path. No model is loaded by the Activity.
+
 ## Evaluation
 
 The only empty hand at round end identifies the winner in either mode. Evaluation also reports mean cards left (including zero on wins) and mean rank for the model seat. Terminal results stay outside the observations used by both policy and value heads.
