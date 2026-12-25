@@ -1,6 +1,7 @@
 import { V2Avatar } from "./V2Avatar";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
+import { useMessages } from "../i18n/locale";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
@@ -14,13 +15,14 @@ type Props = Readonly<{
 const SEAT_POSITIONS = ["seatSouth", "seatWest", "seatNorth", "seatEast"] as const;
 
 export function V2RoomPreview({ room, currentUserId, currentSeatActions, onChooseSeat, isBusy }: Props) {
+  const t = useMessages();
   return (
-    <section className={styles.previewSection} aria-label="Room table and seats">
+    <section className={styles.previewSection} aria-label={t.tableSeats}>
       <div className={styles.tableGlow} />
       <div className={styles.tableSurface}>
         <span className={styles.tableSuit} aria-hidden="true">♠</span>
-        <strong>{room.selectedGame.displayName}</strong>
-        <small>{room.selectedGame.maxPlayers} seats · waiting table</small>
+        <strong>{t.game}</strong>
+        <small>{t.waitingTable(room.selectedGame.maxPlayers)}</small>
       </div>
       {room.seats.map((seat, index) => {
         const member = room.members.find((candidate) => candidate.userId === seat.userId);
@@ -31,13 +33,13 @@ export function V2RoomPreview({ room, currentUserId, currentSeatActions, onChoos
               <div
                 className={`${styles.memberTile} ${member.ready ? styles.memberReady : ""}`}
                 role="group"
-                aria-label={`${member.displayName}'s seat`}
+                aria-label={t.playerSeat(member.displayName)}
               >
                 <V2Avatar className={styles.avatarCircle} displayName={member.displayName} src={member.avatarUrl} />
                 <span className={styles.memberName}>
-                  {member.displayName}{member.userId === currentUserId ? " · You" : ""}
+                  {member.displayName}{member.userId === currentUserId ? ` · ${t.you}` : ""}
                 </span>
-                <small>{member.disconnected ? "Reconnecting…" : member.ready ? "Ready" : "Not ready"}</small>
+                <small>{member.disconnected ? t.reconnecting : member.ready ? t.readyStatus : t.notReady}</small>
                 {member.userId === currentUserId && currentSeatActions && (
                   <div className={styles.seatActions}>{currentSeatActions}</div>
                 )}
@@ -46,17 +48,17 @@ export function V2RoomPreview({ room, currentUserId, currentSeatActions, onChoos
               <button
                 type="button"
                 className={styles.emptySeatTile}
-                aria-label={`Take seat ${seat.seatNumber}`}
+                aria-label={t.chooseSeat(seat.seatNumber)}
                 disabled={isBusy}
                 onClick={() => void onChooseSeat(seat.seatNumber)}
               >
                 <span aria-hidden="true">＋</span>
-                <small>Seat {seat.seatNumber}</small>
+                <small>{t.seat(seat.seatNumber)}</small>
               </button>
             ) : (
-              <div className={styles.emptySeatTile} aria-label={`Seat ${seat.seatNumber} available`}>
+              <div className={styles.emptySeatTile} aria-label={t.availableSeat(seat.seatNumber)}>
                 <span aria-hidden="true">＋</span>
-                <small>Seat {seat.seatNumber}</small>
+                <small>{t.seat(seat.seatNumber)}</small>
               </div>
             )}
           </div>

@@ -2,11 +2,11 @@ import type { BigTwoAction } from "../../../shared/v2BigTwo";
 import type { BotLevel } from "../../../shared/types";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
-  getV2ErrorMessage,
-  V2ClientError,
+  getV2ErrorCode,
   type V2ConnectionState,
   type V2SocketClient,
 } from "./v2SocketClient";
+import { useMessages } from "../i18n/locale";
 import { createDefaultV2SocketClient } from "./defaultClient";
 import type {
   V2CreateRoomRequest,
@@ -46,6 +46,7 @@ export type V2PlatformState = Readonly<{
 export function useV2Platform(
   client?: V2SocketClient,
 ): V2PlatformState {
+  const t = useMessages();
   const [defaultClient] = useState(() => client ?? createDefaultV2SocketClient());
   const activeClient = client ?? defaultClient;
   const [state, dispatch] = useReducer(
@@ -80,7 +81,7 @@ export function useV2Platform(
         return started === revision.current ? result : undefined;
       } catch (error) {
         if (epoch === connectionEpoch.current) {
-          dispatch({ type: "request-failed", message: getV2ErrorMessage(error) });
+          dispatch({ type: "request-failed", code: getV2ErrorCode(error) });
         }
         return undefined;
       } finally {
@@ -198,9 +199,7 @@ export function useV2Platform(
           onConnectionFailed: () => {
             dispatch({
               type: "request-failed",
-              message: getV2ErrorMessage(
-                new V2ClientError("SOCKET_UNAVAILABLE", "Socket disconnected"),
-              ),
+              code: "SOCKET_UNAVAILABLE",
             });
           },
           refreshLobby: () => { void refreshLobby(); },
@@ -227,7 +226,7 @@ export function useV2Platform(
     room: state.room,
     connectionState,
     isBusy: pending > 0,
-    errorMessage: state.errorMessage,
+    errorMessage: state.errorCode ? t.errors[state.errorCode] : null,
     refreshLobby,
     play,
     setBotLevel: botLevel => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { botLevel })),

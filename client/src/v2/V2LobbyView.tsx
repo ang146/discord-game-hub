@@ -2,6 +2,8 @@ import type { FormEvent } from "react";
 import type { V2LobbySnapshot } from "./types";
 import { isCreateRoomEnabled } from "./platformState";
 import type { V2ConnectionState } from "./v2SocketClient";
+import { useMessages } from "../i18n/locale";
+import { LanguageSelect } from "../i18n/Language";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
@@ -27,62 +29,66 @@ export function V2LobbyView({
   onJoin,
   onSpectate,
 }: Props) {
+  const t = useMessages();
   function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onCreateRoom();
   }
 
   return (
-    <section className={styles.lobbyLayout} aria-label="V2 Lobby">
+    <section className={styles.lobbyLayout} aria-label={t.lobby}>
       <div className={styles.lobbyIntro}>
         <div>
-          <p className={styles.eyebrow}>YOUR GUILD</p>
-          <h2>Find a table</h2>
-          <p>Join a waiting room or set up a new table for your group.</p>
+          <p className={styles.eyebrow}>{t.guild}</p>
+          <h2>{t.findTable}</h2>
+          <p>{t.intro}</p>
         </div>
-        <span className={styles.statusPill} role="status">
-          {connectionState === "READY" ? "Live" : connectionState === "CONNECTING" ? "Connecting…" : "Offline"}
-        </span>
+        <div className={styles.lobbyControls}>
+          <span className={styles.statusPill} role="status">
+            {connectionState === "READY" ? t.live : connectionState === "CONNECTING" ? t.connecting : t.offline}
+          </span>
+          <LanguageSelect className={styles.language} />
+        </div>
       </div>
 
       <form className={styles.createCard} onSubmit={submitCreate}>
         <div>
-          <p className={styles.eyebrow}>NEW TABLE</p>
-          <h3>Create a Room</h3>
+          <p className={styles.eyebrow}>{t.newTable}</p>
+          <h3>{t.createHeading}</h3>
         </div>
         <label className={styles.fieldLabel} htmlFor="v2-room-name">
-          Room name
+          {t.roomName}
           <input
             id="v2-room-name"
             value={roomName}
             onChange={(event) => onRoomNameChange(event.target.value)}
             maxLength={48}
-            placeholder="Friday Big Two"
+            placeholder={t.placeholder}
             required
           />
         </label>
         <div className={styles.gameChoice}>
           <span className={styles.gameIcon} aria-hidden="true">♠</span>
           <span>
-            <strong>Big Two</strong>
-            <small>Up to 4 player seats</small>
+            <strong>{t.game}</strong>
+            <small>{t.capacity}</small>
           </span>
-          <span className={styles.selectedTag}>Selected</span>
+          <span className={styles.selectedTag}>{t.selected}</span>
         </div>
         <button
           className={styles.primaryButton}
           type="submit"
           disabled={!isCreateRoomEnabled(connectionState, isBusy, roomName)}
         >
-          Create Room
+          {t.create}
         </button>
       </form>
 
       <div className={styles.roomListSection}>
         <div className={styles.sectionHeading}>
           <div>
-            <p className={styles.eyebrow}>OPEN TABLES</p>
-            <h3>Rooms</h3>
+            <p className={styles.eyebrow}>{t.openTables}</p>
+            <h3>{t.rooms}</h3>
           </div>
           {lobby && <span className={styles.countPill}>{lobby.rooms.length}</span>}
         </div>
@@ -90,24 +96,24 @@ export function V2LobbyView({
         {lobby === null && hasError ? (
           <div className={styles.emptyState}>
             <span className={styles.emptyIcon}>!</span>
-            <h4>Rooms are unavailable</h4>
-            <p>Retry after the V2 server connection is ready.</p>
+            <h4>{t.unavailable}</h4>
+            <p>{t.retryLobby}</p>
           </div>
         ) : lobby === null ? (
           <div className={styles.emptyState}>
             <span className={styles.emptyIcon}>⌕</span>
-            <h4>Loading guild Rooms</h4>
+            <h4>{t.loadingRooms}</h4>
             <p>
               {connectionState === "CONNECTING"
-                ? "Connecting to server…"
-                : "Room listings will appear when the server responds."}
+                ? t.connectingServer
+                : t.loadingHint}
             </p>
           </div>
         ) : lobby.rooms.length === 0 ? (
           <div className={styles.emptyState}>
             <span className={styles.emptyIcon}>♧</span>
-            <h4>No Rooms yet</h4>
-            <p>Create a table and invite your group to join.</p>
+            <h4>{t.emptyLobby}</h4>
+            <p>{t.invite}</p>
           </div>
         ) : (
           <div className={styles.roomGrid}>
@@ -116,18 +122,18 @@ export function V2LobbyView({
                 <div className={styles.roomCardHeader}>
                   <div>
                     <h4>{room.name}</h4>
-                    <p>{room.selectedGame.displayName}</p>
+                    <p>{room.selectedGame.gameId === "big-two" ? t.game : room.selectedGame.displayName}</p>
                   </div>
                   <span
                     className={`${styles.statusPill} ${room.status === "IN_PLAY" ? styles.statusPlaying : ""}`}
                   >
-                    {room.status === "WAITING" ? "Waiting" : "In play"}
+                    {room.status === "WAITING" ? t.waiting : t.playing}
                   </span>
                 </div>
                 <div className={styles.roomStats}>
-                  <span><strong>{room.seatedHumanCount}</strong> / {room.seatCapacity} seated</span>
-                  <span><strong>{room.spectatorCount}</strong> watching</span>
-                  {room.hostUserId && <span>Host · {room.hostUserId}</span>}
+                  <span><strong>{room.seatedHumanCount}</strong> / {room.seatCapacity} {t.seated}</span>
+                  <span><strong>{room.spectatorCount}</strong> {t.watching}</span>
+                  {room.hostUserId && <span>{t.host} · {room.hostUserId}</span>}
                 </div>
                 <div className={styles.roomActions}>
                   {room.status === "WAITING" && <button
@@ -136,7 +142,7 @@ export function V2LobbyView({
                     onClick={() => void onJoin(room.roomId)}
                     disabled={isBusy || connectionState !== "READY"}
                   >
-                    Join
+                    {t.join}
                   </button>}
                   <button
                     type="button"
@@ -144,7 +150,7 @@ export function V2LobbyView({
                     onClick={() => void onSpectate(room.roomId)}
                     disabled={isBusy || connectionState !== "READY"}
                   >
-                    Spectate
+                    {t.spectate}
                   </button>
                 </div>
               </article>

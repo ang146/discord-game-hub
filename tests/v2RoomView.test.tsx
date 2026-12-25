@@ -1,5 +1,7 @@
 import { createV2Platform } from "../server/src/platform/attachV2Platform";
 import { createElement } from "react";
+import { LocaleContext } from "../client/src/i18n/locale";
+import { en, zhHK } from "../client/src/i18n/messages";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import { V2RoomView } from "../client/src/v2/V2RoomView";
@@ -60,8 +62,8 @@ function createRoom(spectatorUserId?: string): V2RoomSnapshot {
   };
 }
 
-function renderRoom(room: V2RoomSnapshot, userId: string): string {
-  return renderToStaticMarkup(createElement(V2RoomView, {
+function renderRoom(room: V2RoomSnapshot, userId: string, t = en): string {
+  const view = createElement(V2RoomView, {
     room,
     userId,
     isBusy: false,
@@ -73,10 +75,24 @@ function renderRoom(room: V2RoomSnapshot, userId: string): string {
     onSetReady: vi.fn(async () => undefined),
     onSetSpectatorSharing: vi.fn(async () => undefined),
     onTransferHost: vi.fn(async () => undefined),
-  }));
+  });
+  return renderToStaticMarkup(createElement(LocaleContext.Provider,
+    { value: { t, preference: "auto", change: vi.fn() } }, view));
 }
 
 describe("V2 Room shell", () => {
+  test("HK room settings, seat labels and countdown preserve names", () => {
+    const room = { ...createRoom("viewer"), startsAt: 6000, serverTime: 1000 };
+    const html = renderRoom(room, "viewer", zhHK);
+    expect(html).toContain("Friday Table");
+    expect(html).toContain("Alice 嘅座位");
+    expect(html).toContain("坐 3 號位");
+    expect(html).toContain("旁觀者睇我嘅手牌");
+    expect(html).toContain("電腦難度");
+    expect(html).toContain("5 秒");
+    expect(html).not.toContain("Take Seat");
+  });
+
   test("the host can select Professional alongside the existing levels with Easy as default", () => {
     const markup = renderRoom(createRoom(), "host");
     const difficulty = markup.split("Bot difficulty")[1].split("</select>")[0];
@@ -163,7 +179,12 @@ test("only the active player gets play controls and spectators can choose consen
     expect(view("viewer")).toContain("View shared hand");
     expect(view("bob")).not.toContain("View shared hand");
     const room = app.getRoom({ ...table, userId: "viewer" });
-    const offline = reduceV2PlatformDataState({ room, lobby: null, errorMessage: null }, { type: "connection-lost" });
+    expect(renderRoom(room, "viewer", zhHK)).toContain("旁觀中 · 揀手牌");
+    const current = renderRoom(app.getRoom({ ...table, userId: game.currentTurn }), game.currentTurn, zhHK);
+    expect(current).toContain("首手要出 3♦");
+    expect(current).toContain("唔要");
+    expect(current).toContain("按花色排手牌");
+    const offline = reduceV2PlatformDataState({ room, lobby: null, errorCode: null }, { type: "connection-lost" });
     expect(offline.room?.game?.sharedHands).toBeUndefined();
     app.setSpectatorSharing({ ...table, userId: "alice", enabled: false });
     expect(view("viewer")).not.toContain("View shared hand");
@@ -179,12 +200,18 @@ test("only the active player gets play controls and spectators can choose consen
     for (const [button] of cards) expect(button).not.toContain("disabled");
     expect(other).not.toContain(">Play</button>");
     expect(other).not.toContain(">Pass</button>");
-    const result = renderRoom({ ...app.getRoom({ ...table, userId: "viewer" }), game: {
+    const finished: V2RoomSnapshot = { ...app.getRoom({ ...table, userId: "viewer" }), game: {
       ...game, phase: "POST_ROUND", winner: "Alice", nextRoundAt: Date.now() + 15000,
       results: game.players.map(({ userId, displayName }, i) => ({
         userId, displayName, remaining: i, points: i === 0 ? 6 : -i, total: i === 0 ? 12 : -2 * i,
       })),
-    } }, "viewer");
+    } };
+    const result = renderRoom(finished, "viewer");
+    const hk = renderRoom(finished, "viewer", zhHK);
+    expect(hk).toContain("Alice 贏咗！");
+    expect(hk).toContain("累計");
+    expect(hk).toContain("下局倒數");
+    expect(hk).toContain("<td>0</td><td>+6</td><td>+12</td>");
     expect(result).toContain("Alice wins");
     expect(result).toContain("<td>0</td><td>+6</td><td>+12</td>");
     expect(result).toContain("<td>3</td><td>-3</td><td>-6</td>");
