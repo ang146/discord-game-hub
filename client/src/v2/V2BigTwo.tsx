@@ -127,7 +127,7 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
                 <span>{t.cards(count)}</span>
               </div>
               {offline ? <small>{t.reconnecting}</small> :
-                game.passedUserIds.includes(player.userId) && <small>{t.pass}</small>}
+                game.passedUserIds.includes(player.userId) && <small className={styles.passed}>{t.pass}</small>}
             </div>
           </div>
         );
