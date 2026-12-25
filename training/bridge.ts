@@ -37,7 +37,7 @@ createInterface({ input: process.stdin }).on("line", line => {
     if (!seeds.length || seeds.length > 64 || !seeds.every(Number.isSafeInteger)) {
       throw new Error("Invalid seed batch");
     }
-    if (reward !== "winner" && reward !== "rank") throw new Error("Invalid reward mode");
+    if (reward !== "winner" && reward !== "rank" && reward !== "cards") throw new Error("Invalid reward mode");
     if (version !== 1 && version !== 2) throw new Error("Invalid feature version");
     games = seeds.map(seed => new Episode(seed, reward, version));
     controllers = lineups?.map(readLineup);

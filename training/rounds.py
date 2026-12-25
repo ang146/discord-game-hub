@@ -20,6 +20,7 @@ class Bridge:
         self.node = subprocess.Popen(
             ["node", "-r", "ts-node/register/transpile-only", "training/bridge.ts"],
             cwd=ROOT, env={**os.environ, "TS_NODE_PROJECT": "tsconfig.test.json"},
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         return self
 
