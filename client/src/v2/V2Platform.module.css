@@ -643,6 +643,8 @@
   border-color: rgba(133, 192, 131, 0.38);
 }
 
+.page [data-speaking="true"] { outline: 3px solid #43d981; }
+
 .avatarCircle,
 .spectatorAvatar {
   display: grid;

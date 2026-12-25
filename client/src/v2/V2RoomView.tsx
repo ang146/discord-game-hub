@@ -4,6 +4,7 @@ import { isBotLevel, type BotLevel } from "../../../shared/types";
 import { Countdown, V2BigTwo } from "./V2BigTwo";
 import { BigTwoViewport } from "./BigTwoViewport";
 import type { OrientationClient } from "./bigTwoOrientation";
+import { SpeakingUsers, useRoomVoice, type VoiceSource } from "../hooks/useVoiceState";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
@@ -11,7 +12,7 @@ import { V2RoomPreview } from "./V2RoomPreview";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
-  sdk?: OrientationClient;
+  sdk?: OrientationClient & VoiceSource;
   room: V2RoomSnapshot;
   userId: string;
   isBusy: boolean;
@@ -25,7 +26,17 @@ type Props = Readonly<{
   onTransferHost: (newHostUserId: string) => Promise<void>;
 }>;
 
-export function V2RoomView({
+export function V2RoomView(props: Props) {
+  const voice = useRoomVoice(props.sdk);
+  return (
+    <SpeakingUsers.Provider value={voice.speakers}>
+      <RoomContent {...props} voiceStatus={voice.status} />
+    </SpeakingUsers.Provider>
+  );
+}
+
+function RoomContent({
+  voiceStatus,
   sdk,
   room,
   userId,
@@ -38,7 +49,7 @@ export function V2RoomView({
   onSetReady,
   onSetSpectatorSharing,
   onTransferHost,
-}: Props) {
+}: Props & { voiceStatus: string }) {
   const [bySuit, setBySuit] = useState(false);
   const [transferTarget, setTransferTarget] = useState("");
   const currentMember = room.members.find((member) => member.userId === userId);
@@ -86,7 +97,7 @@ export function V2RoomView({
         <ul className={styles.spectatorList}>
           {room.spectators.map((member) => (
             <li key={member.userId}>
-              <V2Avatar className={styles.spectatorAvatar} displayName={member.displayName} src={member.avatarUrl} />
+              <V2Avatar userId={member.userId} className={styles.spectatorAvatar} displayName={member.displayName} src={member.avatarUrl} />
               <span className={styles.spectatorName}>
                 {member.displayName}{member.userId === userId ? " · You" : ""}{member.disconnected ? " · Offline" : ""}
               </span>
@@ -143,6 +154,7 @@ export function V2RoomView({
                 <div><dt>Players</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
                 <div><dt>Status</dt><dd>{room.status === "WAITING" ? "Waiting" : "In play"}</dd></div>
               </dl>
+              {sdk && <p className={styles.menuNote}>Speaking indicator · {voiceStatus}</p>}
               <label className={styles.fieldLabel}>
                 Bot difficulty
                 <select value={isBotLevel(room.preGameConfiguration.botLevel) ? room.preGameConfiguration.botLevel : "easy"}
