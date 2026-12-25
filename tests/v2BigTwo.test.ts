@@ -316,6 +316,28 @@ test("only the last connection reserves a seat, expiry transfers host and a bot 
   expect(vi.getTimerCount()).toBe(0);
 });
 
+test("round scores balance and carry over through reconnect without double counting", () => {
+  const disconnect = presence.connect(host, "first");
+  start();
+  const end = finishRound();
+  const first = end.results!;
+  expect(first).toHaveLength(4);
+  const pot = end.playerCardCounts.reduce((sum, p) => sum + p.count, 0);
+  for (const [i, row] of first.entries()) {
+    const { count, userId } = end.playerCardCounts[i];
+    const points = userId === end.currentTurn ? pot : -count;
+    expect(row).toMatchObject({ userId, remaining: count, points, total: points });
+  }
+  disconnect();
+  presence.connect(host, "second");
+  expect(app.sync(host).room?.game?.results).toEqual(first);
+  vi.advanceTimersByTime(15_000);
+  expect(app.getRoom(host).game?.results).toBeUndefined();
+  const second = finishRound().results!;
+  expect(second.reduce((sum, row) => sum + row.total, 0)).toBe(0);
+  second.forEach((row, i) => expect(row.total).toBe(first[i].points + row.points));
+});
+
 test("seat change during intermission resets continuity, all humans shorten the clock", () => {
   const first = start();
   app.joinRoom(spectator);
@@ -323,7 +345,9 @@ test("seat change during intermission resets continuity, all humans shorten the 
   expect(() => app.takeSeat({ ...spectator, seatNumber: 4 })).toThrow();
   const end = finishRound();
   expect(() => app.takeSeat({ ...spectator, seatNumber: 4 })).toThrow();
-  expect(app.takeSeat(spectator).game?.hand).toEqual([]);
+  const seated = app.takeSeat(spectator).game!;
+  expect(seated.hand).toEqual([]);
+  expect(seated.results).toEqual(end.results);
   bigTwo({ ...host, ...target(end), action: "next" });
   expect(app.getRoom(host).game?.nextRoundAt).toBe(Date.now() + 15_000);
   bigTwo({ ...spectator, ...target(end), action: "next" });
@@ -332,6 +356,9 @@ test("seat change during intermission resets continuity, all humans shorten the 
     runtimeId: first.runtimeId, round: 2, firstTurn: true, freeTurn: false,
   });
   expect(app.getRoom(spectator).game?.hand).toHaveLength(13);
+  const next = finishRound().results!;
+  expect(next[1].userId).toBe(spectator.userId);
+  for (const row of next) expect(row.total).toBe(row.points);
 });
 
 test("intermission departure clears votes and keeps the shortened game deadline", () => {

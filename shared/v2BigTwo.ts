@@ -16,6 +16,7 @@ export type BigTwoRequest = BigTwoAction & {
 };
 
 export type BigTwoSnapshot = GameTurnState & {
+  results?: BigTwoResult[];
   runtimeId: string;
   round: number;
   turn: number;
@@ -28,4 +29,10 @@ export type BigTwoSnapshot = GameTurnState & {
   winner: string | null;
   nextRoundAt: number | null;
   nextReady: string[];
+};
+
+export type BigTwoResult = Pick<Player, "userId" | "displayName"> & {
+  remaining: number;
+  points: number;
+  total: number;
 };

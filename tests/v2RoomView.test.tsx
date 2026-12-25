@@ -168,6 +168,16 @@ test("only the active player gets play controls and spectators never render a ha
     for (const [button] of cards) expect(button).not.toContain("disabled");
     expect(other).not.toContain(">Play</button>");
     expect(other).not.toContain(">Pass</button>");
+    const result = renderRoom({ ...app.getRoom({ ...table, userId: "viewer" }), game: {
+      ...game, phase: "POST_ROUND", winner: "Alice", nextRoundAt: Date.now() + 15000,
+      results: game.players.map(({ userId, displayName }, i) => ({
+        userId, displayName, remaining: i, points: i === 0 ? 6 : -i, total: i === 0 ? 12 : -2 * i,
+      })),
+    } }, "viewer");
+    expect(result).toContain("Alice wins");
+    expect(result).toContain("<td>0</td><td>+6</td><td>+12</td>");
+    expect(result).toContain("<td>3</td><td>-3</td><td>-6</td>");
+    expect(result).not.toContain("Ready for next round");
   } finally {
     app.dispose();
     vi.useRealTimers();
