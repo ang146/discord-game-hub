@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import { V2RoomView } from "../client/src/v2/V2RoomView";
+import { reduceV2PlatformDataState } from "../client/src/v2/platformState";
 import type { V2RoomSnapshot } from "../client/src/v2/types";
 
 function createRoom(spectatorUserId?: string): V2RoomSnapshot {
@@ -70,6 +71,7 @@ function renderRoom(room: V2RoomSnapshot, userId: string): string {
     onTakeSeat: vi.fn(async () => undefined),
     onBecomeSpectator: vi.fn(async () => undefined),
     onSetReady: vi.fn(async () => undefined),
+    onSetSpectatorSharing: vi.fn(async () => undefined),
     onTransferHost: vi.fn(async () => undefined),
   }));
 }
@@ -136,7 +138,7 @@ describe("V2 Room shell", () => {
   });
 });
 
-test("only the active player gets play controls and spectators never render a hand", () => {
+test("only the active player gets play controls and spectators can choose consenting hands", () => {
   vi.useFakeTimers();
   const app = createV2Platform();
   try {
@@ -156,6 +158,15 @@ test("only the active player gets play controls and spectators never render a ha
     expect(observer).not.toContain('aria-label="Sort hand by suit"');
     expect(observer).not.toContain(">Play</button>");
     const game = app.getRoom({ ...table, userId: "viewer" }).game!;
+    expect(observer).not.toContain("View shared hand");
+    app.setSpectatorSharing({ ...table, userId: "alice", enabled: true });
+    expect(view("viewer")).toContain("View shared hand");
+    expect(view("bob")).not.toContain("View shared hand");
+    const room = app.getRoom({ ...table, userId: "viewer" });
+    const offline = reduceV2PlatformDataState({ room, lobby: null, errorMessage: null }, { type: "connection-lost" });
+    expect(offline.room?.game?.sharedHands).toBeUndefined();
+    app.setSpectatorSharing({ ...table, userId: "alice", enabled: false });
+    expect(view("viewer")).not.toContain("View shared hand");
     const active = view(game.currentTurn);
     expect(active).toContain('aria-label="3♦"');
     expect(active).toContain('disabled="">Pass</button>');

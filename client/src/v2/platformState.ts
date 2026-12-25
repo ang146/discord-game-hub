@@ -8,6 +8,7 @@ export type V2PlatformDataState = Readonly<{
 }>;
 
 export type V2PlatformDataAction =
+  | Readonly<{ type: "connection-lost" }>
   | Readonly<{ type: "sync"; lobby: V2LobbySnapshot; room: V2RoomSnapshot | null }>
   | Readonly<{ type: "lobby-loaded"; snapshot: V2LobbySnapshot }>
   | Readonly<{ type: "room-loaded"; snapshot: V2RoomSnapshot }>
@@ -108,6 +109,11 @@ export function reduceV2PlatformDataState(
   action: V2PlatformDataAction,
 ): V2PlatformDataState {
   switch (action.type) {
+    case "connection-lost": {
+      const room = state.room;
+      if (!room?.game?.sharedHands) return state;
+      return { ...state, room: { ...room, game: { ...room.game, sharedHands: undefined } } };
+    }
     case "sync":
       return { lobby: action.lobby, room: action.room, errorMessage: null };
     case "lobby-loaded":

@@ -240,9 +240,15 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     }
   }
 
-  snapshot(userId: string): BigTwoSnapshot {
+  snapshot(userId: string, sharing?: ReadonlySet<string>): BigTwoSnapshot {
     const players = this.players;
-    const seat = this.room.getMember(userId)?.seatNumber;
+    const viewer = this.room.getMember(userId);
+    const seat = viewer?.seatNumber;
+    const sharedHands = viewer?.role === "SPECTATOR" && !this.intermission &&
+      !this.room.isDisconnected(userId) && sharing?.size
+      ? players.flatMap((player, i) => player.type === "human" && sharing.has(player.userId)
+        ? [{ userId: player.userId, cards: structuredClone(this.hands[i]) }] : [])
+      : [];
     return {
       runtimeId: this.runtimeId, round: this.round, turn: this.turn,
       phase: this.intermission ? "POST_ROUND" : "PLAYING",
@@ -253,6 +259,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
         players[(this.current + players.length - 1 - i) % players.length].userId),
       freeTurn: this.free, firstTurn: this.first,
       hand: seat && !this.intermission ? structuredClone(this.hands[seat - 1]) : [],
+      ...(sharedHands.length > 0 && { sharedHands }),
       winner: this.winner?.displayName ?? null,
       ...(this.results && { results: structuredClone(this.results) }),
       nextReady: [...this.ready], nextRoundAt: this.nextRoundAt,

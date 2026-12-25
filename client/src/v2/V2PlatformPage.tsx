@@ -52,6 +52,7 @@ export function V2PlatformPage({ userId, displayName }: Props) {
             onTakeSeat={platform.takeSeat}
             onBecomeSpectator={platform.becomeSpectator}
             onSetReady={platform.setReady}
+            onSetSpectatorSharing={platform.setSpectatorSharing}
             onTransferHost={platform.transferHost}
           />
         ) : (

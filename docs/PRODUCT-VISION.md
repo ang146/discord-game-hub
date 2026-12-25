@@ -86,6 +86,8 @@ A four-player game may still have additional spectators.
 
 Users may move between seated-player and spectator states when allowed by the Room/Game lifecycle.
 
+Players may choose to share their own private information with Room spectators in games that support it. Sharing is off by default. In Big Two it lets spectators choose a shared hand to watch during play.
+
 ### The UI should feel like a tabletop room
 
 Before a game begins, the Room should visually preview the selected game.

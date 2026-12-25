@@ -24,6 +24,7 @@ export type V2RoomSeatSnapshot = Readonly<{
 }>;
 
 export type V2RoomSnapshot = Readonly<{
+  spectatorSharing?: boolean;
   roomId: string;
   name: string;
   status: V2RoomStatus;

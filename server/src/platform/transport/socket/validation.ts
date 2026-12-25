@@ -72,6 +72,15 @@ export function parseJoinRoomRequest(payload: unknown): JoinRoomRequest {
   };
 }
 
+export function parseSpectatorSharingRequest(payload: unknown) {
+  const request = requireObject(payload);
+  requireExactKeys(request, ["roomId", "enabled"]);
+  if (typeof request.enabled !== "boolean") {
+    throw new TransportPayloadValidationError("enabled must be a boolean");
+  }
+  return { roomId: requireNonEmptyString(request, "roomId"), enabled: request.enabled };
+}
+
 export function parseSetReadyRequest(payload: unknown): SetReadyRequest {
   const request = requireObject(payload);
   requireExactKeys(request, ["roomId", "ready"]);

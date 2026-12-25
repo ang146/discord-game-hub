@@ -91,7 +91,6 @@ Planned / ideas:
 - Take an available seat.
 - Seat queue.
 - Join active Room as spectator.
-- Potential per-user preference controlling spectator access to private information where a game supports it.
 - Server-enforced privacy.
 
 ## Big Two
@@ -181,13 +180,7 @@ Ideas:
 - card sorting;
 - default join mode: Auto-seat / Spectate.
 
-### Server-authoritative where required
-
-Ideas:
-
-- spectator visibility of private hand/information.
-
-Do not rely on client-side hiding for private information.
+Server-authoritative spectator sharing is covered in [Architecture V2](ARCHITECTURE-V2.md#spectators).
 
 ## Testing
 

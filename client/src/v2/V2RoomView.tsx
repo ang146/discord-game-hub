@@ -18,6 +18,7 @@ type Props = Readonly<{
   onTakeSeat: (seatNumber?: number) => Promise<void>;
   onBecomeSpectator: () => Promise<void>;
   onSetReady: (ready: boolean) => Promise<void>;
+  onSetSpectatorSharing: (enabled: boolean) => Promise<void>;
   onTransferHost: (newHostUserId: string) => Promise<void>;
 }>;
 
@@ -31,6 +32,7 @@ export function V2RoomView({
   onTakeSeat,
   onBecomeSpectator,
   onSetReady,
+  onSetSpectatorSharing,
   onTransferHost,
 }: Props) {
   const [bySuit, setBySuit] = useState(false);
@@ -126,6 +128,11 @@ export function V2RoomView({
           <details className={styles.moreMenu}>
             <summary>More</summary>
             <div className={styles.morePanel}>
+              <label className={styles.sharing}>
+                <input type="checkbox" checked={room.spectatorSharing ?? false} disabled={isBusy}
+                  onChange={event => void onSetSpectatorSharing(event.target.checked)} />
+                Let spectators see my hand in all rooms
+              </label>
               {room.game && spectators}
               <dl className={styles.roomDetails}>
                 <div><dt>Host</dt><dd>{hostName}</dd></div>

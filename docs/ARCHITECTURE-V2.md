@@ -337,7 +337,11 @@ Spectators are normal Room members who do not currently occupy a player seat.
 
 Their presence must not be limited by the selected game's maximum player count.
 
-Future behaviours such as seat queues, controlled private-information visibility, or taking over seats may be added without changing the fundamental Room model.
+The platform keeps an in-memory spectator sharing preference per authenticated user across Rooms, guilds and sessions. It defaults to off and resets on server restart. Only the owner can change it. Changes trigger fresh viewer-specific snapshots in each affected guild.
+
+The Game Runtime decides what can be disclosed. During a Big Two round, only connected Room spectators receive the hands of currently seated humans who opted in. Spectators choose which authorized hand to display locally. Revocation, a move to a player seat, bot takeover and round end remove access. A disconnected client clears shared hands until it receives a fresh snapshot.
+
+Future behaviours such as seat queues or taking over seats may be added without changing the fundamental Room model.
 
 Those behaviours are not required for the first V2 migration unless needed to preserve an existing Big Two flow.
 

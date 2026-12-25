@@ -38,6 +38,7 @@ export type V2PlatformState = Readonly<{
   takeSeat: (seatNumber?: number) => Promise<void>;
   becomeSpectator: () => Promise<void>;
   setReady: (ready: boolean) => Promise<void>;
+  setSpectatorSharing: (enabled: boolean) => Promise<void>;
   transferHost: (newHostUserId: string) => Promise<void>;
   changeSelectedGame: (gameId: string) => Promise<void>;
 }>;
@@ -187,6 +188,7 @@ export function useV2Platform(
           onStateChange: state => {
             setConnectionState(state);
             if (state !== "READY") {
+              dispatch({ type: "connection-lost" });
               connectionEpoch.current++;
               setPending(0);
               revision.current++;
@@ -236,6 +238,7 @@ export function useV2Platform(
     takeSeat,
     becomeSpectator,
     setReady,
+    setSpectatorSharing: enabled => updateRoom(roomId => activeClient.setSpectatorSharing(roomId, enabled)),
     transferHost,
     changeSelectedGame,
   };

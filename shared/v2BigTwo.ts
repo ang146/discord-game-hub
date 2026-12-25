@@ -23,6 +23,7 @@ export type BigTwoSnapshot = GameTurnState & {
   phase: "PLAYING" | "POST_ROUND";
   players: Player[];
   hand: Card[];
+  sharedHands?: { userId: string; cards: Card[] }[];
   firstTurn: boolean;
   lastPlayedBy: string | null;
   passedUserIds: string[];

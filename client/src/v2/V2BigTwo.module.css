@@ -43,7 +43,17 @@
 .results .actions { position: static; transform: none; margin: 2vh auto 0; }
 .results .actions button { padding: 0 1em; }
 
-/* Only counts are available for the other hands. */
+.watch {
+  max-width: 37vw;
+  height: 100%;
+  border-radius: 0.7em;
+  background: #223446;
+  color: inherit;
+  border: 1px solid #62b892;
+  padding: 0 0.7em;
+  font: inherit;
+}
+
 .backs {
   position: absolute;
   display: flex;
