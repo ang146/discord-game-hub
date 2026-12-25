@@ -42,6 +42,7 @@ export function V2PlatformPage({ userId, displayName }: Props) {
       <div className={styles.contentArea}>
         {platform.room ? (
           <V2RoomView
+            key={platform.connectionState}
             room={platform.room}
             userId={userId}
             isBusy={platform.isBusy || platform.connectionState !== "READY"}

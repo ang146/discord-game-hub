@@ -127,15 +127,6 @@ export function V2RoomView({
             <summary>More</summary>
             <div className={styles.morePanel}>
               {room.game && spectators}
-              {room.game && currentMember?.role === "SEATED_PLAYER" && (
-                <label className={styles.fieldLabel}>
-                  Sort hand
-                  <select value={bySuit ? "suit" : "rank"} onChange={event => setBySuit(event.target.value === "suit")}>
-                    <option value="rank">By rank</option>
-                    <option value="suit">By suit</option>
-                  </select>
-                </label>
-              )}
               <dl className={styles.roomDetails}>
                 <div><dt>Host</dt><dd>{hostName}</dd></div>
                 <div><dt>Players</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
@@ -191,9 +182,10 @@ export function V2RoomView({
       </header>
 
       {room.game ? (
-        <V2BigTwo key={room.game.runtimeId + "-" + room.game.round} room={room} game={room.game}
+        <V2BigTwo key={[room.game.runtimeId, room.game.round, userId, currentMember?.role, room.game.hand.length].join(":")}
+          room={room} game={room.game}
           userId={userId} busy={isBusy} onPlay={onPlay} onSpectate={onBecomeSpectator}
-          onTakeSeat={onTakeSeat} bySuit={bySuit} />
+          onTakeSeat={onTakeSeat} bySuit={bySuit} onToggleSort={() => setBySuit(value => !value)} />
       ) : (
         <div className={styles.roomWorkspace}>
           <div className={styles.tableArea}>
