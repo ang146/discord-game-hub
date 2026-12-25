@@ -137,11 +137,11 @@ Do not silently fix unrelated issues in the same task.
 
 ### Git commits
 
-Do **not** create Git commits unless the user explicitly asks you to commit.
+Start each independent feature or fix on its own focused branch from the latest local `dev`.
 
-Leave completed changes in the working tree for manual review.
+Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge the branch into local `dev` using `git merge --no-ff`. No separate manual review or per-commit approval is required.
 
-A report/final response may suggest a commit message, but must not run `git commit` by default.
+Do not push, open a pull request or deploy unless the user explicitly requests it.
 
 ## Testing baseline
 
