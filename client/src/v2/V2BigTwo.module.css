@@ -311,29 +311,39 @@
   .table { gap: 1.4vh; }
 }
 
-@media (max-aspect-ratio: 1/1) {
-  .board { --face: 12.5vw; --step: 7vw; }
-  .top .backs { bottom: 85%; }
-  .backs i { width: 11vw; }
-  .backs i + i { margin-left: -6vw; }
-  .left i, .right i { width: 14vw; }
-  .left i + i, .right i + i { margin: -6vw 0 0; }
-  .top .player { top: 16%; }
-  .player { min-width: 26vw; max-width: 31vw; }
-  .left .player, .right .player { top: 23%; }
-  .bottom .player { top: 66%; left: 50%; transform: translateX(-50%); }
-  .table { inset: 32% 6% 37%; }
-  .table::before, .table::after { transform: perspective(140vw) rotateX(28deg); height: 130%; }
-  .table::after { height: 117%; }
-  .played { --face: 12vw; }
-  .actions { top: 75%; gap: 2vw; }
-  .actions button, .actions strong { padding: 0 4vw; }
-  .hint { top: 84%; max-width: 94vw; }
-  .hint button { flex: none; }
-  .hand { top: 91%; }
-  .board .sort { bottom: 28%; }
-  .hand button > div { font-size: 3.65vw; }
-  .hand button > div > div { left: 4%; }
-  .hand button:not(:last-child) > div > span { visibility: hidden; }
-  .bottom .player small { left: 105%; top: 0; transform: none; }
+.guidance, .rotate { display: none; }
+
+/* Hide only the playing surface. React keeps the same hand, timers and session. */
+@media (width < 480px), (height < 280px), (aspect-ratio < 4/3) {
+  .desktop .surface { display: none; }
+  .desktop .guidance { display: flex; }
+}
+
+@media (width < 480px), (height < 280px), (orientation: portrait) {
+  .mobile .surface { display: none; }
+  .mobile .guidance { display: flex; }
+}
+
+@media (orientation: portrait) {
+  .mobile .rotate { display: block; }
+  .mobile .expand { display: none; }
+}
+
+.guidance {
+  position: absolute;
+  inset: max(52px, 12vh) 0 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 0.6em;
+  overflow: auto;
+  padding: 0.65em 5vw;
+  text-align: center;
+  font-size: clamp(12px, 2.6vmin, 20px);
+  color: #bed1e4;
+}
+.guidance strong { color: #86e6bd; font-size: 1.24em; }
+.guidance span { max-width: 32ch; }
+@media (height < 160px) {
+  .guidance span { display: none; }
 }
