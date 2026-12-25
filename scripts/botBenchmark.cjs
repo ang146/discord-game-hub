@@ -119,8 +119,7 @@ function round(initial, seats) {
   throw new Error("Round stalled");
 }
 
-// Each level occupies the extra seat equally often. Include both adjacent
-// and opposite duplicates, and balance the direction of play.
+// Each level takes each seat equally often, in both directions of play.
 function permutations(values) {
   if (!values.length) return [[]];
   return [...new Set(values)].flatMap(first => {
@@ -132,12 +131,12 @@ function permutations(values) {
 function alternating(a, b) {
   return [[a, b, a, b], [b, a, b, a]];
 }
-const matches = { mixed: BOT_LEVELS.flatMap(level => permutations([...BOT_LEVELS, level])) };
+const matches = { mixed: permutations(BOT_LEVELS) };
 // Preserve the historical pre-010 policy as a comparison, by strategy lineage.
 const historical = { easy: "easy", normal: "hard", hard: "professional" };
 for (const [i, level] of BOT_LEVELS.entries()) {
   if (i) matches[level] = alternating(BOT_LEVELS[i - 1], level);
-  matches["old-" + level] = alternating("old-" + historical[level], level);
+  if (historical[level]) matches["old-" + level] = alternating("old-" + historical[level], level);
 }
 console.log({ seed, deals, samples: SAMPLES });
 for (const name of filters.length ? filters : Object.keys(matches)) {

@@ -574,7 +574,7 @@ The Room may own bot seat configuration required to prepare a game.
 
 The Game Runtime owns bot gameplay behaviour.
 
-Big Two fills all four seats. The host selects Easy (default), Normal or Hard before the game. Easy uses the smallest legal move unless it can win immediately. Normal plans disjoint combinations and uses public play history. Hard compares moves using up to 96 sampled worlds in cooperative batches during the existing bot delay, with Normal as its fallback. Professional is reserved for a future trained model and is unavailable.
+Big Two fills all four seats. The host selects Easy (default), Normal, Hard or Professional before the game. Easy uses the smallest legal move unless it can win immediately. Normal plans disjoint combinations and uses public play history. Hard compares moves using up to 96 sampled worlds. Professional uses a [pretrained four-player model](BIG-TWO-TRAINING.md#professional-inference) to score locally legal moves using its own hand and public information. Hard and Professional work in cooperative batches during the existing bot delay, with Normal as their fallback if no suggestion is ready.
 
 A bot takes over a departing player's hand through the end of the round on explicit leave or reservation expiry. When the last seated human leaves, the runtime ends immediately and remaining spectators return to the waiting Room.
 

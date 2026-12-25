@@ -1,6 +1,14 @@
 # Big Two offline training
 
-This experiment runs locally with synthetic players. Professional stays unavailable in the Activity. There is no server endpoint, real player data, model loader in the game or change to dealing.
+These experiments run locally with synthetic players. Training checkpoints stay offline. The Activity uses a separately packaged pretrained model for Professional.
+
+## Professional inference
+
+The server uses the [four-player best checkpoint](https://github.com/XavionM/Big_Two/blob/4907fa21f3db0ee6e9b55240ddd446d70e287a80/checkpoints_final/dmc_best_4p.pt) by Xavion Mirchandani, © 2026, under the [MIT license](../server/src/professional/LICENSE). Keep the notice with the weights. The server build copies both into dist. No model download, Python installation or GPU is needed at runtime.
+
+To reproduce the packaged weights, download that exact file and run `python training/export_professional.py path/to/dmc_best_4p.pt server/src/professional/weights.f32` in the training environment. The exporter checks the pinned SHA-256 before loading with `weights_only=True`, checks the parameters and writes little-endian float32 data in layer order. The server verifies the output digest at startup.
+
+The [v1 features](https://github.com/XavionM/Big_Two/blob/4907fa21f3db0ee6e9b55240ddd446d70e287a80/big_two/rl/features.py) use 225 state values and 63 per action. State contains the acting hand, played cards, one unseen pool, current play and type, relative hand sizes, player count and lead flag. Candidates contain the cards, type, size and Pass flag. The 512/512/256 network scores legal candidates only. Server rules control opening, straights (including 2-3-4-5-6), flush comparisons, re-entry after Pass and immediate wins. The upstream game engine and its scoring rules are not used.
 
 ## Setup on the training PC
 

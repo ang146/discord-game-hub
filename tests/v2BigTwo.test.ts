@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PlayerPresenceManager } from "../server/src/platform/application/playerPresenceManager";
 import { calcBotMove } from "../server/src/botLogic";
 import * as botSearch from "../server/src/botSearch";
+import * as professional from "../server/src/professional";
 import { validatePlay } from "../shared/cardLogic";
 import { BIG_TWO_GAME_ID, BOT_LEVELS, type BigTwoRequest, type BigTwoSnapshot } from "../shared/v2BigTwo";
 
@@ -81,10 +82,10 @@ test("Big Two rejects invalid bot settings and defaults to Easy", () => {
   expect(start().players[1]).toMatchObject({ type: "bot", level: "easy" });
 });
 
-test("a stale professional request is rejected without changing the level or countdown", () => {
+test("invalid difficulty is rejected without changing the level or countdown", () => {
   app.updatePreGameConfig({ ...host, configuration: { botLevel: "normal" } });
   const before = app.setReady({ ...host, ready: true });
-  expect(() => app.updatePreGameConfig({ ...host, configuration: { botLevel: "professional" } }))
+  expect(() => app.updatePreGameConfig({ ...host, configuration: { botLevel: "pro" } }))
     .toThrow("Invalid bot setting");
   expect(app.getRoom(host)).toMatchObject({
     startsAt: before.startsAt, readyUserIds: [host.userId], preGameConfiguration: { botLevel: "normal" },
@@ -261,16 +262,18 @@ test("Hard preserves a reserved hand through reconnect and finishes before the f
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test.each(["leave", "dispose"])("Hard receives only public state and its own hand, cancels on %s", stop => {
-  app.updatePreGameConfig({ ...host, configuration: { botLevel: "hard" } });
+test.each([
+  ["hard", "leave"], ["hard", "dispose"], ["professional", "leave"], ["professional", "dispose"],
+])("%s receives only public state and its own hand, cancels on %s", (level, stop) => {
+  app.updatePreGameConfig({ ...host, configuration: { botLevel: level } });
   const random = vi.spyOn(Math, "random").mockImplementation(botSearch.seededRandom(243));
-  const search = vi.spyOn(botSearch, "search");
+  const search = level === "hard" ? vi.spyOn(botSearch, "search") : vi.spyOn(professional, "professionalSearch");
   try {
     const game = start();
     expect(game.currentTurn).toBe("bot-1");
     const [ctx] = search.mock.calls[0];
     expect(ctx).toEqual({
-      level: "hard", actorSeat: 1, passes: 0, isFirstTurn: true,
+      level, actorSeat: 1, passes: 0, isFirstTurn: true,
       turnOrder: game.playerCardCounts, centerPile: [], lastPlayed: null, hand: expect.any(Array),
     });
     expect(ctx.hand).toHaveLength(13);

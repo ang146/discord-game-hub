@@ -75,13 +75,14 @@ function renderRoom(room: V2RoomSnapshot, userId: string): string {
 }
 
 describe("V2 Room shell", () => {
-  test("the host can select exactly Easy, Normal and Hard with Easy as default", () => {
+  test("the host can select Professional alongside the existing levels with Easy as default", () => {
     const markup = renderRoom(createRoom(), "host");
     const difficulty = markup.split("Bot difficulty")[1].split("</select>")[0];
     const options = [...difficulty.matchAll(/<option value="([^"]+)"([^>]*)>([^<]+)<\/option>/g)]
       .map(([, value, attributes, label]) => [value, label, attributes.includes("selected")]);
     expect(options).toEqual([
       ["easy", "Easy", true], ["normal", "Normal", false], ["hard", "Hard", false],
+      ["professional", "Professional", false],
     ]);
   });
 
