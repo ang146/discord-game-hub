@@ -1,4 +1,4 @@
-"""Paired two-learner card-payoff runs. See docs/BIG-TWO-TRAINING.md."""
+"""Paired card-payoff runs. See docs/BIG-TWO-TRAINING.md."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -22,7 +22,9 @@ SCALE = 10.0
 ALGORITHMS = {"ppo": Learner, "dmc": DMC}
 
 
-def lineups(seed, offset, count):
+def lineups(seed, offset, count, self_play=False):
+    if self_play:
+        return [[None] * 4 for _ in range(count)]
     # Each shuffled block of 12 uses all ordered pairs of external seats.
     # Each four-game prefix within a block covers each seat once per bot.
     result = []
@@ -38,11 +40,13 @@ def lineups(seed, offset, count):
     return result[offset % 12:offset % 12 + count]
 
 
-def fit(tables, agent, size):
+def fit(tables, agent, size, self_play=False):
     start = perf_counter()
     deals = seeds(agent.seed, 1, agent.games, size)
-    seats = lineups(agent.seed, agent.games, size)
+    seats = lineups(agent.seed, agent.games, size, self_play)
     result = tables.play(agent, deals, seats)
+    if self_play and result.external_steps:
+        raise RuntimeError("Unexpected external action during self-play")
     if result.learner_steps != len(result.rows):
         raise RuntimeError("Incomplete decision records")
     for row in result.rows:
@@ -104,10 +108,12 @@ def restore(folder, name, device):
     return agent
 
 
-def run(folder, warm, workers, slots, batch_size, device, resume):
+def run(folder, warm, workers, slots, batch_size, device, resume, self_play=False):
     config = dict(schema=1, warm_sha=digest(warm), workers=workers, slots=slots,
                   batch=batch_size, device=device, milestones=list(MILESTONES),
                   validation=VALIDATION, reward="cards", scale=SCALE)
+    if self_play:
+        config["self_play"] = True
     if resume:
         if json.loads((folder / "config.json").read_text()) != config:
             raise ValueError("Run configuration changed")
@@ -160,7 +166,7 @@ def run(folder, warm, workers, slots, batch_size, device, resume):
                             log("checkpoint", **checkpoint(folder, name, agent))
                         log("stopped", algorithm=name, games=agent.games)
                         return
-                    metrics = fit(tables, agent, min(batch_size, goal - agent.games))
+                    metrics = fit(tables, agent, min(batch_size, goal - agent.games), self_play)
                     log("batch", algorithm=name, **metrics)
                     if agent.games == goal or agent.games - saved >= 2048:
                         log("checkpoint", **checkpoint(folder, name, agent))
@@ -180,8 +186,10 @@ if __name__ == "__main__":
     parser.add_argument("--batch", type=int, default=192)
     parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--self-play", action="store_true",
+                        help="all four training seats share one learner, validation stays against Hard")
     args = parser.parse_args()
     if not 1 <= args.batch <= 512 or not 1 <= args.workers <= 32:
         parser.error("Invalid batch or worker count")
     torch.set_num_threads(1)
-    run(args.folder, args.warm, args.workers, args.slots, args.batch, args.device, args.resume)
+    run(args.folder, args.warm, args.workers, args.slots, args.batch, args.device, args.resume, args.self_play)
