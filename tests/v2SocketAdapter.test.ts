@@ -120,6 +120,7 @@ describe("V2 Socket.IO event contract", () => {
       TAKE_SEAT: "v2:room:take-seat",
       BECOME_SPECTATOR: "v2:room:spectate",
       SET_READY: "v2:room:set-ready",
+      SET_SPECTATOR_SHARING: "v2:preferences:spectator-sharing",
       TRANSFER_HOST: "v2:room:transfer-host",
       CHANGE_SELECTED_GAME: "v2:room:change-game",
       UPDATE_PRE_GAME_CONFIG: "v2:room:update-config",
@@ -129,6 +130,19 @@ describe("V2 Socket.IO event contract", () => {
     expect([...socket.listeners.keys()].sort()).toEqual(
       Object.values(V2_SOCKET_EVENTS).sort(),
     );
+  });
+
+  test("sharing requires an authenticated owner and an exact boolean payload", () => {
+    const app = createV2Platform();
+    const { socket } = registerSocket(app);
+    const event = V2_SOCKET_EVENTS.SET_SPECTATOR_SHARING;
+    const request = { roomId: "table", enabled: true };
+    app.createRoom({ ...HOST_CONTEXT, roomId: "table", roomName: "Table" });
+    expectFailure(registerSocket(app, null).socket.request(event, request), "AUTHENTICATION_REQUIRED");
+    expectFailure(socket.request(event, { ...request, userId: "victim" }), "INVALID_REQUEST");
+    expectFailure(socket.request(event, { ...request, enabled: "true" }), "INVALID_REQUEST");
+    expect(app.sync(HOST_CONTEXT).room?.spectatorSharing).toBe(false);
+    app.dispose();
   });
 
   test("valid listRooms returns a transport-safe success response", () => {

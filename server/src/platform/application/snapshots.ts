@@ -27,6 +27,7 @@ export type RoomSeatSnapshot = Readonly<{
 }>;
 
 export type RoomSnapshot<View = unknown> = Readonly<{
+  spectatorSharing?: boolean;
   roomId: string;
   name: string;
   status: RoomStatus;
@@ -64,7 +65,7 @@ export type LobbySnapshot = Readonly<{
   rooms: readonly RoomSummarySnapshot[];
 }>;
 
-export function toRoomSnapshot<View>(room: Room<View>, viewerId?: string): RoomSnapshot<View> {
+export function toRoomSnapshot<View>(room: Room<View>, viewerId?: string, sharing?: ReadonlySet<string>): RoomSnapshot<View> {
   const members = [...room.members]
     .sort((a, b) => a.joinedOrder - b.joinedOrder)
     .map((member) => toMemberSnapshot(room, member));
@@ -90,8 +91,10 @@ export function toRoomSnapshot<View>(room: Room<View>, viewerId?: string): RoomS
     activeGameGameId: room.activeGame?.gameId ?? null,
     startsAt: room.startsAt,
     serverTime: Date.now(),
-    ...(viewerId && room.getMember(viewerId) && room.activeGame
-      ? { game: room.activeGame.snapshot(viewerId) } : {}),
+    ...(viewerId && room.getMember(viewerId) && {
+      spectatorSharing: sharing?.has(viewerId) ?? false,
+      ...(room.activeGame && { game: room.activeGame.snapshot(viewerId, sharing) }),
+    }),
   };
 }
 

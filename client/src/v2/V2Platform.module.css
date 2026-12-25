@@ -447,6 +447,17 @@
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
 }
 
+.sharing {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.sharing input { flex: none; width: 18px; height: 18px; accent-color: #86e6bd; }
+
 .roomDetails {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

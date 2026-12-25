@@ -72,6 +72,7 @@ export type GameRegistration<View> = Readonly<{
 export class PlatformApplication<View = unknown> {
   private readonly lobbiesByGuildId = new Map<string, Lobby<View>>();
   private readonly gamesById = new Map<string, GameRegistration<View>>();
+  private readonly sharingUsers = new Set<string>();
 
   private readonly timers = new Map<Room<View>, ReturnType<typeof setTimeout>>();
   private readonly listeners = new Set<(guildId: string) => void>();
@@ -88,13 +89,31 @@ export class PlatformApplication<View = unknown> {
       for (const room of lobby.listRooms()) room.activeGame?.dispose();
     }
     this.lobbiesByGuildId.clear();
+    this.sharingUsers.clear();
     this.listeners.clear();
   }
 
   sync({ guildId, userId }: { guildId: string; userId: string }) {
     const lobby = this.lobbiesByGuildId.get(guildId);
     const room = lobby && this.findMemberRoom(lobby, userId);
-    return { lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId) : null };
+    return { lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers) : null };
+  }
+
+  setSpectatorSharing(command: RoomMemberCommand & { enabled: boolean }): RoomSnapshot<View> {
+    const { guildId, roomId, userId, enabled } = command;
+    const room = this.requireRoom(guildId, roomId);
+    this.requireMember(room, userId);
+    if (typeof enabled !== "boolean" || room.isDisconnected(userId)) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Cannot update sharing preference");
+    }
+    if (enabled) this.sharingUsers.add(userId);
+    else this.sharingUsers.delete(userId);
+    // An account may have active sessions in more than one guild.
+    for (const [id, lobby] of this.lobbiesByGuildId) {
+      if (!this.findMemberRoom(lobby, userId)) continue;
+      for (const listener of this.listeners) listener(id);
+    }
+    return toRoomSnapshot(room, userId, this.sharingUsers);
   }
 
   presenceChanged(
@@ -148,7 +167,7 @@ export class PlatformApplication<View = unknown> {
       this.timers.set(room, timer);
     }
     for (const listener of this.listeners) listener(guildId);
-    return toRoomSnapshot(room, viewerId);
+    return toRoomSnapshot(room, viewerId, this.sharingUsers);
   }
 
   constructor(
@@ -205,7 +224,7 @@ export class PlatformApplication<View = unknown> {
   getRoom(command: Readonly<{ guildId: string; roomId: string; userId?: string }>): RoomSnapshot<View> {
     const room = this.requireRoom(command.guildId, command.roomId);
     if (command.userId !== undefined) this.requireMember(room, command.userId);
-    return toRoomSnapshot(room, command.userId);
+    return toRoomSnapshot(room, command.userId, this.sharingUsers);
   }
 
   joinRoom(command: JoinRoomCommand): RoomSnapshot<View> {

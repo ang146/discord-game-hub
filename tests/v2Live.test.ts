@@ -67,11 +67,26 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     const game = watcher.latest()!.game!;
     const opener = players.find(p => p.userId === game.currentTurn)!;
     const firstHand = (await opener.client.getRoom(roomId)).game!.hand;
+    expect(game.sharedHands).toBeUndefined();
+    await expect(outsider.client.setSpectatorSharing(roomId, true)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
+    const duplicate = await connect(opener.userId);
+    const secondWatcher = await connect("watcher");
+    await duplicate.client.setSpectatorSharing(roomId, true);
+    await expect.poll(() => opener.latest()?.spectatorSharing).toBe(true);
+    await expect.poll(() => watcher.latest()?.game?.sharedHands).toEqual([{ userId: opener.userId, cards: firstHand }]);
+    await expect.poll(() => secondWatcher.latest()?.game?.sharedHands).toEqual(watcher.latest()?.game?.sharedHands);
+    for (const peer of players) expect((await peer.client.getRoom(roomId)).game?.sharedHands).toBeUndefined();
+    duplicate.socket.disconnect();
     opener.socket.disconnect();
     await expect.poll(() => watcher.latest()?.members.find(m => m.userId === opener.userId)?.disconnected).toBe(true);
     const restored = await connect(opener.userId);
     players[players.indexOf(opener)] = restored;
     expect((await restored.client.sync()).room?.game?.hand).toEqual(firstHand);
+    expect(restored.latest()?.spectatorSharing ?? (await restored.client.getRoom(roomId)).spectatorSharing).toBe(true);
+    await restored.client.setSpectatorSharing(roomId, false);
+    await expect.poll(() => watcher.latest()?.game?.sharedHands).toBeUndefined();
+    await expect.poll(() => secondWatcher.latest()?.game?.sharedHands).toBeUndefined();
+    expect((await watcher.client.sync()).room?.game?.sharedHands).toBeUndefined();
     await expect(watcher.client.bigTwo({ ...target(game), action: "pass" }))
       .rejects.toMatchObject({ code: "INVALID_OPERATION" });
     const spoof = await watcher.socket.emitWithAck(V2_SOCKET_EVENTS.BIG_TWO, {
@@ -91,6 +106,9 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
       }
     }
     expect(current.winner).toBe(opener.userId);
+    expect(current.results?.find(row => row.userId === opener.userId)).toMatchObject({
+      remaining: 0, points: 39, total: 39,
+    });
     for (const peer of players) await peer.client.bigTwo({ ...target(current), action: "next" });
     await expect.poll(() => watcher.latest()?.game?.round, { timeout: 7000 }).toBe(2);
     expect(watcher.latest()?.game?.runtimeId).toBe(game.runtimeId);

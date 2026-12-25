@@ -406,6 +406,54 @@ test("leaving on turn transfers the existing hand to a bot and resets the next o
   expect(app.getRoom(host).game).toMatchObject({ runtimeId: game.runtimeId, firstTurn: true, round: 2 });
 });
 
+test("only current spectators see opted-in hands and bot takeover removes disclosure", () => {
+  app.joinRoom(guest);
+  app.joinRoom(spectator);
+  app.setReady({ ...guest, ready: true });
+  const first = start();
+  const watch = () => app.getRoom(spectator).game!;
+  expect(watch().sharedHands).toBeUndefined();
+  app.setSpectatorSharing({ ...host, enabled: true });
+  expect(watch().sharedHands).toEqual([{ userId: host.userId, cards: first.hand }]);
+  app.setSpectatorSharing({ ...guest, enabled: true });
+  expect(watch().sharedHands).toHaveLength(2);
+  expect(app.getRoom(host).game?.sharedHands).toBeUndefined();
+  expect(app.getRoom(guest).game?.sharedHands).toBeUndefined();
+  app.presenceChanged(spectator, "disconnected");
+  expect(watch().sharedHands).toBeUndefined();
+  app.setSpectatorSharing({ ...host, enabled: false });
+  app.presenceChanged(spectator, "reconnected");
+  expect(watch().sharedHands).toEqual([{ userId: guest.userId, cards: app.getRoom(guest).game?.hand }]);
+  app.leaveRoom(guest);
+  expect(watch().players[1].type).toBe("bot");
+  expect(watch().sharedHands).toBeUndefined();
+  expect(app.joinRoom(guest).spectatorSharing).toBe(true);
+  expect(watch().sharedHands).toBeUndefined();
+  app.setSpectatorSharing({ ...host, enabled: true });
+  finishRound();
+  expect(watch().sharedHands).toBeUndefined();
+  app.takeSeat(spectator);
+  vi.advanceTimersByTime(15_000);
+  expect(watch().hand).toHaveLength(13);
+  expect(watch().sharedHands).toBeUndefined();
+  expect(app.getRoom(guest).game?.sharedHands).toEqual([{ userId: host.userId, cards: app.getRoom(host).game?.hand }]);
+});
+
+test("per-account revocation reaches other guild sessions and leaves other accounts alone", () => {
+  const other = { ...host, guildId: "guild-2" };
+  app.createRoom({ ...other, roomName: "Other" });
+  app.joinRoom(guest);
+  app.setSpectatorSharing({ ...host, enabled: true });
+  expect(app.getRoom(other).spectatorSharing).toBe(true);
+  expect(app.getRoom(guest).spectatorSharing).toBe(false);
+  const notify = vi.fn();
+  app.subscribe(notify);
+  app.setSpectatorSharing({ ...other, enabled: false });
+  expect(notify).toHaveBeenCalledWith(host.guildId);
+  expect(notify).toHaveBeenCalledWith(other.guildId);
+  expect(app.getRoom(host).spectatorSharing).toBe(false);
+});
+
 test("a destroyed Room cannot start a replacement with the same ID", () => {
   app.setReady({ ...host, ready: true });
   app.leaveRoom(host);

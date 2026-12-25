@@ -18,7 +18,7 @@ export interface GameRuntime<View = unknown> {
   advance(): void;
   dispose(): void;
   act(userId: string, request: unknown): boolean;
-  snapshot(viewerId: string): View;
+  snapshot(viewerId: string, sharing?: ReadonlySet<string>): View;
   onSeatChange?(): void;
 }
 

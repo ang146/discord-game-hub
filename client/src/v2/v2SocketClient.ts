@@ -65,6 +65,7 @@ export interface V2SocketClient {
   takeSeat(roomId: string, seatNumber?: number): Promise<V2RoomSnapshot>;
   becomeSpectator(roomId: string): Promise<V2RoomSnapshot>;
   setReady(roomId: string, ready: boolean): Promise<V2RoomSnapshot>;
+  setSpectatorSharing(roomId: string, enabled: boolean): Promise<V2RoomSnapshot>;
   transferHost(roomId: string, newHostUserId: string): Promise<V2RoomSnapshot>;
   changeSelectedGame(roomId: string, gameId: string): Promise<V2RoomSnapshot>;
   updatePreGameConfig(
@@ -192,6 +193,9 @@ export function createV2SocketClient(
         { roomId, ready },
         "Could not update ready state",
       ),
+    setSpectatorSharing: (roomId, enabled) =>
+      request(socket, V2_SOCKET_EVENTS.SET_SPECTATOR_SHARING, { roomId, enabled },
+        "Could not change spectator sharing"),
     transferHost: (roomId, newHostUserId) =>
       request(
         socket,

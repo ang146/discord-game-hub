@@ -46,6 +46,10 @@ function comboName(cards: PlayingCard[]) {
 export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPlay, onSpectate, onTakeSeat }: Props) {
   const [selection, setSelection] = useState<string[]>([]);
   const self = game.players.findIndex(player => player.userId === userId);
+  const [watching, setWatching] = useState("");
+  const shared = self < 0 ? game.sharedHands : undefined;
+  const watched = shared?.find(row => row.userId === watching);
+  const focus = watched ? game.players.findIndex(player => player.userId === watching) : self;
   const finished = game.phase === "POST_ROUND";
   const myTurn = !finished && game.currentTurn === userId && self >= 0;
   const actor = game.players.find(p => p.userId === game.currentTurn);
@@ -102,13 +106,13 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
   return (
     <section className={styles.board} aria-label="Big Two table">
       {game.players.map((player, index) => {
-        const position = (index - Math.max(0, self) + game.players.length) % game.players.length;
+        const position = (index - Math.max(0, focus) + game.players.length) % game.players.length;
         const count = game.playerCardCounts[index].count;
         const offline = room.members.some(m => m.userId === player.userId && m.disconnected);
         const avatar = player.type === "bot" ? "/bot.png" : player.avatarUrl;
         return (
           <div key={player.userId} className={positions[position]}>
-            {index !== self && (
+            {index !== focus && (
               <div aria-hidden="true" className={styles.backs}>
                 {Array.from({ length: count }, (_, i) => <i key={i} />)}
               </div>
@@ -146,7 +150,26 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
       </div>
 
       {self < 0 ? (
-        <div className={styles.actions}>Spectating</div>
+        <>
+          <div className={styles.actions}>
+            {shared?.length ? (
+              <select className={styles.watch} aria-label="View shared hand" value={watched?.userId ?? ""}
+                onChange={event => setWatching(event.target.value)}>
+                <option value="">Spectating · Choose hand</option>
+                {game.players.map((player, index) => shared.some(row => row.userId === player.userId) && (
+                  <option key={player.userId} value={player.userId}>Seat {index + 1} · {player.displayName}</option>
+                ))}
+              </select>
+            ) : "Spectating"}
+          </div>
+          {watched && (
+            <div className={styles.hand} aria-label="Shared hand">
+              {sortCards(watched.cards).map(card => (
+                <button key={key(card)} disabled aria-label={key(card)}><Card card={card} /></button>
+              ))}
+            </div>
+          )}
+        </>
       ) : (
         <>
           {myTurn && (

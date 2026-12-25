@@ -22,6 +22,7 @@ import {
   parseListRoomsRequest,
   parseRoomRequest,
   parseSetReadyRequest,
+  parseSpectatorSharingRequest,
   parseTakeSeatRequest,
   parseTransferHostRequest,
   parseUpdatePreGameConfigRequest,
@@ -41,6 +42,7 @@ export type PlatformApplicationPort = Pick<
   | "takeSeat"
   | "becomeSpectator"
   | "setReady"
+  | "setSpectatorSharing"
   | "transferHost"
   | "changeSelectedGame"
   | "updatePreGameConfig"
@@ -89,6 +91,10 @@ export function registerV2SocketHandlers(
 ): void {
   registerCommand(socket, V2_SOCKET_EVENTS.SYNC, parseListRoomsRequest, options,
     (_, context) => application.sync(context));
+  registerCommand(socket, V2_SOCKET_EVENTS.SET_SPECTATOR_SHARING, parseSpectatorSharingRequest, options,
+    (request, context) => application.setSpectatorSharing({
+      ...request, guildId: context.guildId, userId: context.userId,
+    }));
   registerCommand(socket, V2_SOCKET_EVENTS.BIG_TWO, parseBigTwoRequest, options,
     (request, context) => application.gameAction({
       guildId: context.guildId, userId: context.userId, roomId: request.roomId,
