@@ -91,6 +91,8 @@ The terminal score is minus each loser's own remaining card count. The winner ge
 
 Validation uses stream 2 starting at offset 30,000 with four rotations of each deal against three Hard seats. JSON records are ordered by deal and model seat, each containing win indicator, raw score, remaining cards and mean rank. The promotion split stays untouched. Checkpoints at 10k, 50k and 100k and periodic snapshots have distinct names. Each algorithm's JSON manifest identifies the latest completed checkpoint and SHA-256. A STOP file in the run directory requests a checkpoint and exit between batches. After it has exited, remove that marker and repeat the same launch with `--resume`. Never start a fresh run to recover a failed one. Resume checks configuration, source hash, checkpoint digest and counters, and writes a new event log. Disregard uncheckpointed tail events from an interrupted session.
 
+For a four-seat comparison, use `--self-play` with a new folder. Within each training batch all four seats use the same learner, including its usual exploration and DMC guidance schedule. Each action receives only its own seat's return. No heuristic takes a training seat. All four perspectives remain separate. The default two-seat schedule, card payoff, model initialization, update settings and one-against-three-Hard evaluation stay unchanged. Resume requires the original mode. Equal game counts now give different numbers of learner decisions and optimizer steps.
+
 ## Evaluation
 
 The only empty hand at round end identifies the winner in either mode. Evaluation also reports mean cards left (including zero on wins) and mean rank for the model seat. Terminal results stay outside the observations used by both policy and value heads.
