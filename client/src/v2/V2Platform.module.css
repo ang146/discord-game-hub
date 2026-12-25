@@ -872,6 +872,11 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   .gameHeading span { max-width: 28vw; }
 }
 
+@media (max-width: 350px) {
+  .liveRoom .gameHeading { display: none; }
+  .liveRoom .roomHeading { justify-content: flex-end; }
+}
+
 @media (min-width: 1156px) and (min-height: 581px) {
   .roomView, .lobbyLayout {
     --text: clamp(13px, min(1vw, 1.65vh), 18px);

@@ -2,6 +2,8 @@ import { V2Avatar } from "./V2Avatar";
 import { BOT_LEVELS, type BigTwoAction } from "../../../shared/v2BigTwo";
 import { isBotLevel, type BotLevel } from "../../../shared/types";
 import { Countdown, V2BigTwo } from "./V2BigTwo";
+import { BigTwoViewport } from "./BigTwoViewport";
+import type { OrientationClient } from "./bigTwoOrientation";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
@@ -9,6 +11,7 @@ import { V2RoomPreview } from "./V2RoomPreview";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
+  sdk?: OrientationClient;
   room: V2RoomSnapshot;
   userId: string;
   isBusy: boolean;
@@ -23,6 +26,7 @@ type Props = Readonly<{
 }>;
 
 export function V2RoomView({
+  sdk,
   room,
   userId,
   isBusy,
@@ -189,10 +193,12 @@ export function V2RoomView({
       </header>
 
       {room.game ? (
-        <V2BigTwo key={[room.game.runtimeId, room.game.round, userId, currentMember?.role, room.game.hand.length].join(":")}
-          room={room} game={room.game}
-          userId={userId} busy={isBusy} onPlay={onPlay} onSpectate={onBecomeSpectator}
-          onTakeSeat={onTakeSeat} bySuit={bySuit} onToggleSort={() => setBySuit(value => !value)} />
+        <BigTwoViewport sdk={sdk}>
+          <V2BigTwo key={[room.game.runtimeId, room.game.round, userId, currentMember?.role, room.game.hand.length].join(":")}
+            room={room} game={room.game}
+            userId={userId} busy={isBusy} onPlay={onPlay} onSpectate={onBecomeSpectator}
+            onTakeSeat={onTakeSeat} bySuit={bySuit} onToggleSort={() => setBySuit(value => !value)} />
+        </BigTwoViewport>
       ) : (
         <div className={styles.roomWorkspace}>
           <div className={styles.tableArea}>

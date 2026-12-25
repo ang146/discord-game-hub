@@ -27,7 +27,7 @@ export default function App() {
   return (
     <div className={styles.activityShell}>
       <div className={styles.workspaceContent}>
-        <V2PlatformPage userId={discord.userId} displayName={discord.displayName} />
+        <V2PlatformPage userId={discord.userId} displayName={discord.displayName} sdk={discord.sdk} />
       </div>
     </div>
   );

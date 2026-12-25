@@ -2,15 +2,17 @@ import { useState } from "react";
 import { useV2Platform } from "./useV2Platform";
 import { V2LobbyView } from "./V2LobbyView";
 import { V2RoomView } from "./V2RoomView";
+import type { OrientationClient } from "./bigTwoOrientation";
 import { getDefaultV2RoomName } from "./platformState";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
+  sdk: OrientationClient;
   userId: string;
   displayName: string;
 }>;
 
-export function V2PlatformPage({ userId, displayName }: Props) {
+export function V2PlatformPage({ userId, displayName, sdk }: Props) {
   const platform = useV2Platform();
   const [roomName, setRoomName] = useState(() => getDefaultV2RoomName(displayName));
 
@@ -42,6 +44,7 @@ export function V2PlatformPage({ userId, displayName }: Props) {
       <div className={styles.contentArea}>
         {platform.room ? (
           <V2RoomView
+            sdk={sdk}
             key={platform.connectionState}
             room={platform.room}
             userId={userId}
