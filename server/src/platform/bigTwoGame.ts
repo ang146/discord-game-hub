@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { validatePlay } from "../../../shared/cardLogic";
 import { isBotLevel, type BotLevel, type Card, type PlayedTurn, type Player } from "../../../shared/types";
-import { BIG_TWO_GAME_ID, type BigTwoSnapshot } from "../../../shared/v2BigTwo";
+import { BIG_TWO_GAME_ID, type BigTwoResult, type BigTwoSnapshot } from "../../../shared/v2BigTwo";
 import { readBigTwoRequest } from "./bigTwoRequest";
 import { calcBotMove, type BotContext, type BotMove } from "../botLogic";
 import { search } from "../botSearch";
@@ -45,6 +45,8 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   private round = 0;
   private turn = 0;
   private winner: Player | null = null;
+  private results?: BigTwoResult[];
+  private readonly totals = new Map<string, number>();
   private readonly ready = new Set<string>();
   private rosterChanged = false;
   private nextRoundAt: number | null = null;
@@ -90,6 +92,8 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     const cards = deal(players);
     this.hands = players.map(player => cards.get(player.userId)!);
     const continuing = this.winner && !this.rosterChanged;
+    this.results = undefined;
+    if (!continuing) this.totals.clear();
     this.current = continuing
       ? players.findIndex(player => player.userId === this.winner?.userId)
       : this.hands.findIndex(hand => hand.some(c => c.rank === "3" && c.suit === "♦"));
@@ -146,6 +150,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
 
   onSeatChange(): void {
     this.rosterChanged = true;
+    this.totals.clear();
     if (this.intermission) {
       this.ready.clear();
     } else if (this.botAt === null) {
@@ -201,6 +206,15 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
       this.first = this.free = false;
       if (!remaining.length) {
         this.winner = player;
+        // Freeze the finishing roster before seats can change during intermission.
+        const pot = this.hands.reduce((sum, hand) => sum + hand.length, 0);
+        this.results = this.players.map(({ userId, displayName }, index) => {
+          const remaining = this.hands[index].length;
+          const points = index === this.current ? pot : -remaining;
+          const total = (this.totals.get(userId) ?? 0) + points;
+          this.totals.set(userId, total);
+          return { userId, displayName, remaining, points, total };
+        });
         this.nextRoundAt = Date.now() + 15_000;
       }
     }
@@ -240,6 +254,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
       freeTurn: this.free, firstTurn: this.first,
       hand: seat && !this.intermission ? structuredClone(this.hands[seat - 1]) : [],
       winner: this.winner?.displayName ?? null,
+      ...(this.results && { results: structuredClone(this.results) }),
       nextReady: [...this.ready], nextRoundAt: this.nextRoundAt,
     };
   }

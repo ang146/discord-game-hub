@@ -562,6 +562,8 @@ Big Two uses one runtime across rounds. The first play of a fresh round must con
 
 The winner leads the next round after a 15-second intermission. When all seated humans ready, the remaining time is capped at five seconds. A participating roster change resets winner priority for the next deal. Joins during play start as spectators. Seats can change between rounds without revealing the previous occupant's hand.
 
+At round end each loser loses one point per remaining card and the winner gains their sum. Big Two freezes the results for the finishing players throughout intermission. Totals carry over while the same roster continues, including temporary disconnects. A seat change resets accumulated points, including when a bot takes over during play.
+
 A future game may instead automatically begin a new hand after a short fixed countdown.
 
 The Room must not hard-code one universal post-round voting/ready flow.

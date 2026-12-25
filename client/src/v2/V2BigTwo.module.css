@@ -18,6 +18,31 @@
 
 .board button:disabled { cursor: default; }
 
+.results {
+  position: absolute;
+  inset: max(13vh, 56px) 0 4vh;
+  margin: auto;
+  width: min(92%, 43em);
+  height: fit-content;
+  max-height: calc(96vh - max(13vh, 56px));
+  overflow: auto;
+  padding: 2.5vh 4%;
+  border: 1px solid #557870;
+  border-radius: 1.1em;
+  background: linear-gradient(#1b443d, #152332 65%);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.results h2, .winner { color: var(--mint); }
+.results table { width: 100%; border-collapse: collapse; margin: 2vh 0; }
+.results th, .results td { padding: 1.25vh 0.4em; border-bottom: 1px solid #ffffff20; text-align: right; }
+.results th:first-child { text-align: left; width: 43%; }
+.results thead { color: #b4cbd5; font-size: 0.9em; }
+.results td:last-child { font-weight: 700; }
+.results .actions { position: static; transform: none; margin: 2vh auto 0; }
+.results .actions button { padding: 0 1em; }
+
 /* Only counts are available for the other hands. */
 .backs {
   position: absolute;
