@@ -153,6 +153,7 @@ test("only the active player gets play controls and spectators never render a ha
     const observer = view("viewer");
     expect(observer).not.toContain('aria-label="Take seat ');
     expect(observer).not.toContain('aria-label="Your hand"');
+    expect(observer).not.toContain('aria-label="Sort hand by suit"');
     expect(observer).not.toContain(">Play</button>");
     const game = app.getRoom({ ...table, userId: "viewer" }).game!;
     const active = view(game.currentTurn);
@@ -160,6 +161,11 @@ test("only the active player gets play controls and spectators never render a ha
     expect(active).toContain('disabled="">Pass</button>');
     const other = view(players.find(id => id !== game.currentTurn)!);
     expect(other).toContain('aria-label="Your hand"');
+    expect(other).toContain('aria-label="Sort hand by suit" aria-pressed="false"');
+    expect(other).not.toContain("By rank</option>");
+    const cards = [...other.matchAll(/<button aria-label="[^"]+[♦♣♥♠]"[^>]*>/g)];
+    expect(cards).toHaveLength(13);
+    for (const [button] of cards) expect(button).not.toContain("disabled");
     expect(other).not.toContain(">Play</button>");
     expect(other).not.toContain(">Pass</button>");
   } finally {

@@ -230,6 +230,24 @@
 .hint button { border: none; background: transparent; color: var(--mint); min-height: 24px; }
 
 .hand { top: 88%; }
+.board .sort {
+  position: absolute;
+  right: 1.5vw;
+  bottom: 2vh;
+  min-height: 34px;
+  padding: 0.45em 0.65em;
+  border: 1px solid #526a81;
+  border-radius: 0.75em;
+  background: #1e3041;
+  color: #aabbcf;
+  font-weight: 700;
+}
+.sort[aria-pressed="false"] span:first-child,
+.sort[aria-pressed="true"] span:last-child { color: var(--mint); text-decoration: underline; }
+.sort:focus-visible { outline: 2px solid white; }
+@media (max-width: 800px) {
+  .board .sort { bottom: 16%; }
+}
 .hand button {
   background: none;
   border: none;
@@ -278,6 +296,7 @@
   .hint { top: 84%; max-width: 94vw; }
   .hint button { flex: none; }
   .hand { top: 91%; }
+  .board .sort { bottom: 28%; }
   .hand button > div { font-size: 3.65vw; }
   .hand button > div > div { left: 4%; }
   .hand button:not(:last-child) > div > span { visibility: hidden; }

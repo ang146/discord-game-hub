@@ -22,6 +22,7 @@ type Props = {
   userId: string;
   busy: boolean;
   bySuit: boolean;
+  onToggleSort: () => void;
   onTakeSeat: () => Promise<void>;
   onPlay: (action: BigTwoAction) => Promise<void>;
   onSpectate: () => Promise<void>;
@@ -38,7 +39,7 @@ function comboName(cards: PlayingCard[]) {
   return isError(combo) ? "" : combo.type.replace(/[A-Z]/g, letter => " " + letter);
 }
 
-export function V2BigTwo({ game, room, userId, busy, bySuit, onPlay, onSpectate, onTakeSeat }: Props) {
+export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPlay, onSpectate, onTakeSeat }: Props) {
   const [selection, setSelection] = useState<string[]>([]);
   const self = game.players.findIndex(player => player.userId === userId);
   const finished = game.phase === "POST_ROUND";
@@ -142,15 +143,19 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onPlay, onSpectate,
           <div className={styles.hand} aria-label="Your hand">
             {hand.map(card => {
               const id = key(card);
-              const picked = myTurn && selection.includes(id);
+              const picked = selection.includes(id);
               return (
-                <button key={id} aria-label={id} aria-pressed={picked} disabled={!myTurn || busy}
+                <button key={id} aria-label={id} aria-pressed={picked} disabled={busy}
                   onClick={() => setSelection(picked ? selection.filter(i => i !== id) : [...selection, id])}>
                   <Card card={card} />
                 </button>
               );
             })}
           </div>
+          <button type="button" className={styles.sort} onClick={onToggleSort}
+            aria-label="Sort hand by suit" aria-pressed={bySuit} title={bySuit ? "Sort by rank" : "Sort by suit"}>
+            <span>A</span> ⇄ <span>♥</span>
+          </button>
         </>
       )}
     </section>
