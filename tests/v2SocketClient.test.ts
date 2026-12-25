@@ -1,8 +1,9 @@
+import { en } from "../client/src/i18n/messages";
 import { describe, expect, test, vi } from "vitest";
 import { V2_SOCKET_EVENTS } from "../shared/v2SocketEvents";
 import {
   createV2SocketClient,
-  getV2ErrorMessage,
+  getV2ErrorCode,
   V2ClientError,
   type V2SocketLike,
 } from "../client/src/v2/v2SocketClient";
@@ -221,14 +222,14 @@ describe("V2 client transport API", () => {
     });
     expect(socket.emitted).toHaveLength(0);
     expect(
-      getV2ErrorMessage(new V2ClientError("AUTHENTICATION_REQUIRED", "secret")),
+      en.errors[getV2ErrorCode(new V2ClientError("AUTHENTICATION_REQUIRED", "secret"))],
     ).toContain("server verified Discord identity");
   });
 
   test("does not expose server message text in user-facing error mapping", () => {
-    const message = getV2ErrorMessage(
+    const message = en.errors[getV2ErrorCode(
       new V2ClientError("INTERNAL_ERROR", "private stack and database detail"),
-    );
+    )];
     expect(message).not.toContain("private stack");
     expect(message).not.toContain("database");
   });
@@ -266,11 +267,11 @@ describe("V2 snapshot-driven view state", () => {
     const current = { ...initialV2PlatformDataState, room: roomSnapshot };
     const state = reduceV2PlatformDataState(current, {
       type: "request-failed",
-      message: "Leave was rejected",
+      code: "NOT_ROOM_MEMBER",
     });
 
     expect(state.room).toBe(roomSnapshot);
-    expect(state.errorMessage).toBe("Leave was rejected");
+    expect(state.errorCode).toBe("NOT_ROOM_MEMBER");
   });
 
   test("Lobby results are kept as server snapshots", () => {
@@ -297,7 +298,7 @@ describe("V2 snapshot-driven view state", () => {
   test("a successful follow-up request clears an earlier connection error", () => {
     const failed = reduceV2PlatformDataState(initialV2PlatformDataState, {
       type: "request-failed",
-      message: "Not connected to the server",
+      code: "SOCKET_UNAVAILABLE",
     });
     const started = reduceV2PlatformDataState(failed, { type: "request-started" });
     const succeeded = reduceV2PlatformDataState(started, {
@@ -305,7 +306,7 @@ describe("V2 snapshot-driven view state", () => {
       snapshot: lobbySnapshot,
     });
 
-    expect(succeeded.errorMessage).toBeNull();
+    expect(succeeded.errorCode).toBeNull();
   });
 });
 
@@ -465,7 +466,7 @@ describe("V2 connection readiness and Lobby actions", () => {
   test("recovered startup error no longer blocks Create after successful Lobby load", () => {
     const failed = reduceV2PlatformDataState(initialV2PlatformDataState, {
       type: "request-failed",
-      message: "Not connected to the server",
+      code: "SOCKET_UNAVAILABLE",
     });
     const started = reduceV2PlatformDataState(failed, { type: "request-started" });
     const recovered = reduceV2PlatformDataState(started, {
@@ -473,7 +474,7 @@ describe("V2 connection readiness and Lobby actions", () => {
       snapshot: lobbySnapshot,
     });
 
-    expect(recovered.errorMessage).toBeNull();
+    expect(recovered.errorCode).toBeNull();
     expect(isCreateRoomEnabled("READY", false, "Friday Table")).toBe(true);
   });
 

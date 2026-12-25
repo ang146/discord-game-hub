@@ -274,37 +274,6 @@ function isTransportResponse<T>(value: unknown): value is V2TransportResponse<T>
   );
 }
 
-export function getV2ErrorMessage(error: unknown): string {
-  if (!(error instanceof V2ClientError)) return "Something went wrong. Please try again.";
-
-  switch (error.code) {
-    case "AUTHENTICATION_REQUIRED":
-      return "V2 Rooms need server verified Discord identity. Reopen the Activity to sign in again.";
-    case "ROOM_NOT_FOUND":
-      return "That Room no longer exists. Refresh the Lobby and try again.";
-    case "ROOM_ALREADY_EXISTS":
-      return "That Room ID is already in use. Try again.";
-    case "ALREADY_IN_ROOM":
-      return "You are already in a Room in this guild.";
-    case "NOT_ROOM_MEMBER":
-      return "You are no longer a member of that Room.";
-    case "NOT_HOST":
-      return "Only the Room host can do that.";
-    case "SEAT_UNAVAILABLE":
-      return "That seat is no longer available.";
-    case "INVALID_GAME":
-      return "That game is not available.";
-    case "INVALID_OPERATION":
-      return "That action is not available in the Room’s current state.";
-    case "INVALID_REQUEST":
-      return "The request was invalid. Check the fields and try again.";
-    case "INTERNAL_ERROR":
-      return "The server could not complete that request. Please try again.";
-    case "SOCKET_UNAVAILABLE":
-      return "Not connected to the server. Check your connection and retry.";
-    case "REQUEST_TIMEOUT":
-      return "The server did not respond. Refresh and try again.";
-    default:
-      return "Something went wrong. Please try again.";
-  }
+export function getV2ErrorCode(error: unknown) {
+  return error instanceof V2ClientError ? error.code : "UNKNOWN";
 }

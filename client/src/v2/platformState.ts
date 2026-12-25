@@ -1,10 +1,11 @@
-import type { V2LobbySnapshot, V2RoomSnapshot } from "./types";
+import { en } from "../i18n/messages";
+import type { V2LobbySnapshot, V2RoomSnapshot, V2TransportErrorCode } from "./types";
 import type { V2ConnectionState } from "./v2SocketClient";
 
 export type V2PlatformDataState = Readonly<{
   lobby: V2LobbySnapshot | null;
   room: V2RoomSnapshot | null;
-  errorMessage: string | null;
+  errorCode: V2TransportErrorCode | "UNKNOWN" | null;
 }>;
 
 export type V2PlatformDataAction =
@@ -14,12 +15,12 @@ export type V2PlatformDataAction =
   | Readonly<{ type: "room-loaded"; snapshot: V2RoomSnapshot }>
   | Readonly<{ type: "room-left" }>
   | Readonly<{ type: "request-started" }>
-  | Readonly<{ type: "request-failed"; message: string }>;
+  | Readonly<{ type: "request-failed"; code: V2TransportErrorCode | "UNKNOWN" }>;
 
 export const initialV2PlatformDataState: V2PlatformDataState = {
   lobby: null,
   room: null,
-  errorMessage: null,
+  errorCode: null,
 };
 
 export type V2PlatformRefreshTarget = "LOBBY" | "ROOM";
@@ -91,9 +92,9 @@ export function isCreateRoomEnabled(
   return connectionState === "READY" && !isBusy && roomName.trim().length > 0;
 }
 
-export function getDefaultV2RoomName(displayName: string): string {
+export function getDefaultV2RoomName(displayName: string, t = en): string {
   const trimmedName = displayName.trim();
-  return trimmedName ? `${trimmedName}'s Room` : "My Room";
+  return trimmedName ? t.defaultRoom(trimmedName) : t.myRoom;
 }
 
 export async function refreshV2LobbyAfterLeave(
@@ -115,16 +116,16 @@ export function reduceV2PlatformDataState(
       return { ...state, room: { ...room, game: { ...room.game, sharedHands: undefined } } };
     }
     case "sync":
-      return { lobby: action.lobby, room: action.room, errorMessage: null };
+      return { lobby: action.lobby, room: action.room, errorCode: null };
     case "lobby-loaded":
-      return { ...state, lobby: action.snapshot, errorMessage: null };
+      return { ...state, lobby: action.snapshot, errorCode: null };
     case "room-loaded":
-      return { ...state, room: action.snapshot, errorMessage: null };
+      return { ...state, room: action.snapshot, errorCode: null };
     case "room-left":
-      return { ...state, room: null, errorMessage: null };
+      return { ...state, room: null, errorCode: null };
     case "request-started":
-      return { ...state, errorMessage: null };
+      return { ...state, errorCode: null };
     case "request-failed":
-      return { ...state, errorMessage: action.message };
+      return { ...state, errorCode: action.code };
   }
 }

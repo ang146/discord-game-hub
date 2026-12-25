@@ -21,6 +21,14 @@
   50%       { opacity: 1;   transform: scale(1.08); }
 }
 
+.language {
+  padding: 6px 10px;
+  border: 1px solid #ffffff30;
+  border-radius: 7px;
+  background: #172017;
+  color: #eee6d6;
+}
+
 .loadingText {
   font-family: 'DM Mono', 'Courier New', monospace;
   font-size: 12px;

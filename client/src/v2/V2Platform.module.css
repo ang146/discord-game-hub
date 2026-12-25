@@ -73,6 +73,24 @@
   margin-bottom: 14px;
 }
 
+.lobbyControls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.language {
+  padding: 7px 8px;
+  border: 1px solid rgba(220, 196, 151, 0.2);
+  border-radius: 7px;
+  background: #172017;
+  color: #eee6d6;
+  font: inherit;
+  font-size: clamp(11px, 1vw, 15px);
+}
+
 .lobbyIntro p:not(.eyebrow) {
   margin-top: 9px;
   color: rgba(238, 230, 214, 0.55);
