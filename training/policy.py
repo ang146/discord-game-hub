@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch import nn
 from torch.distributions import Categorical
@@ -40,16 +41,16 @@ class StrategyPolicy(nn.Module):
 
 def batch(observations, device):
     width = max(len(o["candidates"]) for o in observations)
-    states = torch.tensor([o["state"] for o in observations], dtype=torch.float32)
+    states = np.asarray([o["state"] for o in observations], dtype=np.float32)
     if any(not o["candidates"] for o in observations):
         raise ValueError("No legal candidates")
-    candidates = torch.zeros(len(observations), width, len(observations[0]["candidates"][0]))
-    legal = torch.zeros(len(observations), width, dtype=torch.bool)
+    candidates = np.zeros((len(observations), width, len(observations[0]["candidates"][0])), dtype=np.float32)
+    legal = np.zeros((len(observations), width), dtype=bool)
     for i, obs in enumerate(observations):
         n = len(obs["candidates"])
-        candidates[i, :n] = torch.tensor(obs["candidates"], dtype=torch.float32)
+        candidates[i, :n] = obs["candidates"]
         legal[i, :n] = True
-    return states.to(device), candidates.to(device), legal.to(device)
+    return tuple(torch.from_numpy(a).to(device) for a in (states, candidates, legal))
 
 
 @dataclass
