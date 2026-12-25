@@ -15,24 +15,33 @@ test.each([
   const outcome = { winner, remaining: counts, ranks };
   expect(terminalOutcome(counts, "rank")).toEqual({ outcome, rewards });
   expect(terminalOutcome(counts)).toEqual({ outcome, rewards: counts.map(n => n ? -1 : 3) });
+  const cards = terminalOutcome(counts, "cards");
+  expect(cards.outcome).toEqual(outcome);
+  expect(cards.rewards).toEqual(counts.map(n => n ? -n : counts.reduce((a, b) => a + b, 0)));
+  expect(cards.rewards.reduce((a, b) => a + b, 0)).toBe(0);
 });
 
 test("switching terminal payouts preserves observations and zero intermediate rewards", () => {
   const standard = new Episode(82);
   const ranked = new Episode(82, "rank");
+  const cards = new Episode(82, "cards");
   for (;;) {
     expect(ranked.observation).toEqual(standard.observation);
     const { seat } = ranked.observation;
     const a = standard.step("easy");
     const b = ranked.step("easy");
+    const c = cards.step("easy");
+    expect(c.next).toEqual(a.next);
     if (a.next === null && b.next === null) {
       expect(b.outcome).toEqual(a.outcome);
       expect(a.outcome.winner).toBe(seat);
+      expect(c.rewards).toEqual(terminalOutcome(a.outcome.remaining, "cards").rewards);
       expect(b.rewards[seat]).toBe(5);
       expect(a.rewards[seat]).toBe(3);
       break;
     }
     expect(b).toEqual(a);
+    expect(c).toEqual(a);
     expect(b.rewards).toEqual([0, 0, 0, 0]);
     expect(b).not.toHaveProperty("outcome");
   }

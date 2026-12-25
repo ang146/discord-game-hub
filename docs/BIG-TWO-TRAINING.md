@@ -81,6 +81,16 @@ Each game rotates one learner against three independently drawn Normal/Hard seat
 
 The separate `dmc-v1` checkpoint stores the Q network, frozen guide, Adam, game offset and RNG states. Use a dedicated output path. No model is loaded by the Activity.
 
+## Paired card-payoff experiment
+
+`training/experiment.py` is the separate long-run entry point. It sequentially trains PPO and DMC for exactly 100,000 deals each. Provide a new `--folder` and the v2 imitation checkpoint via `--warm`. Defaults are CUDA, 12 Node workers, 8 slots per worker and up to 192 complete games per update. The last batch at each milestone is shortened. Avoid running two copies in the same folder.
+
+The same seed and absolute game index determine deals and seating for both algorithms. Shuffled blocks of twelve cover every ordered pair of external seats. Each four-game sub-block rotates Normal and Hard through every position. Both other seats use the same frozen-during-collection network. Each learner contributes its own observation, action and return. The game still runs through BigTwoGame. Workers execute external actions locally with the existing bot logic. Python batches ready learner observations across workers. Worker timing can change the order of random draws, so reproducible schedules do not imply bit-identical training.
+
+The terminal score is minus each loser's own remaining card count. The winner gets their sum. Other actions pay zero. Both optimizers receive scores divided by 10 (range −1.3 to +3.9) to keep targets near the previous scale. PPO still standardizes advantages. Evaluation uses raw points. PPO restores the v2 imitation model and optimizer. DMC copies the same feature projections, trains a fresh Q head and retains its previous guided exploration schedule.
+
+Validation uses stream 2 starting at offset 30,000 with four rotations of each deal against three Hard seats. JSON records are ordered by deal and model seat, each containing win indicator, raw score, remaining cards and mean rank. The promotion split stays untouched. Checkpoints at 10k, 50k and 100k and periodic snapshots have distinct names. Each algorithm's JSON manifest identifies the latest completed checkpoint and SHA-256. A STOP file in the run directory requests a checkpoint and exit between batches. After it has exited, remove that marker and repeat the same launch with `--resume`. Never start a fresh run to recover a failed one. Resume checks configuration, source hash, checkpoint digest and counters, and writes a new event log. Disregard uncheckpointed tail events from an interrupted session.
+
 ## Evaluation
 
 The only empty hand at round end identifies the winner in either mode. Evaluation also reports mean cards left (including zero on wins) and mean rank for the model seat. Terminal results stay outside the observations used by both policy and value heads.

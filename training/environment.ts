@@ -76,18 +76,20 @@ export function createRound(seed: number) {
   }
 }
 
-type RewardMode = "winner" | "rank";
+type RewardMode = "winner" | "rank" | "cards";
 
 // A tie shares both the payout and the mean rank of the occupied places.
 export function terminalOutcome(remaining: number[], mode: RewardMode = "winner") {
   const winner = remaining.indexOf(0);
   const payouts = mode === "rank" ? [5, 1, 0, -1] : [3, -1, -1, -1];
+  const total = remaining.reduce((sum, n) => sum + n, 0);
   const rewards: number[] = [];
   const ranks = remaining.map(count => {
     const ahead = remaining.filter(n => n < count).length;
     const tied = remaining.filter(n => n === count).length;
     const pool = payouts.slice(ahead, ahead + tied);
-    rewards.push(pool.reduce((sum, value) => sum + value, 0) / tied);
+    rewards.push(mode === "cards" ? (count === 0 ? total : -count)
+      : pool.reduce((sum, value) => sum + value, 0) / tied);
     return ahead + (tied + 1) / 2;
   });
   return { rewards, outcome: { winner, remaining, ranks } };
