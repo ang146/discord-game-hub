@@ -18,6 +18,7 @@ const descriptions: Record<BotLevel, string> = {
   easy: 'Plays the smallest valid move unless it can win',
   normal: 'Plans combinations and tracks played cards',
   hard: 'Simulates possible hands to compare plays',
+  professional: 'Uses a trained model to score legal moves',
 };
 
 export function SettingsMenu({ isOpen, selectedGame, botsEnabled = false, botLevel = 'easy', isHost = false, onSelectGame, onToggleBots, onSetBotLevel, onClose }: Props) {

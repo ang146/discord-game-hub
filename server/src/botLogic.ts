@@ -11,6 +11,7 @@ import type { ParsedCombo } from "../../shared/cardLogic";
 import { rankedMoves } from "./botStrategy";
 import { type BotContext, type BotMove, strength } from "./botModel";
 import { search } from "./botSearch";
+import { professionalSearch } from "./professional";
 export { type BotContext, type BotMove } from "./botModel";
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
@@ -24,6 +25,11 @@ export function calcBotMove(ctx: BotContext): BotMove {
       return easyMove(ctx);
     case "normal":
       return rankedMoves(ctx)[0];
+    case "professional": {
+      const simulation = professionalSearch(ctx);
+      while (simulation.batch()) { /* offline or synchronous caller */ }
+      return simulation.best();
+    }
     case "hard": {
       const simulation = search(ctx);
       if (!simulation) return rankedMoves(ctx)[0];

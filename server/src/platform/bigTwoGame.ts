@@ -5,6 +5,7 @@ import { BIG_TWO_GAME_ID, type BigTwoSnapshot } from "../../../shared/v2BigTwo";
 import { readBigTwoRequest } from "./bigTwoRequest";
 import { calcBotMove, type BotContext, type BotMove } from "../botLogic";
 import { search } from "../botSearch";
+import { professionalSearch } from "../professional";
 import { deal } from "../deal";
 import type { GameDefinition, GameRuntime } from "./domain";
 import type { GameRegistration, GameRoom } from "./application";
@@ -111,9 +112,9 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     const player = this.players[this.current];
     if (this.intermission || player.type !== "bot") return;
     this.botAt = Date.now() + 1_200;
-    if (player.level !== "hard") return;
+    if (player.level !== "hard" && player.level !== "professional") return;
     const ctx = this.botContext(player.level);
-    const simulation = search(ctx);
+    const simulation = player.level === "professional" ? professionalSearch(ctx) : search(ctx);
     if (!simulation) return;
     // Work during the existing thinking delay, yielding between small batches.
     const batch = () => {
@@ -217,7 +218,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     if (player.type !== "bot") return;
     const hand = this.hands[this.current];
     const move = this.suggestion ?? calcBotMove(this.botContext(
-      player.level === "hard" ? "normal" : player.level));
+      player.level === "hard" || player.level === "professional" ? "normal" : player.level));
     if (!this.move(move)) {
       // A rejected strategy suggestion must never stall the table.
       const lead = this.first ? hand.find(c => c.rank === "3" && c.suit === "♦")! : hand[0];
