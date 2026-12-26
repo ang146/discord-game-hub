@@ -31,17 +31,14 @@ type Props = Readonly<{
 
 export function V2RoomView(props: Props) {
   const voice = useRoomVoice(props.sdk);
-  const t = useMessages();
-  const status = t.voice[voice.status];
   return (
     <SpeakingUsers.Provider value={voice.speakers}>
-      <RoomContent {...props} voiceStatus={voice.detail ? status + " · " + voice.detail : status} />
+      <RoomContent {...props} />
     </SpeakingUsers.Provider>
   );
 }
 
 function RoomContent({
-  voiceStatus,
   sdk,
   room,
   userId,
@@ -54,7 +51,7 @@ function RoomContent({
   onSetReady,
   onSetSpectatorSharing,
   onTransferHost,
-}: Props & { voiceStatus: string }) {
+}: Props) {
   const t = useMessages();
   const [bySuit, setBySuit] = useState(false);
   const [transferTarget, setTransferTarget] = useState("");
@@ -161,7 +158,6 @@ function RoomContent({
                 <div><dt>{t.players}</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
                 <div><dt>{t.status}</dt><dd>{room.status === "WAITING" ? t.waiting : t.playing}</dd></div>
               </dl>
-              {sdk && <p className={styles.menuNote}>{t.speakingIndicator} · {voiceStatus}</p>}
               <label className={styles.fieldLabel}>
                 {t.language}
                 <LanguageSelect />
