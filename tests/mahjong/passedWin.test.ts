@@ -77,19 +77,24 @@ test("lower call with an eligible win starts restriction, another pung does not 
 
 test("below-minimum pung offer cannot start a restriction when chow skips the waiting seat", () => {
   // Two pairs wait. Completing 中 adds one fan to 對對糊 and 無花.
-  const fixed: Record<number,number> = {52:2,1:3,5:4,9:31};
+  const fixed: Record<number,number> = {52:30,53:30,54:30,55:30,56:2,1:3,5:4,9:31};
   [2,2,31,31,9,9,9,12,12,12,18,18,18].forEach((tile,i) => fixed[3+4*i] = tile);
   const game = new MahjongHand(0,shuffle(fixed), (seat, concealed, melds, tile, _, context) =>
     seat === 3 && !!evaluateWin({ ...context, concealed, melds, tile, roundWind:0 },
       { minimum:5, cap:8, profile:"house", pairs:"distinctPairs", smallWinds:"off", fourConcealed:false }),
     { minimum:5,cap:8,sevenBypassesMinimum:false },"allDiscards");
-  turn(game,0,0);
-  expect(offered(game,3,0)).toBe(false);
-  expect(game.respond(3,{ kind:"pass" },1)).toBe(true);
-  expect(game.respond(1,{ kind:"chow", first:2 },2)).toBe(true);
-  game.advance(1500);
-  expect(game.discard(1,31,1600)).toBe(true);
-  expect(offered(game,3,1600)).toBe(true);
+  // Clear the opening discard first so 地糊 cannot override the minimum check.
+  for (const seat of [0,1,2,3] as const) {
+    turn(game,seat,seat*2000);
+    game.advance(seat*2000+1500);
+  }
+  turn(game,0,8000);
+  expect(offered(game,3,8000)).toBe(false);
+  expect(game.respond(3,{ kind:"pass" },8001)).toBe(true);
+  expect(game.respond(1,{ kind:"chow", first:2 },8002)).toBe(true);
+  game.advance(9500);
+  expect(game.discard(1,31,9600)).toBe(true);
+  expect(offered(game,3,9600)).toBe(true);
 });
 
 test.each([true,false])("kong replacement completes the cycle, including flowers (%s)", flowers => {
