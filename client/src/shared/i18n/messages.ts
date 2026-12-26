@@ -277,7 +277,7 @@ export const zhHK: Messages = {
   readyNext: "準備下一局",
   spectatingFull: "旁觀中 · 已滿座",
   board: "鋤大弟牌枱",
-  pass: "唔要",
+  pass: "跳過",
   lastPlay: "上手",
   opening: "首手要出 3♦",
   freeLead: "自由出牌",

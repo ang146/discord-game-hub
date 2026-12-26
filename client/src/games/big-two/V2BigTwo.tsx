@@ -131,7 +131,7 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
                 <span>{t.cards(count)}</span>
               </div>
               {offline ? <small>{t.reconnecting}</small> :
-                game.passedUserIds.includes(player.userId) && <small className={styles.passed}>{t.pass}</small>}
+                game.passedUserIds.includes(player.userId) && <small className={styles.passed}>Pass</small>}
             </div>
           </div>
         );
@@ -183,10 +183,10 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
           {myTurn && (
             <>
               <div className={styles.actions}>
-                <strong>{t.yourTurn}</strong>
-                <button disabled={busy || !previous} onClick={() => send({ action: "pass" })}>{t.pass}</button>
+                <span className={styles.turnIndicator}>{t.yourTurn}</span>
                 <button className={styles.primary} disabled={busy || !validation.valid}
                   onClick={() => send({ action: "play", cards: selected })}>{t.play}</button>
+                <button disabled={busy || !previous} onClick={() => send({ action: "pass" })}>{t.pass}</button>
               </div>
               {selected.length > 0 && (
                 <div className={styles.hint}>
