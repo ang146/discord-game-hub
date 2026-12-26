@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import type { LobbyPerson } from "../../../shared/v2SocketEvents";
 import { V2Avatar } from "./V2Avatar";
+import { AudioControls } from "./AudioControls";
 import type { V2LobbySnapshot } from "./types";
 import { isCreateRoomEnabled } from "./platformState";
 import type { V2ConnectionState } from "./v2SocketClient";
@@ -52,6 +53,10 @@ export function V2LobbyView({
             {connectionState === "READY" ? t.live : connectionState === "CONNECTING" ? t.connecting : t.offline}
           </span>
           <LanguageSelect className={styles.language} />
+          <details className={styles.moreMenu}>
+            <summary>{t.audio}</summary>
+            <div className={styles.morePanel}><AudioControls /></div>
+          </details>
         </div>
       </div>
 

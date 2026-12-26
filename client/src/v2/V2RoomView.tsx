@@ -1,4 +1,5 @@
 import { V2Avatar } from "./V2Avatar";
+import { AudioControls } from "./AudioControls";
 import { BOT_LEVELS, type BigTwoAction } from "../../../shared/v2BigTwo";
 import { isBotLevel, type BotLevel } from "../../../shared/types";
 import { Countdown, V2BigTwo } from "./V2BigTwo";
@@ -154,6 +155,7 @@ function RoomContent({
                 {t.sharing}
               </label>
               {room.game && spectators}
+              <AudioControls />
               <dl className={styles.roomDetails}>
                 <div><dt>{t.host}</dt><dd>{hostName}</dd></div>
                 <div><dt>{t.players}</dt><dd>{seatedCount} / {room.seats.length}</dd></div>

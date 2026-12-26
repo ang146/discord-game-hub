@@ -427,6 +427,22 @@
   position: relative;
 }
 
+.audioControls {
+  display: grid;
+  gap: 8px;
+  font: 13px/1.4 system-ui, sans-serif;
+  accent-color: #86e6bd;
+}
+.audioControls > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+}
+.audioControls input[type="range"] { display: block; width: 100%; height: 28px; }
+.audioControls label:last-child { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.audioControls input[type="checkbox"] { width: 18px; height: 18px; }
+.lobbyControls .moreMenu summary { font-size: clamp(12px, 1vw, 16px); }
+
 .moreMenu summary {
   display: grid;
   min-height: 36px;

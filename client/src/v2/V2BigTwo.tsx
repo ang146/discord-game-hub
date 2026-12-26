@@ -1,4 +1,5 @@
 import { V2Avatar } from "./V2Avatar";
+import { useCue } from "./audio";
 import { useEffect, useState } from "react";
 import { Card } from "../components/game/Card";
 import { RANKS, SUITS, isError, parseCombo, sortCards, validatePlay, type Card as PlayingCard } from "../types";
@@ -43,6 +44,7 @@ function signed(value: number) {
 export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPlay, onSpectate, onTakeSeat }: Props) {
   const t = useMessages();
   const [selection, setSelection] = useState<string[]>([]);
+  const cue = useCue();
   const self = game.players.findIndex(player => player.userId === userId);
   const [watching, setWatching] = useState("");
   const shared = self < 0 ? game.sharedHands : undefined;
@@ -200,7 +202,10 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
               const picked = selection.includes(id);
               return (
                 <button key={id} aria-label={id} aria-pressed={picked} disabled={busy}
-                  onClick={() => setSelection(picked ? selection.filter(i => i !== id) : [...selection, id])}>
+                  onClick={() => {
+                    cue?.("select");
+                    setSelection(picked ? selection.filter(i => i !== id) : [...selection, id]);
+                  }}>
                   <Card card={card} />
                 </button>
               );
