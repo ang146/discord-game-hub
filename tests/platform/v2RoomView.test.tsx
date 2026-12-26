@@ -1,5 +1,6 @@
 import { createV2Platform } from "../../server/src/platform/attachV2Platform";
 import { createElement } from "react";
+import { DiscordSDKMock } from "@discord/embedded-app-sdk";
 import { LocaleContext } from "../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../client/src/shared/i18n/messages";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -62,8 +63,9 @@ function createRoom(spectatorUserId?: string): V2RoomSnapshot {
   };
 }
 
-function renderRoom(room: V2RoomSnapshot, userId: string, t = en): string {
+function renderRoom(room: V2RoomSnapshot, userId: string, t = en, sdk?: DiscordSDKMock): string {
   const view = createElement(V2RoomView, {
+    sdk,
     room,
     userId,
     isBusy: false,
@@ -81,6 +83,17 @@ function renderRoom(room: V2RoomSnapshot, userId: string, t = en): string {
 }
 
 describe("V2 Room shell", () => {
+  test("More menu never exposes the speaking diagnostics when a Discord SDK is present", () => {
+    const sdk = new DiscordSDKMock("app", "guild", "vc", null);
+    for (const t of [en, zhHK]) {
+      const markup = renderRoom(createRoom(), "host", t, sdk);
+      expect(markup).toContain(t.more);
+      expect(markup).toContain(t.language);
+      expect(markup).toContain(t.sharing);
+      expect(markup).not.toContain(t.speakingIndicator);
+      for (const label of Object.values(t.voice)) expect(markup).not.toContain(label);
+    }
+  });
   test("HK room settings, seat labels and countdown preserve names", () => {
     const room = { ...createRoom("viewer"), startsAt: 6000, serverTime: 1000 };
     const html = renderRoom(room, "viewer", zhHK);
