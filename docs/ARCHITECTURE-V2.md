@@ -564,7 +564,9 @@ This includes game-specific post-round continuation.
 
 Big Two uses one runtime across rounds. The first play of a fresh round must contain 3♦. Passing on the opening play or a free lead is forbidden. Three consecutive passes give the last player a free lead.
 
-The winner leads the next round after a 15-second intermission. When all seated humans ready, the remaining time is capped at five seconds. A participating roster change resets winner priority for the next deal. Joins during play start as spectators. Seats can change between rounds without revealing the previous occupant's hand.
+The runtime shows the winning play to everyone for three seconds. Hand sharing ends immediately and play, seat changes and next-round readiness stay locked until settlement. Reconnecting viewers join the same server-timed reveal.
+
+The winner leads the next round after a 15-second intermission starting at settlement. When all seated humans ready, the remaining time is capped at five seconds. A participating roster change resets winner priority for the next deal. Joins during play start as spectators. Seats can change between rounds without revealing the previous occupant's hand.
 
 At round end each loser loses one point per remaining card and the winner gains their sum. Big Two freezes the results for the finishing players throughout intermission. Totals carry over while the same roster continues, including temporary disconnects. A seat change resets accumulated points, including when a bot takes over during play.
 

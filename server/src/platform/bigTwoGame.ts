@@ -49,6 +49,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   private readonly totals = new Map<string, number>();
   private readonly ready = new Set<string>();
   private rosterChanged = false;
+  private winningPlay?: { endsAt: number; players: Player[] };
   private nextRoundAt: number | null = null;
   private botAt: number | null = null;
   private pending?: NodeJS.Immediate;
@@ -75,8 +76,12 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     });
   }
 
-  get intermission(): boolean {
+  get roundOver(): boolean {
     return this.winner !== null;
+  }
+
+  get intermission(): boolean {
+    return this.nextRoundAt !== null;
   }
 
   get shouldEnd(): boolean {
@@ -84,7 +89,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   }
 
   get deadline(): number | null {
-    return this.nextRoundAt ?? this.botAt;
+    return this.winningPlay?.endsAt ?? this.nextRoundAt ?? this.botAt;
   }
 
   private startRound(): void {
@@ -114,7 +119,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     this.cancelSearch();
     this.botAt = null;
     const player = this.players[this.current];
-    if (this.intermission || player.type !== "bot") return;
+    if (this.roundOver || player.type !== "bot") return;
     this.botAt = Date.now() + 1_200;
     if (player.level !== "hard" && player.level !== "professional") return;
     const ctx = this.botContext(player.level);
@@ -151,7 +156,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   onSeatChange(): void {
     this.rosterChanged = true;
     this.totals.clear();
-    if (this.intermission) {
+    if (this.roundOver) {
       this.ready.clear();
     } else if (this.botAt === null) {
       this.scheduleBot();
@@ -162,8 +167,8 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     return this.free ? null : this.history.at(-1)?.cards ?? null;
   }
 
-  private counts() {
-    return this.players.map(({ userId }, i) => ({ userId, count: this.hands[i].length }));
+  private counts(players = this.players) {
+    return players.map(({ userId }, i) => ({ userId, count: this.hands[i].length }));
   }
 
   act(userId: string, payload: unknown): boolean {
@@ -181,7 +186,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
       }
       return true;
     }
-    if (this.intermission || member.seatNumber !== this.current + 1) return false;
+    if (this.roundOver || member.seatNumber !== this.current + 1) return false;
     return this.move(request);
   }
 
@@ -206,16 +211,16 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
       this.first = this.free = false;
       if (!remaining.length) {
         this.winner = player;
-        // Freeze the finishing roster before seats can change during intermission.
+        // Keep the public table stable even if a player leaves before settlement.
+        this.winningPlay = { endsAt: Date.now() + 3_000, players: this.players };
         const pot = this.hands.reduce((sum, hand) => sum + hand.length, 0);
-        this.results = this.players.map(({ userId, displayName }, index) => {
+        this.results = this.winningPlay.players.map(({ userId, displayName }, index) => {
           const remaining = this.hands[index].length;
           const points = index === this.current ? pot : -remaining;
           const total = (this.totals.get(userId) ?? 0) + points;
           this.totals.set(userId, total);
           return { userId, displayName, remaining, points, total };
         });
-        this.nextRoundAt = Date.now() + 15_000;
       }
     }
     this.turn++;
@@ -227,6 +232,12 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   /** Called only by the application's deadline scheduler. */
   advance(): void {
     if (this.deadline === null || Date.now() < this.deadline) return;
+    if (this.winningPlay) {
+      this.winningPlay = undefined;
+      this.turn++; // Reject delayed ready requests sent during the reveal.
+      this.nextRoundAt = Date.now() + 15_000;
+      return;
+    }
     if (this.intermission) return this.startRound();
     const player = this.players[this.current];
     if (player.type !== "bot") return;
@@ -241,27 +252,27 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   }
 
   snapshot(userId: string, sharing?: ReadonlySet<string>): BigTwoSnapshot {
-    const players = this.players;
+    const players = this.winningPlay ? structuredClone(this.winningPlay.players) : this.players;
     const viewer = this.room.getMember(userId);
     const seat = viewer?.seatNumber;
-    const sharedHands = viewer?.role === "SPECTATOR" && !this.intermission &&
+    const sharedHands = viewer?.role === "SPECTATOR" && !this.roundOver &&
       !this.room.isDisconnected(userId) && sharing?.size
       ? players.flatMap((player, i) => player.type === "human" && sharing.has(player.userId)
         ? [{ userId: player.userId, cards: structuredClone(this.hands[i]) }] : [])
       : [];
     return {
       runtimeId: this.runtimeId, round: this.round, turn: this.turn,
-      phase: this.intermission ? "POST_ROUND" : "PLAYING",
+      phase: this.winningPlay ? "WINNING_PLAY" : this.intermission ? "POST_ROUND" : "PLAYING",
       players, currentTurn: players[this.current].userId,
-      playerCardCounts: this.counts(), centerPile: structuredClone(this.history),
+      playerCardCounts: this.counts(players), centerPile: structuredClone(this.history),
       lastPlayedBy: this.lastPlayedBy,
       passedUserIds: Array.from({ length: this.passes }, (_, i) =>
         players[(this.current + players.length - 1 - i) % players.length].userId),
       freeTurn: this.free, firstTurn: this.first,
-      hand: seat && !this.intermission ? structuredClone(this.hands[seat - 1]) : [],
+      hand: seat && !this.roundOver ? structuredClone(this.hands[seat - 1]) : [],
       ...(sharedHands.length > 0 && { sharedHands }),
       winner: this.winner?.displayName ?? null,
-      ...(this.results && { results: structuredClone(this.results) }),
+      ...(this.intermission && this.results && { results: structuredClone(this.results) }),
       nextReady: [...this.ready], nextRoundAt: this.nextRoundAt,
     };
   }

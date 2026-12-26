@@ -87,7 +87,7 @@ test("v2 candidates preserve legal order, exact residual partitions and public c
   const base = new Episode(91);
   const enhanced = new Episode(91, "rank", 2);
   const statuses = new Set<number>();
-  while (!game.intermission) {
+  while (!game.roundOver) {
     const { state, candidates, seat } = enhanced.observation;
     const view = game.snapshot(String(seat));
     const { hand, centerPile, currentTurn, runtimeId, round, turn } = view;
@@ -116,7 +116,7 @@ test("v2 candidates preserve legal order, exact residual partitions and public c
     const move = chosen[62] ? { action: "pass" } :
       { action: "play", cards: hand.filter(card => chosen[strength(card)]) };
     expect(game.act(currentTurn, { roomId: "offline", runtimeId, round, turn, ...move })).toBe(true);
-    expect(enhanced.step(action).next === null).toBe(game.intermission);
+    expect(enhanced.step(action).next === null).toBe(game.roundOver);
   }
   expect(statuses.size).toBe(3);
 });
@@ -130,7 +130,7 @@ test("seeded headless actions match exhaustive legal sets and independent runtim
   expect(() => env.step(env.observation.candidates.length)).toThrow("Illegal candidate");
 
   let free = false;
-  while (!game.intermission) {
+  while (!game.roundOver) {
     const { seat, candidates, state } = env.observation;
     const view = game.snapshot(String(seat));
     const { hand, currentTurn, firstTurn, freeTurn, turn, round, runtimeId } = view;
@@ -152,8 +152,8 @@ test("seeded headless actions match exhaustive legal sets and independent runtim
     const move = choice.at(-1) ? { action: "pass" } :
       { action: "play", cards: hand.filter(card => choice[strength(card)]) };
     expect(game.act(currentTurn, { roomId: "offline", runtimeId, turn, round, ...move })).toBe(true);
-    expect(result.next === null).toBe(game.intermission);
-    expect(result.rewards).toEqual(game.intermission
+    expect(result.next === null).toBe(game.roundOver);
+    expect(result.rewards).toEqual(game.roundOver
       ? [0, 1, 2, 3].map(i => i === seat ? 3 : -1) : [0, 0, 0, 0]);
   }
   expect(free).toBe(true);

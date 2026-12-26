@@ -109,7 +109,7 @@ export class Episode {
   }
 
   get observation() {
-    if (this.game.intermission) throw new Error("Finished episode");
+    if (this.game.roundOver) throw new Error("Finished episode");
     return this.decision.observation;
   }
 
@@ -132,7 +132,7 @@ export class Episode {
     if (!this.game.act(currentTurn, { roomId: "offline", runtimeId, round, turn, ...move })) {
       throw new Error("Runtime rejected candidate");
     }
-    if (this.game.intermission) {
+    if (this.game.roundOver) {
       const remaining = this.game.snapshot("observer").playerCardCounts.map(p => p.count);
       this.game.dispose();
       return { action, ...terminalOutcome(remaining, this.rewardMode), next: null };

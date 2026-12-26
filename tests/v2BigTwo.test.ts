@@ -46,10 +46,10 @@ function start() {
   return app.getRoom(host).game!;
 }
 
-function finishRound() {
+function playUntilWin() {
   for (let i = 0; i < 220; i++) {
     const game = app.getRoom(host).game!;
-    if (game.phase === "POST_ROUND") return game;
+    if (game.phase === "WINNING_PLAY") return game;
     const player = game.players.find(p => p.userId === game.currentTurn)!;
     const previous = game.freeTurn ? null : game.centerPile.at(-1)?.cards ?? null;
     if (player.type === "bot") {
@@ -73,6 +73,68 @@ function finishRound() {
   }
   throw new Error("Round did not finish");
 }
+
+function finishRound() {
+  const win = playUntilWin();
+  vi.advanceTimersByTime(2_999);
+  expect(app.getRoom(host).game).toEqual(win);
+  vi.advanceTimersByTime(1);
+  const end = app.getRoom(host).game!;
+  expect(end.phase).toBe("POST_ROUND");
+  return end;
+}
+
+test("winning play stays public across reconnect while hands, seats and actions are locked", () => {
+  const disconnect = presence.connect(host, "first");
+  app.joinRoom(spectator);
+  app.setSpectatorSharing({ ...host, enabled: true });
+  start();
+  const win = playUntilWin();
+  expect(win.hand).toEqual([]);
+  expect(win.results).toBeUndefined();
+  expect(win.nextRoundAt).toBeNull();
+  expect(win.sharedHands).toBeUndefined();
+  expect(app.getRoom(spectator).game).toEqual(win);
+  expect(() => app.takeSeat(spectator)).toThrow("Seats are locked");
+  expect(() => app.becomeSpectator(host)).toThrow("Seats are locked");
+  const earlyReady = { ...host, ...target(win), action: "next" } as const;
+  expect(() => bigTwo(earlyReady)).toThrow();
+  disconnect();
+  vi.advanceTimersByTime(2_999);
+  presence.connect(host, "second");
+  expect(app.sync(host).room?.game).toEqual(win);
+  vi.advanceTimersByTime(1);
+  const end = app.getRoom(host).game!;
+  expect(end.nextRoundAt).toBe(Date.now() + 15_000);
+  expect(() => bigTwo(earlyReady)).toThrow();
+  expect(bigTwo({ ...host, ...target(end), action: "next" }).game?.nextRoundAt).toBe(Date.now() + 5_000);
+});
+
+test("host departure during the reveal preserves the final table and scores until settlement", () => {
+  app.joinRoom(guest);
+  app.setReady({ ...guest, ready: true });
+  start();
+  const win = playUntilWin();
+  vi.advanceTimersByTime(500);
+  app.leaveRoom(host);
+  expect(app.getRoom(guest).hostUserId).toBe(guest.userId);
+  vi.advanceTimersByTime(2_499);
+  expect(app.getRoom(guest).game).toEqual(win);
+  vi.advanceTimersByTime(1);
+  const end = app.getRoom(guest).game!;
+  expect(end.results?.map(row => row.userId)).toEqual(win.players.map(player => player.userId));
+  expect(end.results?.find(row => row.remaining === 0)?.displayName).toBe(win.winner);
+  vi.advanceTimersByTime(15_000);
+  expect(app.getRoom(guest).game).toMatchObject({ round: 2, firstTurn: true });
+});
+
+test.each(["leave", "dispose"])("winning play deadline is cancelled on %s", stop => {
+  start();
+  playUntilWin();
+  if (stop === "leave") app.leaveRoom(host);
+  else app.dispose();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 test("Big Two rejects invalid bot settings and defaults to Easy", () => {
   expect(() => app.updatePreGameConfig({ ...host, configuration: { botLevel: "unsupported" } }))
