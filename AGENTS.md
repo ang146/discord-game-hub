@@ -20,6 +20,7 @@ Game Runtime
 
 Before making architectural or lifecycle changes, read:
 
+0. `docs/CURRENT-STATE.md`
 1. `docs/PRODUCT-VISION.md`
 2. `docs/ARCHITECTURE-V2.md`
 3. `docs/FUTURE-FEATURES.md`
@@ -137,9 +138,9 @@ Do not silently fix unrelated issues in the same task.
 
 ### Git commits
 
-Start each independent feature or fix on its own focused branch from the latest local `dev`.
+Start each independent feature or fix on its own focused branch from the latest local `dev`. For the separate Mahjong milestone, start from the latest `mahjong-dev` and merge verified tasks back into `mahjong-dev`; only integrate the full game into `dev` at the agreed acceptance milestone.
 
-Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge the branch into local `dev` using `git merge --no-ff`. No separate manual review or per-commit approval is required.
+Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge the branch into its local integration branch using `git merge --no-ff`. No separate manual review or per-commit approval is required.
 
 Do not push, open a pull request or deploy unless the user explicitly requests it.
 
@@ -249,3 +250,17 @@ When product intent changes, update `docs/PRODUCT-VISION.md`.
 When an idea is added without commitment, update `docs/FUTURE-FEATURES.md`.
 
 Do not promote an item from Future Features into architecture merely because it appears in that file.
+
+### Documentation maintenance
+
+- Keep `docs/CURRENT-STATE.md` concise and current at verified milestones: implementation, testing, acceptance, branch status and blockers are distinct.
+- Keep `docs/FUTURE-FEATURES.md` as an unfinished backlog, not a changelog. Remove completed entries when the user accepts them or when relevant verification confidently establishes completion. Preserve uncertain or deferred ideas instead of silently dropping them.
+- Keep game-specific behavior and rules in `docs/games/`, and update the affected guide when rules or behavior change. Until Mahjong integration, its guide and task plan live on `mahjong-dev`.
+- Move durable verified decisions to the appropriate game guide/current-state or architecture/product contract. Keep working notes and handoffs in ignored `codex-reports/`; do not duplicate stale statuses or claim unverified results.
+
+### Agent planning, model selection and verification
+- Resolve material ambiguity before starting large tasks; split independent work into isolated branches with clear scopes and acceptance criteria.
+- Use local Qwen for bounded mechanical changes and documentation; assign cross-file features or complex logic to Codex Astra Medium; reserve High for genuinely hard game logic, architecture or security issues.
+- Never assume model correctness; inspect diffs, run tests, and verify visual features against actual viewports and the Discord path when possible rather than relying solely on unit tests.
+- The lead delegates independent tasks when requested or approved, avoiding parallel edits in the same files and limiting correction loops to three iterations before user review.
+- For long tasks or handoffs, provide current state plus a concise ignored report covering branch, changes, tests, blockers, and next action without creating unnecessary permanent docs.
