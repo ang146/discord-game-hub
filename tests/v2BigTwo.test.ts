@@ -136,6 +136,32 @@ test.each(["leave", "dispose"])("winning play deadline is cancelled on %s", stop
   expect(vi.getTimerCount()).toBe(0);
 });
 
+// Each seed's first deal has exactly one weak hand. The second deal passes.
+test.each([
+  { seed: 111, weakSeat: 1, opener: "bot-2" },
+  { seed: 64, weakSeat: 2, opener: "alice" },
+  { seed: 67, weakSeat: 3, opener: "bot-2" },
+  { seed: 26, weakSeat: 4, opener: "alice" },
+])("a weak hand at seat $weakSeat forces a redeal before the first snapshot", ({ seed, opener }) => {
+  app.joinRoom(spectator);
+  app.setSpectatorSharing({ ...host, enabled: true });
+  const published: BigTwoSnapshot[] = [];
+  app.subscribe(() => {
+    const game = app.getRoom(spectator).game;
+    if (game) published.push(game);
+  });
+  const random = vi.spyOn(Math, "random").mockImplementation(botSearch.seededRandom(seed));
+  try {
+    const game = start();
+    expect(game.currentTurn).toBe(opener);
+    expect(published).toHaveLength(1);
+    expect(published[0].currentTurn).toBe(opener);
+    expect(published[0].sharedHands).toEqual([{ userId: host.userId, cards: game.hand }]);
+  } finally {
+    random.mockRestore();
+  }
+});
+
 test("Big Two rejects invalid bot settings and defaults to Easy", () => {
   expect(() => app.updatePreGameConfig({ ...host, configuration: { botLevel: "unsupported" } }))
     .toThrow("Invalid bot setting");
