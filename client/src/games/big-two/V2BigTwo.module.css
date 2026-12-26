@@ -351,6 +351,20 @@
   .table { gap: 1.4vh; }
 }
 
+/* On the shortest supported displays, keep selection feedback beside the
+   turn indicator rather than between the buttons and the raised hand. */
+@media (max-height: 320px) {
+  .hint {
+    top: calc(71.5% - 14px);
+    left: 79%;
+    max-width: 24vw;
+    gap: 0.35em;
+    font-size: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .hint button { min-height: 18px; padding: 0; }
+}
 .guidance, .rotate { display: none; }
 
 /* Hide only the playing surface. React keeps the same hand, timers and session. */

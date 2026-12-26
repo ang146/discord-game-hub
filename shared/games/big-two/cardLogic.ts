@@ -393,3 +393,27 @@ export function findSmallestBeating5Card(
 
   return candidates[0]?.cards ?? null;
 }
+
+/** Select the weakest legal play; a free lead selects one card. */
+export function findSmallestLegalPlay(hand: Card[], lastPlayed: Card[] | null, isFirstTurn: boolean): Card[] | null {
+  const size = lastPlayed?.length || 1;
+  if (lastPlayed?.length && isError(parseCombo(lastPlayed))) return null;
+
+  let best: { cards: Card[]; combo: ParsedCombo } | null = null;
+
+  for (const candidate of combinations(sortCards(hand), size)) {
+    const result = validatePlay(candidate, lastPlayed, isFirstTurn);
+    if (!result.valid) continue;
+
+    if (best === null) {
+      best = { cards: candidate, combo: result.combo };
+    } else {
+      const comparison = compareCombo(result.combo, best.combo);
+      if (comparison !== null && comparison < 0) {
+        best = { cards: candidate, combo: result.combo };
+      }
+    }
+  }
+
+  return best?.cards ?? null;
+}
