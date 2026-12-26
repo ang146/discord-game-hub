@@ -75,6 +75,14 @@ Half discard charges the discarder two units and the other losers one each. Full
 
 The initial seat is the reference for each circle. The dealer repeats on their own win. All other wins and exhausted draws pass the deal. On the last dealer's pass, advance the circle wind or finish the match. Point changes and running totals are server-only integers (`bigint`). A later socket adapter will need a lossless wire representation. No persistence, liability, automatic restart or lobby registration.
 
+## Phase 08a · Internal Room adapter
+
+Only tests compose `mahjongTestRegistration`. It requires four seated humans and an explicit complete configuration. The registration opts into requiring settings before ready. Host updates use the existing validator. Registrations with defaults retain their existing behaviour. The runtime copies settings at creation and reads authoritative seats from Room. No bot, production registration, socket event or UI.
+
+Each command carries runtime ID, hand number, revision and action. The server supplies identity and time. Partial claim replies keep the window revision stable so other seats can still reply. The kernel rejects duplicate replies. Only the owner receives concealed tiles and claim options. Spectator sharing is deferred. Public results omit concealed decompositions and expose virtual totals and deltas as decimal strings.
+
+Test fixtures inject the shuffle and result interval. Application deadlines resolve claims, advance to the next hand and return the Room to waiting after the interval. Seats remain locked between hands. Losing a seated member ends this four-human fixture, while a temporary disconnect retains the seat. This does not decide production takeover, interval, auto-draw or final result UX. Phase 07 bot work remains deferred.
+
 ## Delivery boundaries
 
 1. Isolated server rules and deterministic tests. Validate tile conservation, alternative decompositions, claim eligibility, deadlines, seat order and exhaustion. A lightweight bot can evaluate legal discards from only its own tiles and public counts. No training or downloaded model. See [candidate audit](../THIRD-PARTY-NOTICES.md).
@@ -100,7 +108,8 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | 05 | `feat/mahjong-passed-win` | One own draw cycle implemented and tested for both scopes. Scope selection pending. |
 | 06 | `feat/mahjong-payout` and `feat/mahjong-match-settlement` | Internal payout and match progression. See phases 06a and 06b above. |
 | 07 | `feat/mahjong-bot` | Bot takes legal actions, evaluates own hand/public information only; discard, calls, win policy, full-match simulation and latency evidence. No unlicensed model weights. |
-| 08 | `feat/mahjong-room-runtime` | Register game in modular platform after core ready, game definition, host pregame rule selection, bots fill seats, match/hand lifecycle; test runtime and room boundaries. |
+| 08a | Internal Room runtime | Four-human test registration and application-boundary tests. No production composition. |
+| 08b | `feat/mahjong-room-runtime` | Register game in modular platform after core ready, game definition, host pregame rule selection, bots fill seats, match/hand lifecycle; test runtime and room boundaries. |
 | 09 | `feat/mahjong-realtime-privacy` | Typed socket commands and private snapshots, reconnect/takeover/spectator permissions, stale-action rejection, multi-client tests. |
 | 10 | `feat/mahjong-table-ui` | Render four-player board, hand, wall counts, discarded tiles, melds, flowers; desktop/mobile landscape readable. Shared platform avatar and controls retained. |
 | 11 | `feat/mahjong-actions-and-settings` | Draw/discard/chow/pung/kong/win/pass choices and 1.5s indicators; personal auto/manual draw, locale, audio/voice/global interaction reuse, config and result views. Split if needed into separately reviewable branches. |

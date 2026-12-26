@@ -65,6 +65,7 @@ export type GameRoom = Pick<Room,
 
 export type GameRegistration<View> = Readonly<{
   definition: GameDefinition;
+  requiresConfiguration?: boolean;
   configurationError?: (configuration: JsonObject) => string | undefined;
   create?: (room: GameRoom) => GameRuntime<View>;
 }>;
@@ -309,6 +310,10 @@ export class PlatformApplication<View = unknown> {
     const room = this.requireRoom(command.guildId, command.roomId);
     if (this.requireMember(room, command.userId).role !== "SEATED_PLAYER" || room.activeGame) {
       throw new PlatformApplicationError("INVALID_OPERATION", "Only seated players may ready before start");
+    }
+    if (command.ready && this.resolveGame(room.selectedGame.gameId).requiresConfiguration &&
+        !Object.keys(room.preGameConfiguration).length) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Game settings required before ready");
     }
     room.setReady(command.userId, command.ready);
     return this.changed(command.guildId, room, command.userId);
