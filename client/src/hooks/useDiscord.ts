@@ -4,7 +4,7 @@ import { setV2SocketSessionToken } from '../lib/socket';
 
 export type DiscordAuthState =
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | { status: 'error'; reason: 'authGuild' | 'authMember' | 'authUnavailable' | 'authRetry' }
   | {
       status: 'ready';
       sdk: DiscordSDK;
@@ -43,8 +43,12 @@ export function useDiscord(): DiscordAuthState {
         });
 
         if (!res.ok) {
-          const body = await res.text();
-          throw new Error(`Token exchange failed (${res.status}): ${body}`);
+          const body = await res.json().catch(() => null);
+          const reason = body?.error === 'guild_context_required' ? 'authGuild'
+            : body?.error === 'discord_guild_membership_required' ? 'authMember'
+            : res.status >= 500 ? 'authUnavailable' : 'authRetry';
+          setState({ status: 'error', reason });
+          return;
         }
 
         const { access_token, v2_session_token } = (await res.json()) as {
@@ -75,10 +79,8 @@ export function useDiscord(): DiscordAuthState {
           avatarUrl,
           instanceId: discordSdk.instanceId,
         });
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err);
-        console.error('[useDiscord] Init error:', message);
-        setState({ status: 'error', message });
+      } catch {
+        setState({ status: 'error', reason: 'authRetry' });
       }
     }
 

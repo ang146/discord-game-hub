@@ -2,7 +2,11 @@ import { createContext, useEffect, useState } from 'react';
 import { RPCErrorCodes, type IDiscordSDK } from '@discord/embedded-app-sdk';
 
 export type VoiceSource = Pick<IDiscordSDK, 'channelId' | 'subscribe' | 'unsubscribe'>;
-type VoiceState = { speakers: ReadonlySet<string>; status: string };
+export type VoiceState = {
+  speakers: ReadonlySet<string>;
+  status: 'pending' | 'subscribed' | 'started' | 'stopped' | 'noChannel' | 'cleanupFailed' | 'failed';
+  detail?: string;
+};
 type SpeakingEvent = 'SPEAKING_START' | 'SPEAKING_STOP';
 type Handler = (data: { user_id: string; channel_id?: string }) => void;
 
@@ -15,14 +19,14 @@ const pendingCleanup = new WeakMap<VoiceSource, Promise<boolean>>();
 
 function describeFailure(event: SpeakingEvent, error: unknown) {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
-  if (typeof code !== 'number') return event + ' failed';
-  return event + ' failed · ' + code + ' ' + (RPCErrorCodes[code] ?? 'SDK error');
+  if (typeof code !== 'number') return event;
+  return [event, code, RPCErrorCodes[code]].filter(value => value !== undefined).join(' · ');
 }
 
 export function watchSpeakers(sdk: VoiceSource, update: (state: VoiceState) => void) {
   const channel = sdk.channelId;
   if (!channel) {
-    update({ speakers: silent, status: 'No voice channel' });
+    update({ speakers: silent, status: 'noChannel' });
     return;
   }
 
@@ -46,14 +50,14 @@ export function watchSpeakers(sdk: VoiceSource, update: (state: VoiceState) => v
     if (!active || !ready || !user_id || (channel_id && channel_id !== channel)) return;
     if (started) speakers.add(user_id);
     else speakers.delete(user_id);
-    update({ speakers: new Set(speakers), status: started ? 'Received START' : 'Received STOP' });
+    update({ speakers: new Set(speakers), status: started ? 'started' : 'stopped' });
   };
 
   async function subscribe() {
     const cleaned = await pendingCleanup.get(sdk);
     if (!active) return;
     if (cleaned === false) {
-      update({ speakers: silent, status: 'Cleanup failed · reopen Activity' });
+      update({ speakers: silent, status: 'cleanupFailed' });
       return;
     }
     await Promise.all((['SPEAKING_START', 'SPEAKING_STOP'] as const).map(async event => {
@@ -66,12 +70,12 @@ export function watchSpeakers(sdk: VoiceSource, update: (state: VoiceState) => v
       } catch (error) {
         if (!active) return;
         cleanup();
-        update({ speakers: silent, status: describeFailure(event, error) });
+        update({ speakers: silent, status: 'failed', detail: describeFailure(event, error) });
       }
     }));
     if (!active) return;
     ready = true;
-    update({ speakers: silent, status: 'Subscribed' });
+    update({ speakers: silent, status: 'subscribed' });
   }
 
   void subscribe();
@@ -85,7 +89,7 @@ export function useRoomVoice(sdk?: VoiceSource): VoiceState {
     if (sdk) return watchSpeakers(sdk, state => setVoice({ ...state, source: sdk, channel: channel ?? null }));
   }, [sdk, channel]);
   return voice && voice.source === sdk && voice.channel === channel
-    ? voice : { speakers: silent, status: 'Subscribing…' };
+    ? voice : { speakers: silent, status: 'pending' };
 }
 
 export function useVoiceState(sdk: VoiceSource | null) {

@@ -2,14 +2,15 @@ import { DiscordSDKMock, RPCErrorCodes } from "@discord/embedded-app-sdk";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
-import { SpeakingUsers, watchSpeakers } from "../client/src/hooks/useVoiceState";
+import { SpeakingUsers, watchSpeakers, type VoiceState } from "../client/src/hooks/useVoiceState";
+import { en, zhHK } from "../client/src/i18n/messages";
 import { V2Avatar } from "../client/src/v2/V2Avatar";
 
 function voice(channel: string | null = "vc") {
   const sdk = new DiscordSDKMock("app", "guild", channel, null);
   const subscribe = vi.spyOn(sdk, "subscribe");
   const unsubscribe = vi.spyOn(sdk, "unsubscribe");
-  const update = vi.fn<(state: { speakers: ReadonlySet<string>; status: string }) => void>();
+  const update = vi.fn<(state: VoiceState) => void>();
   return { sdk, subscribe, unsubscribe, update };
 }
 
@@ -35,10 +36,22 @@ test("direct channel subscriptions track simultaneous speakers independently of 
   expect(unsubscribe.mock.calls).toEqual(subscribe.mock.calls);
 });
 
+test("speaking diagnostics translate the same subscription and event states", async () => {
+  const { sdk, update } = voice();
+  const stop = watchSpeakers(sdk, update);
+  await vi.waitFor(() => expect(update).toHaveBeenCalledOnce());
+  sdk.emitEvent("SPEAKING_START", { user_id: "alice" });
+  sdk.emitEvent("SPEAKING_STOP", { user_id: "alice" });
+  stop?.();
+  const statuses = update.mock.calls.map(([state]) => state.status);
+  expect(statuses.map(key => en.voice[key])).toEqual(["Subscribed", "Received START", "Received STOP"]);
+  expect(statuses.map(key => zhHK.voice[key])).toEqual(["已訂閱", "收到開始發言通知", "收到停止發言通知"]);
+});
+
 test("missing voice channel and immediate Strict Mode cleanup skip both requests", async () => {
   const missing = voice(null);
   watchSpeakers(missing.sdk, missing.update);
-  expect(missing.update).toHaveBeenCalledWith({ speakers: new Set(), status: "No voice channel" });
+  expect(missing.update).toHaveBeenCalledWith({ speakers: new Set(), status: "noChannel" });
   expect(missing.subscribe).not.toHaveBeenCalled();
   const { sdk, subscribe } = voice();
   watchSpeakers(sdk, vi.fn())?.();
@@ -55,7 +68,7 @@ test("a partial rejection clears listeners and exposes only the SDK event and sa
   stop?.();
   expect(unsubscribe.mock.calls).toEqual(subscribe.mock.calls);
   expect(update.mock.calls).toEqual([[{
-    speakers: new Set(), status: "SPEAKING_STOP failed · 4006 INVALID_PERMISSIONS",
+    speakers: new Set(), status: "failed", detail: "SPEAKING_STOP · 4006 · INVALID_PERMISSIONS",
   }]]);
 });
 
@@ -104,7 +117,7 @@ test("failed cleanup cannot masquerade as a successful subscription on re-entry"
   stop?.();
   watchSpeakers(sdk, update);
   await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
-  expect(update.mock.lastCall?.[0].status).toContain("Cleanup failed");
+  expect(update.mock.lastCall?.[0].status).toBe("cleanupFailed");
   expect(subscribe).toHaveBeenCalledTimes(2);
 });
 

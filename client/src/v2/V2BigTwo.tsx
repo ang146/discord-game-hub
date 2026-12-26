@@ -4,16 +4,18 @@ import { Card } from "../components/game/Card";
 import { RANKS, SUITS, isError, parseCombo, sortCards, validatePlay, type Card as PlayingCard } from "../types";
 import type { BigTwoAction, BigTwoSnapshot } from "../../../shared/v2BigTwo";
 import type { V2RoomSnapshot } from "./types";
+import { useMessages } from "../i18n/locale";
 import styles from "./V2BigTwo.module.css";
 
 export function Countdown({ deadline, serverTime }: { deadline: number; serverTime?: number }) {
+  const t = useMessages();
   const [start] = useState(Date.now);
   const [now, setNow] = useState(start);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(timer);
   }, []);
-  return <strong>{Math.max(0, Math.ceil((deadline - (serverTime ?? start) - (now - start)) / 1000))}s</strong>;
+  return <strong>{t.seconds(Math.max(0, Math.ceil((deadline - (serverTime ?? start) - (now - start)) / 1000)))}</strong>;
 }
 
 type Props = {
@@ -38,12 +40,8 @@ function signed(value: number) {
   return value > 0 ? "+" + value : String(value);
 }
 
-function comboName(cards: PlayingCard[]) {
-  const combo = parseCombo(cards);
-  return isError(combo) ? "" : combo.type.replace(/[A-Z]/g, letter => " " + letter);
-}
-
 export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPlay, onSpectate, onTakeSeat }: Props) {
+  const t = useMessages();
   const [selection, setSelection] = useState<string[]>([]);
   const self = game.players.findIndex(player => player.userId === userId);
   const [watching, setWatching] = useState("");
@@ -61,6 +59,11 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
   const validation = validatePlay(selected, previous?.cards ?? null, game.firstTurn);
   const ready = game.nextReady.includes(userId);
 
+  function comboName(cards: PlayingCard[]) {
+    const combo = parseCombo(cards);
+    return isError(combo) ? "" : t.combos[combo.type];
+  }
+
   function send(action: BigTwoAction) {
     setSelection([]);
     void onPlay(action);
@@ -68,35 +71,35 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
 
   if (finished) {
     return (
-      <section className={styles.board} aria-label="Big Two results">
+      <section className={styles.board} aria-label={t.results}>
         <div className={styles.results}>
-          <h2>{game.winner} wins</h2>
-          <table aria-label="Round scores">
-            <thead><tr><th>Player</th><th>Cards left</th><th>Round</th><th>Total</th></tr></thead>
+          <h2>{t.winner(game.winner ?? "")}</h2>
+          <table aria-label={t.scores}>
+            <thead><tr><th>{t.player}</th><th>{t.cardsLeft}</th><th>{t.roundPoints}</th><th>{t.total}</th></tr></thead>
             <tbody>
               {game.results?.map(row => (
                 <tr key={row.userId} className={row.remaining === 0 ? styles.winner : undefined}>
-                  <th scope="row">{row.displayName}{row.userId === userId && " · You"}</th>
+                  <th scope="row">{row.displayName}{row.userId === userId && ` · ${t.you}`}</th>
                   <td>{row.remaining}</td><td>{signed(row.points)}</td><td>{signed(row.total)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <div role="status">
-            Next round in <Countdown key={room.serverTime} deadline={game.nextRoundAt!} serverTime={room.serverTime} />
-            {" · "}{game.nextReady.length} / {room.seats.filter(s => s.userId).length} ready
+            {t.nextRound} <Countdown key={room.serverTime} deadline={game.nextRoundAt!} serverTime={room.serverTime} />
+            {" · "}{game.nextReady.length} / {room.seats.filter(s => s.userId).length} {t.readyCount}
           </div>
           <div className={styles.actions}>
             {self >= 0 ? (
               <>
                 <button className={styles.primary} disabled={busy || ready} onClick={() => send({ action: "next" })}>
-                  {ready ? "Ready" : "Ready for next round"}
+                  {ready ? t.readyStatus : t.readyNext}
                 </button>
-                <button disabled={busy} onClick={() => void onSpectate()}>Spectate</button>
+                <button disabled={busy} onClick={() => void onSpectate()}>{t.spectate}</button>
               </>
             ) : room.seats.some(seat => !seat.userId) ? (
-              <button className={styles.primary} disabled={busy} onClick={() => void onTakeSeat()}>Take Seat</button>
-            ) : "Spectating · Full"}
+              <button className={styles.primary} disabled={busy} onClick={() => void onTakeSeat()}>{t.takeSeat}</button>
+            ) : t.spectatingFull}
           </div>
         </div>
       </section>
@@ -104,7 +107,7 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
   }
 
   return (
-    <section className={styles.board} aria-label="Big Two table">
+    <section className={styles.board} aria-label={t.board}>
       {game.players.map((player, index) => {
         const position = (index - Math.max(0, focus) + game.players.length) % game.players.length;
         const count = game.playerCardCounts[index].count;
@@ -121,11 +124,11 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
               <V2Avatar userId={player.type === "human" ? player.userId : undefined}
                 className={styles.avatar} displayName={player.displayName} src={avatar} />
               <div>
-                <strong title={player.displayName}>{index === self ? "You" : player.displayName}</strong>
-                <span>{count} {count === 1 ? "card" : "cards"}</span>
+                <strong title={player.displayName}>{index === self ? t.you : player.displayName}</strong>
+                <span>{t.cards(count)}</span>
               </div>
-              {offline ? <small>Reconnecting…</small> :
-                game.passedUserIds.includes(player.userId) && <small>Pass</small>}
+              {offline ? <small>{t.reconnecting}</small> :
+                game.passedUserIds.includes(player.userId) && <small className={styles.passed}>{t.pass}</small>}
             </div>
           </div>
         );
@@ -135,18 +138,18 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
         {previous ? (
           <>
             <div className={styles.caption}>
-              <span>Last play · {game.lastPlayedBy}</span>
+              <span>{t.lastPlay} · {game.lastPlayedBy}</span>
               <strong>{comboName(previous.cards)}</strong>
             </div>
-            <div className={styles.played} aria-label="Last play">
+            <div className={styles.played} aria-label={t.lastPlay}>
               {sortCards(previous.cards).map(card => <Card key={key(card)} card={card} />)}
             </div>
           </>
-        ) : <strong>{game.firstTurn ? "Open with 3♦" : "Free lead"}</strong>}
+        ) : <strong>{game.firstTurn ? t.opening : t.freeLead}</strong>}
         <div role="status">
           {room.members.some(m => m.userId === game.currentTurn && m.disconnected)
-            ? "Waiting for " + actor?.displayName + " to reconnect"
-            : myTurn ? "Waiting for your play" : actor?.displayName + "’s turn"}
+            ? t.waitingFor(actor?.displayName ?? "")
+            : myTurn ? t.waitingPlay : t.turn(actor?.displayName ?? "")}
         </div>
       </div>
 
@@ -154,17 +157,17 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
         <>
           <div className={styles.actions}>
             {shared?.length ? (
-              <select className={styles.watch} aria-label="View shared hand" value={watched?.userId ?? ""}
+              <select className={styles.watch} aria-label={t.viewHand} value={watched?.userId ?? ""}
                 onChange={event => setWatching(event.target.value)}>
-                <option value="">Spectating · Choose hand</option>
+                <option value="">{t.chooseHand}</option>
                 {game.players.map((player, index) => shared.some(row => row.userId === player.userId) && (
-                  <option key={player.userId} value={player.userId}>Seat {index + 1} · {player.displayName}</option>
+                  <option key={player.userId} value={player.userId}>{t.seat(index + 1)} · {player.displayName}</option>
                 ))}
               </select>
-            ) : "Spectating"}
+            ) : t.spectating}
           </div>
           {watched && (
-            <div className={styles.hand} aria-label="Shared hand">
+            <div className={styles.hand} aria-label={t.sharedHand}>
               {sortCards(watched.cards).map(card => (
                 <button key={key(card)} disabled aria-label={key(card)}><Card card={card} /></button>
               ))}
@@ -176,20 +179,20 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
           {myTurn && (
             <>
               <div className={styles.actions}>
-                <strong>Your turn</strong>
-                <button disabled={busy || !previous} onClick={() => send({ action: "pass" })}>Pass</button>
+                <strong>{t.yourTurn}</strong>
+                <button disabled={busy || !previous} onClick={() => send({ action: "pass" })}>{t.pass}</button>
                 <button className={styles.primary} disabled={busy || !validation.valid}
-                  onClick={() => send({ action: "play", cards: selected })}>Play</button>
+                  onClick={() => send({ action: "play", cards: selected })}>{t.play}</button>
               </div>
               {selected.length > 0 && (
                 <div className={styles.hint}>
-                  <span>{validation.valid ? comboName(selected) : validation.reason}</span>
-                  <button onClick={() => setSelection([])}>Deselect ({selected.length})</button>
+                  <span>{validation.valid ? t.combos[validation.combo.type] : t.validation(validation.reason)}</span>
+                  <button onClick={() => setSelection([])}>{t.deselect} ({selected.length})</button>
                 </div>
               )}
             </>
           )}
-          <div className={styles.hand} aria-label="Your hand">
+          <div className={styles.hand} aria-label={t.yourHand}>
             {hand.map(card => {
               const id = key(card);
               const picked = selection.includes(id);
@@ -202,7 +205,7 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
             })}
           </div>
           <button type="button" className={styles.sort} onClick={onToggleSort}
-            aria-label="Sort hand by suit" aria-pressed={bySuit} title={bySuit ? "Sort by rank" : "Sort by suit"}>
+            aria-label={t.sortHand} aria-pressed={bySuit} title={bySuit ? t.sortRank : t.sortSuit}>
             <span>A</span> ⇄ <span>♥</span>
           </button>
         </>

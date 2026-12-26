@@ -9,6 +9,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
 import { V2RoomPreview } from "./V2RoomPreview";
+import { useMessages } from "../i18n/locale";
+import { LanguageSelect } from "../i18n/Language";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
@@ -28,9 +30,11 @@ type Props = Readonly<{
 
 export function V2RoomView(props: Props) {
   const voice = useRoomVoice(props.sdk);
+  const t = useMessages();
+  const status = t.voice[voice.status];
   return (
     <SpeakingUsers.Provider value={voice.speakers}>
-      <RoomContent {...props} voiceStatus={voice.status} />
+      <RoomContent {...props} voiceStatus={voice.detail ? status + " · " + voice.detail : status} />
     </SpeakingUsers.Provider>
   );
 }
@@ -50,6 +54,7 @@ function RoomContent({
   onSetSpectatorSharing,
   onTransferHost,
 }: Props & { voiceStatus: string }) {
+  const t = useMessages();
   const [bySuit, setBySuit] = useState(false);
   const [transferTarget, setTransferTarget] = useState("");
   const currentMember = room.members.find((member) => member.userId === userId);
@@ -59,7 +64,7 @@ function RoomContent({
   const otherMembers = room.members.filter((member) => member.userId !== userId);
   const hostName = room.members.find((member) => member.userId === room.hostUserId)?.displayName
     ?? room.hostUserId
-    ?? "No host";
+    ?? t.noHost;
 
   let currentSeatActions: ReactNode = null;
   if (currentMember?.role === "SEATED_PLAYER") {
@@ -71,7 +76,7 @@ function RoomContent({
           onClick={() => void onSetReady(!currentMember.ready)}
           disabled={isBusy || room.status !== "WAITING"}
         >
-          {currentMember.ready ? "Unready" : "Ready"}
+          {currentMember.ready ? t.unready : t.ready}
         </button>
         <button
           type="button"
@@ -79,27 +84,27 @@ function RoomContent({
           onClick={() => void onBecomeSpectator()}
           disabled={isBusy || room.status !== "WAITING"}
         >
-          Spectate
+          {t.spectate}
         </button>
       </>
     );
   }
 
   const spectators = (
-    <section className={styles.spectatorPanel} aria-label="Spectators">
+    <section className={styles.spectatorPanel} aria-label={t.spectators}>
       <div className={styles.sidePanelHeading}>
-        <h3>Spectators</h3>
+        <h3>{t.spectators}</h3>
         <span className={styles.countPill}>{room.spectators.length}</span>
       </div>
       {room.spectators.length === 0 ? (
-        <p className={styles.mutedText}>No spectators yet.</p>
+        <p className={styles.mutedText}>{t.noSpectators}</p>
       ) : (
         <ul className={styles.spectatorList}>
           {room.spectators.map((member) => (
             <li key={member.userId}>
               <V2Avatar userId={member.userId} className={styles.spectatorAvatar} displayName={member.displayName} src={member.avatarUrl} />
               <span className={styles.spectatorName}>
-                {member.displayName}{member.userId === userId ? " · You" : ""}{member.disconnected ? " · Offline" : ""}
+                {member.displayName}{member.userId === userId ? ` · ${t.you}` : ""}{member.disconnected ? ` · ${t.offline}` : ""}
               </span>
               {member.userId === userId && !room.game && (
                 <button
@@ -108,7 +113,7 @@ function RoomContent({
                   onClick={() => void onTakeSeat()}
                   disabled={isBusy || !availableSeat}
                 >
-                  {!availableSeat ? "Full" : "Take Seat"}
+                  {!availableSeat ? t.full : t.takeSeat}
                 </button>
               )}
             </li>
@@ -119,16 +124,16 @@ function RoomContent({
   );
 
   return (
-    <section className={room.game ? styles.liveRoom : styles.roomView} aria-label={`Room ${room.name}`}>
+    <section className={room.game ? styles.liveRoom : styles.roomView} aria-label={t.room(room.name)}>
       <header className={styles.roomHeading}>
         {room.game ? (
           <div className={styles.gameHeading}>
-            <div><strong>BIG TWO</strong><span>{room.name}</span> · Round {room.game.round}</div>
+            <div><strong>{t.game.toUpperCase()}</strong><span>{room.name}</span> · {t.round(room.game.round)}</div>
           </div>
         ) : (
           <div className={styles.roomIdentity}>
             <h2>{room.name}</h2>
-            <span className={styles.gameTag}>{room.selectedGame.displayName}</span>
+            <span className={styles.gameTag}>{room.selectedGame.gameId === "big-two" ? t.game : room.selectedGame.displayName}</span>
           </div>
         )}
         <div className={styles.roomHeaderActions}>
@@ -138,25 +143,29 @@ function RoomContent({
             onClick={() => void onLeave()}
             disabled={isBusy}
           >
-            Leave Room
+            {t.leave}
           </button>
           <details className={styles.moreMenu}>
-            <summary>More</summary>
+            <summary>{t.more}</summary>
             <div className={styles.morePanel}>
               <label className={styles.sharing}>
                 <input type="checkbox" checked={room.spectatorSharing ?? false} disabled={isBusy}
                   onChange={event => void onSetSpectatorSharing(event.target.checked)} />
-                Let spectators see my hand in all rooms
+                {t.sharing}
               </label>
               {room.game && spectators}
               <dl className={styles.roomDetails}>
-                <div><dt>Host</dt><dd>{hostName}</dd></div>
-                <div><dt>Players</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
-                <div><dt>Status</dt><dd>{room.status === "WAITING" ? "Waiting" : "In play"}</dd></div>
+                <div><dt>{t.host}</dt><dd>{hostName}</dd></div>
+                <div><dt>{t.players}</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
+                <div><dt>{t.status}</dt><dd>{room.status === "WAITING" ? t.waiting : t.playing}</dd></div>
               </dl>
-              {sdk && <p className={styles.menuNote}>Speaking indicator · {voiceStatus}</p>}
+              {sdk && <p className={styles.menuNote}>{t.speakingIndicator} · {voiceStatus}</p>}
               <label className={styles.fieldLabel}>
-                Bot difficulty
+                {t.language}
+                <LanguageSelect />
+              </label>
+              <label className={styles.fieldLabel}>
+                {t.difficulty}
                 <select value={isBotLevel(room.preGameConfiguration.botLevel) ? room.preGameConfiguration.botLevel : "easy"}
                   disabled={isBusy || !isHost || room.status !== "WAITING"}
                   onChange={event => {
@@ -164,24 +173,24 @@ function RoomContent({
                     if (isBotLevel(level)) void onSetBotLevel(level);
                   }}>
                   {BOT_LEVELS.map(level => (
-                    <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>
+                    <option key={level} value={level}>{t.levels[level]}</option>
                   ))}
                 </select>
               </label>
               {isHost && otherMembers.length > 0 && (
                 <div className={styles.hostControls}>
                   <label className={styles.fieldLabel} htmlFor="v2-host-target">
-                    Transfer host
+                    {t.transfer}
                     <select
                       id="v2-host-target"
                       value={transferTarget}
                       onChange={(event) => setTransferTarget(event.target.value)}
                       disabled={isBusy || room.status !== "WAITING"}
                     >
-                      <option value="">Choose a Room member</option>
+                      <option value="">{t.chooseMember}</option>
                       {otherMembers.map((member) => (
                         <option value={member.userId} key={member.userId}>
-                          {member.displayName} · {member.role === "SEATED_PLAYER" ? "Player" : "Spectator"}
+                          {member.displayName} · {member.role === "SEATED_PLAYER" ? t.player : t.spectator}
                         </option>
                       ))}
                     </select>
@@ -192,12 +201,12 @@ function RoomContent({
                     onClick={() => void onTransferHost(transferTarget)}
                     disabled={isBusy || !transferTarget || room.status !== "WAITING"}
                   >
-                    Transfer Host
+                    {t.transferButton}
                   </button>
                 </div>
               )}
               {isHost && otherMembers.length === 0 && (
-                <p className={styles.menuNote}>You are the host. Host transfer is available when another member joins.</p>
+                <p className={styles.menuNote}>{t.hostNote}</p>
               )}
             </div>
           </details>
@@ -225,7 +234,7 @@ function RoomContent({
               />
             ) : (
               <div className={styles.unsupportedPreview}>
-                {room.selectedGame.displayName} room preview is not available yet.
+                {t.previewUnavailable(room.selectedGame.displayName)}
               </div>
             )}
           </div>
@@ -235,11 +244,11 @@ function RoomContent({
 
             <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
               {room.startsAt ? (
-                <>Starting in <Countdown key={room.serverTime} deadline={room.startsAt} serverTime={room.serverTime} /></>
-              ) : "Waiting for seated players to be ready."}
+                <>{t.starting} <Countdown key={room.serverTime} deadline={room.startsAt} serverTime={room.serverTime} /></>
+              ) : t.waitingReady}
             </div>
             {!currentMember && (
-              <p className={styles.mutedText}>Your membership is not in this Room snapshot.</p>
+              <p className={styles.mutedText}>{t.missingMember}</p>
             )}
           </aside>
         </div>

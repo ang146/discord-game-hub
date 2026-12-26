@@ -1,3 +1,4 @@
+import { useMessages } from "../i18n/locale";
 import { useState } from "react";
 import { useV2Platform } from "./useV2Platform";
 import { V2LobbyView } from "./V2LobbyView";
@@ -15,7 +16,9 @@ type Props = Readonly<{
 
 export function V2PlatformPage({ userId, displayName, sdk }: Props) {
   const platform = useV2Platform();
-  const [roomName, setRoomName] = useState(() => getDefaultV2RoomName(displayName));
+  const t = useMessages();
+  const [draft, setRoomName] = useState<string>();
+  const roomName = draft ?? getDefaultV2RoomName(displayName, t);
 
   function createRoom() {
     const trimmedName = roomName.trim();
@@ -37,7 +40,7 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
             onClick={platform.retry}
             disabled={platform.isBusy || platform.connectionState === "CONNECTING"}
           >
-            Retry
+            {t.retry}
           </button>
         </div>
       )}

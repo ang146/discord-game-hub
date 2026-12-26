@@ -151,7 +151,22 @@
   z-index: 1;
 }
 
-.top .player small { top: 50%; left: 105%; transform: translateY(-50%); }
+.top .player small:not(.passed) { top: 50%; left: 105%; transform: translateY(-50%); }
+
+.player .passed {
+  top: calc(100% + 0.55vh);
+  width: max-content;
+  min-width: 3.6em;
+  padding: 0.16em 0.5em;
+  text-align: center;
+  font-size: clamp(16px, 3.2vh, 36px);
+  line-height: 1.1;
+  color: #ffda91;
+  border-color: #be9351;
+  background: #382a19;
+}
+
+.bottom .player .passed { top: auto; bottom: calc(100% + 0.55vh); }
 
 .table {
   position: absolute;
@@ -306,7 +321,7 @@
   .player { min-width: 15vw; max-width: 22vw; }
   .top .player { max-width: 45vw; }
   .player strong { line-height: 1.1; display: block; }
-  .bottom .player small { top: 50%; left: 105%; transform: translateY(-50%); }
+  .bottom .player small:not(.passed) { top: 50%; left: 105%; transform: translateY(-50%); }
   .table { gap: 1.4vh; }
 }
 
