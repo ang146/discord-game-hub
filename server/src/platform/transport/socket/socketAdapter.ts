@@ -1,5 +1,5 @@
-import { V2_SNAPSHOT_EVENT } from "../../../../../shared/v2SocketEvents";
-import { BIG_TWO_GAME_ID, type BigTwoSnapshot } from "../../../../../shared/v2BigTwo";
+import { V2_SNAPSHOT_EVENT } from "../../../../../shared/platform/v2SocketEvents";
+import { BIG_TWO_GAME_ID, type BigTwoSnapshot } from "../../../../../shared/games/big-two/v2BigTwo";
 import type { PlayerPresenceManager } from "../../application/playerPresenceManager";
 import type { Server, Socket } from "socket.io";
 import {

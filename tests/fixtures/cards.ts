@@ -1,4 +1,4 @@
-import type { Card, Rank, Suit } from "../../shared/types";
+import type { Card, Rank, Suit } from "../../shared/games/big-two/types";
 
 export function card(notation: string): Card {
   return {

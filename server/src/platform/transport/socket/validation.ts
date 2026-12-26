@@ -1,5 +1,5 @@
-import { readBigTwoRequest } from "../../bigTwoRequest";
-import type { BigTwoRequest } from "../../../../../shared/v2BigTwo";
+import { readBigTwoRequest } from "../../../games/big-two/runtime/bigTwoRequest";
+import type { BigTwoRequest } from "../../../../../shared/games/big-two/v2BigTwo";
 import type { JsonObject, JsonValue } from "../../application";
 import type {
   ChangeSelectedGameRequest,

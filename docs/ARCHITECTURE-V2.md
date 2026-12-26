@@ -713,7 +713,7 @@ The migration should preserve tested game logic rather than discard the entire r
 
 Useful existing areas include:
 
-- `shared/cardLogic.ts`;
+- `shared/games/big-two/cardLogic.ts`;
 - pure Big Two bot decision logic where safe;
 - existing Big Two behaviour covered by tests;
 - reusable UI/assets where appropriate.

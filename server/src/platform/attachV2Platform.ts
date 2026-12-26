@@ -5,7 +5,7 @@ import {
   type V2SessionStore,
 } from "../auth/session";
 import { PlatformApplication } from "./application";
-import { bigTwoRegistration } from "./bigTwoGame";
+import { bigTwoRegistration } from "../games/big-two/runtime/bigTwoGame";
 import { PlayerPresenceManager } from "./application/playerPresenceManager";
 import { registerV2SocketAdapter } from "./transport/socket";
 import { registerAvatarInteractions } from "./transport/socket/avatarInteractions";

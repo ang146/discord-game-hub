@@ -2,7 +2,7 @@ import express from 'express';
 import dotenv from 'dotenv';
 import http from 'http';
 import { Server } from 'socket.io';
-import { createAuthRouter } from './auth';
+import { createAuthRouter } from './auth/router';
 import { V2SessionStore } from './auth/session';
 import { attachV2Platform } from './platform/attachV2Platform';
 

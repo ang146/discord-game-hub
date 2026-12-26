@@ -4,9 +4,9 @@ These experiments run locally with synthetic players. Training checkpoints stay 
 
 ## Professional inference
 
-The server uses the [four-player best checkpoint](https://github.com/XavionM/Big_Two/blob/4907fa21f3db0ee6e9b55240ddd446d70e287a80/checkpoints_final/dmc_best_4p.pt) by Xavion Mirchandani, © 2026, under the [MIT license](../server/src/professional/LICENSE). Keep the notice with the weights. The server build copies both into dist. No model download, Python installation or GPU is needed at runtime.
+The server uses the [four-player best checkpoint](https://github.com/XavionM/Big_Two/blob/4907fa21f3db0ee6e9b55240ddd446d70e287a80/checkpoints_final/dmc_best_4p.pt) by Xavion Mirchandani, © 2026, under the [MIT license](../server/src/games/big-two/bot/professional/LICENSE). Keep the notice with the weights. The server build copies both into dist. No model download, Python installation or GPU is needed at runtime.
 
-To reproduce the packaged weights, download that exact file and run `python training/export_professional.py path/to/dmc_best_4p.pt server/src/professional/weights.f32` in the training environment. The exporter checks the pinned SHA-256 before loading with `weights_only=True`, checks the parameters and writes little-endian float32 data in layer order. The server verifies the output digest at startup.
+To reproduce the packaged weights, download that exact file and run `python training/big-two/export_professional.py path/to/dmc_best_4p.pt server/src/games/big-two/bot/professional/weights.f32` in the training environment. The exporter checks the pinned SHA-256 before loading with `weights_only=True`, checks the parameters and writes little-endian float32 data in layer order. The server verifies the output digest at startup.
 
 The [v1 features](https://github.com/XavionM/Big_Two/blob/4907fa21f3db0ee6e9b55240ddd446d70e287a80/big_two/rl/features.py) use 225 state values and 63 per action. State contains the acting hand, played cards, one unseen pool, current play and type, relative hand sizes, player count and lead flag. Candidates contain the cards, type, size and Pass flag. The 512/512/256 network scores legal candidates only. Server rules control opening, straights (including 2-3-4-5-6), flush comparisons, re-entry after Pass and immediate wins. The upstream game engine and its scoring rules are not used.
 
@@ -18,9 +18,9 @@ Run from the repository root with the npm workspace dependencies installed. The 
 py -3.14 -m venv training/.venv
 $py = "training/.venv/Scripts/python.exe"
 & $py -m pip install --only-binary=:all: --index-url https://download.pytorch.org/whl/cu130 torch==2.14.1+cu130
-& $py -m pip install --only-binary=:all: -r training/requirements.txt
-& $py -m unittest discover -s training -v
-npm test -- tests/training.test.ts
+& $py -m pip install --only-binary=:all: -r training/big-two/requirements.txt
+& $py -m unittest discover -s training/big-two -v
+npm test -- tests/big-two/training.test.ts
 ```
 
 ## Short run
@@ -30,9 +30,9 @@ Choose a fresh path. Training refuses to overwrite a checkpoint without `--resum
 ```powershell
 $py = "training/.venv/Scripts/python.exe"
 $path = "training/runs/trial.pt"
-& $py training/train.py train --device cuda --path $path --seed 1307 --demos 8 --batch 16 --updates 2 --deals 2
-& $py training/train.py train --device cuda --path $path --resume --batch 16 --updates 1 --deals 2
-& $py training/train.py eval --device cuda --path $path --levels hard --deals 2
+& $py training/big-two/train.py train --device cuda --path $path --seed 1307 --demos 8 --batch 16 --updates 2 --deals 2
+& $py training/big-two/train.py train --device cuda --path $path --resume --batch 16 --updates 1 --deals 2
+& $py training/big-two/train.py eval --device cuda --path $path --levels hard --deals 2
 ```
 
 Use `--device cpu` for CPU checks. The checkpoint records model, Adam, seed, completed self-play games and updates, and Torch RNG states. It is saved after imitation and each completed PPO update. Resume skips imitation and uses the saved seed. Keep the batch size, opponent list, device and software versions fixed for replay. GPU arithmetic can vary. The Python regression test checks exact same-machine CPU replay.
@@ -78,9 +78,9 @@ Use the same project environment from the repository root. The first command sta
 ```powershell
 $py = "training/.venv/Scripts/python.exe"
 $q = "training/runs/dmc-trial.pt"
-& $py training/dmc.py train --warm training/runs/pilot017-strategy-s142512/warm.pt --path $q --updates 1
-& $py training/dmc.py train --path $q --updates 1
-& $py training/dmc.py eval --path $q --deals 2
+& $py training/big-two/dmc.py train --warm training/runs/pilot017-strategy-s142512/warm.pt --path $q --updates 1
+& $py training/big-two/dmc.py train --path $q --updates 1
+& $py training/big-two/dmc.py eval --path $q --deals 2
 ```
 
 The DMC network copies the v2 state, context and action projections. A fresh nonlinear 256→128→1 head estimates terminal rank return for a legal candidate. All Q parameters train with a new Adam optimizer. The frozen imitation policy only guides data collection. It never supplies a regression target. Each training decision explores uniformly over legal actions with probability 0.1. Otherwise, the probability of using the imitation recommendation decreases linearly from 1 to 0 over the first 1,024 games, measured at batch boundaries. Remaining decisions and all evaluation use maximum masked Q.
@@ -91,7 +91,7 @@ The separate `dmc-v1` checkpoint stores the Q network, frozen guide, Adam, game 
 
 ## Paired card-payoff experiment
 
-`training/experiment.py` is the separate long-run entry point. It sequentially trains PPO and DMC for exactly 100,000 deals each. Provide a new `--folder` and the v2 imitation checkpoint via `--warm`. Defaults are CUDA, 12 Node workers, 8 slots per worker and up to 192 complete games per update. The last batch at each milestone is shortened. Avoid running two copies in the same folder.
+`training/big-two/experiment.py` is the separate long-run entry point. It sequentially trains PPO and DMC for exactly 100,000 deals each. Provide a new `--folder` and the v2 imitation checkpoint via `--warm`. Defaults are CUDA, 12 Node workers, 8 slots per worker and up to 192 complete games per update. The last batch at each milestone is shortened. Avoid running two copies in the same folder.
 
 The same seed and absolute game index determine deals and seating for both algorithms. Shuffled blocks of twelve cover every ordered pair of external seats. Each four-game sub-block rotates Normal and Hard through every position. Both other seats use the same frozen-during-collection network. Each learner contributes its own observation, action and return. The game still runs through BigTwoGame. Workers execute external actions locally with the existing bot logic. Python batches ready learner observations across workers. Worker timing can change the order of random draws, so reproducible schedules do not imply bit-identical training.
 

@@ -1,5 +1,5 @@
 import type { Server, Socket } from "socket.io";
-import { V2_EGG, V2_LOBBY_PEOPLE, type EggThrow, type LobbyPerson } from "../../../../../shared/v2SocketEvents";
+import { V2_EGG, V2_LOBBY_PEOPLE, type EggThrow, type LobbyPerson } from "../../../../../shared/platform/v2SocketEvents";
 import type { PlatformApplication } from "../../application";
 import type { TrustedSocketContextResolver } from "./context";
 

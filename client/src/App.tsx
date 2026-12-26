@@ -1,9 +1,9 @@
-import { LanguageProvider, LanguageSelect } from './i18n/Language';
-import { useMessages } from './i18n/locale';
-import { zhHK } from './i18n/messages';
-import { useDiscord, type DiscordAuthState } from './hooks/useDiscord';
-import { V2PlatformPage } from './v2/V2PlatformPage';
-import styles from './styles/App.module.css';
+import { LanguageProvider, LanguageSelect } from './shared/i18n/Language';
+import { useMessages } from './shared/i18n/locale';
+import { zhHK } from './shared/i18n/messages';
+import { useDiscord, type DiscordAuthState } from './shared/hooks/useDiscord';
+import { V2PlatformPage } from './platform/V2PlatformPage';
+import styles from './shared/styles/App.module.css';
 
 export default function App() {
   const discord = useDiscord();

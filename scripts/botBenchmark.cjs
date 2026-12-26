@@ -4,18 +4,18 @@ const { writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const assert = require("node:assert/strict");
 const { performance } = require("node:perf_hooks");
-const { calcBotMove } = require("../server/dist/server/src/botLogic");
-const { seededRandom, SAMPLES, search } = require("../server/dist/server/src/botSearch");
-const { validatePlay } = require("../server/dist/shared/cardLogic");
-const { deal } = require("../server/dist/server/src/deal");
-const { BOT_LEVELS } = require("../server/dist/shared/v2BigTwo");
+const { calcBotMove } = require("../server/dist/server/src/games/big-two/bot/botLogic");
+const { seededRandom, SAMPLES, search } = require("../server/dist/server/src/games/big-two/bot/botSearch");
+const { validatePlay } = require("../server/dist/shared/games/big-two/cardLogic");
+const { deal } = require("../server/dist/server/src/games/big-two/rules/deal");
+const { BOT_LEVELS } = require("../server/dist/shared/games/big-two/v2BigTwo");
 
 // Compile the pinned pre-change policy into ignored dist, next to the same rules.
 function baseline() {
   const ts = require("typescript");
   const source = execFileSync("git", ["show", "94cabccccd197d0a3004547dc568752e4619360b:server/src/botLogic.ts"], { encoding: "utf8" });
   const file = join(__dirname, "../server/dist/server/src/baseline.cjs");
-  writeFileSync(file, ts.transpileModule(source, {
+  writeFileSync(file, ts.transpileModule(source.replaceAll("../../shared/cardLogic", "../../shared/games/big-two/cardLogic"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText);
   return require(file).calcBotMove;

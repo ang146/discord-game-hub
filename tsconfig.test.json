@@ -13,8 +13,8 @@
   "include": [
     "tests/**/*.ts",
     "tests/**/*.tsx",
-    "training/*.ts",
+    "training/big-two/*.ts",
     "shared/**/*.ts",
-    "server/src/botLogic.ts"
+    "server/src/games/big-two/bot/botLogic.ts"
   ]
 }
