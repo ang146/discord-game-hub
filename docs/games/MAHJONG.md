@@ -47,6 +47,14 @@ Seat wind rotates relative to the dealer independently of circle wind. Each matc
 
 Seven distinct flowers pause dealing or drawing for the owner alone to choose a fixed 3 fan win or continue from the same replacement. The server must explicitly select whether seven bypasses a 5 fan minimum. Eight distinct flowers win immediately for a fixed 8, including when dealt together. Neither special shape requires four sets and a pair or adds ordinary bonuses. Apply the room cap after determining the fixed award. No production defaults for the minimum exception or group award.
 
+## Phase 04 · Kongs and robbery
+
+A kong requires at least one physical tile left for replacement. A discard claim uses the existing exposed kong path. After drawing, the actor may declare four concealed copies or add a held fourth tile to their own exposed pung. No declaration immediately after a chow or pung. Only the owner sees concealed kong faces. Robbing a concealed kong, including a thirteen-orphans exception, remains disabled pending agreement.
+
+An added kong leaves the fourth tile in hand and the pung intact during the 1,500 ms win-only response window. The server tests each opponent with 搶槓 +1 and the minimum. Skip waiting if nobody qualifies. After all replies or expiry, resolve by seat order from the declarer. A winner takes the fourth tile separately from the river. Otherwise upgrade once, retain the original pung source and draw from the tail.
+
+All kong types share the same replacement path. An uninterrupted second kong draws with the consecutive bonus. A flower interrupts that context and resumes normal flower replacement. The hand kernel supplies the scoring callback with source, final tile, seat wind and flowers. Network revision checks and payments remain separate milestones.
+
 ## Delivery boundaries
 
 1. Isolated server rules and deterministic tests. Validate tile conservation, alternative decompositions, claim eligibility, deadlines, seat order and exhaustion. A lightweight bot can evaluate legal discards from only its own tiles and public counts. No training or downloaded model. See [candidate audit](../THIRD-PARTY-NOTICES.md).
@@ -68,7 +76,7 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | 01 | `feat/mahjong-engine` | Core four-player, no-flower hand, tiles, discard/claims, base bot, deterministic tests. Completed 7f7c828; integrated in mahjong-dev 4324da2. |
 | 02 | `feat/mahjong-scoring-rules` | Internal evaluator and decomposition tests implemented. See scoring profiles and open decisions above. No live registration. |
 | 03 | `feat/mahjong-flowers` | Verified internally for both wall sizes, serial replacements, seven/eight flower wins and tile conservation. See phase 03 above. |
-| 04 | `feat/mahjong-kong-and-robbing` | Concealed, exposed and added kong, replacement and robbing eligibility/claims, context transitions, legality tests. |
+| 04 | `feat/mahjong-kong-and-robbing` | Verified internally for all three kong types, robbery, replacement context and privacy. |
 | 05 | `feat/mahjong-passed-win` | One own draw-cycle pass restriction, same-tile policy confirmed, reset and self-draw edge cases, deterministic tests. |
 | 06 | `feat/mahjong-match-settlement` | Fan cap and virtual scores, half/full payment modes, circles, dealer repeats and exhaustive draws; zero-sum settlement tests. Optional liability policy only once agreed. |
 | 07 | `feat/mahjong-bot` | Bot takes legal actions, evaluates own hand/public information only; discard, calls, win policy, full-match simulation and latency evidence. No unlicensed model weights. |

@@ -56,8 +56,16 @@ export class ClaimWindow {
     return window.offers.size ? window : null;
   }
 
+  static robKong(actor: Seat, eligible: (seat: Seat) => boolean, now: number): ClaimWindow | null {
+    const window = new ClaimWindow(now);
+    for (let seat = nextSeat(actor); seat !== actor; seat = nextSeat(seat)) {
+      if (eligible(seat)) window.offers.set(seat, [{ kind: "win" }]);
+    }
+    return window.offers.size ? window : null;
+  }
+
   options(seat: Seat, now: number): Claim[] {
-    if (now >= this.deadline || this.replies.has(seat)) return [];
+    if (!Number.isFinite(now) || now < this.deadline - 1500 || now >= this.deadline || this.replies.has(seat)) return [];
     return (this.offers.get(seat) ?? []).map(option => ({ ...option }));
   }
 
@@ -74,6 +82,7 @@ export class ClaimWindow {
 
   // undefined = still waiting, null = continue drawing. Default 截糊 is clockwise from the discard.
   result(now: number): { seat: Seat; claim: Claim } | null | undefined {
+    if (!Number.isFinite(now)) return undefined;
     if (now < this.deadline && this.replies.size < this.offers.size) return undefined;
     for (const kind of ["win", "kong", "pung", "chow"]) {
       for (const seat of this.offers.keys()) {

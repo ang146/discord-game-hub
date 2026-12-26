@@ -1,29 +1,12 @@
 import { expect, test } from "vitest";
 import { MahjongHand } from "../../server/src/games/mahjong/runtime/hand";
-import { buildWall, seats, tileCounts, type Seat } from "../../server/src/games/mahjong/rules/tiles";
+import { seats, tileCounts, type Seat } from "../../server/src/games/mahjong/rules/tiles";
 import { evaluateFlowers, evaluateWin, type FlowerRules } from "../../server/src/games/mahjong/rules/scoring";
+
+import { shuffle } from "./shuffle";
 
 const rules: FlowerRules = { minimum: 3, cap: "unlimited", sevenBypassesMinimum: false };
 const seven = { 0:34, 4:35, 8:36, 12:37, 16:38, 20:39, 24:40 };
-
-// Specify physical positions while exercising the real shuffle and both draw directions.
-function shuffle(fixed: Record<number, number>) {
-  const pool = buildWall(true, () => 0.999);
-  const rest = [...pool];
-  for (const tile of Object.values(fixed)) {
-    const index = rest.indexOf(tile);
-    if (index < 0) throw new Error("Impossible fixture");
-    rest.splice(index, 1);
-  }
-  const wall = pool.map((_, i) => fixed[i] ?? rest.shift()!);
-  let i = pool.length - 1;
-  return () => {
-    const j = pool.indexOf(wall[i]);
-    if (j < 0 || j > i) throw new Error("Invalid permutation");
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-    return (j + 0.5) / (i-- + 1);
-  };
-}
 
 function conserved(game: MahjongHand) {
   const view = game.view(null, 0);
@@ -50,8 +33,8 @@ test("initial replacements run from dealer clockwise, finishing chains from the 
 test("ordinary front draw replaces multiple flowers and passes dealer-relative facts into both win checks", () => {
   const game = new MahjongHand(2, shuffle({1:35,143:1,52:34,142:38,141:23,53:17}),
     (seat, _, __, ___, from, context) => {
-      if (seat === 2 && from === 2) expect(context).toEqual({ seatWind: 0, flowers: [34,38] });
-      if (seat === 3 && from === 2) expect(context).toEqual({ seatWind: 1, flowers: [35] });
+      if (seat === 2 && from === 2) expect(context).toMatchObject({ seatWind: 0, flowers: [34,38] });
+      if (seat === 3 && from === 2) expect(context).toMatchObject({ seatWind: 1, flowers: [35] });
       return false;
     }, rules);
   game.draw(2);
