@@ -17,24 +17,18 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
+// 雙公無煙 Dee applies to each initial hand, regardless of who controls the seat.
+export function requiresRedeal(hand: readonly Card[]): boolean {
+  if (hand.some(c => c.rank === "A" || c.rank === "2")) return false;
+  return hand.filter(c => c.rank === "J" || c.rank === "Q" || c.rank === "K").length <= 2;
+}
+
 export function deal(players: readonly { userId: string }[]): Map<string, Card[]> {
   let deck = shuffle(createDeck());
-  const hands = new Map<string, Card[]>();
-  let handsValid = false;
-  while (!handsValid) {
+  while (true) {
     deck = shuffle(deck);
-    hands.clear();
-    players.forEach((p, i) => {
-      const playerHands = deck.slice(i * 13, (i + 1) * 13);
-      handsValid =
-        (handsValid &&
-          playerHands.filter((c) => c.rank === "A" || c.rank === "2").length >
-            0) ||
-        playerHands.filter(
-          (c) => c.rank === "J" || c.rank === "Q" || c.rank === "K",
-        ).length > 2;
-      hands.set(p.userId, playerHands);
-    });
+    const hands = players.map((_, i) => deck.slice(i * 13, (i + 1) * 13));
+    if (hands.some(requiresRedeal)) continue;
+    return new Map(players.map((player, i) => [player.userId, hands[i]]));
   }
-  return hands;
 }

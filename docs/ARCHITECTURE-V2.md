@@ -562,6 +562,8 @@ Once `IN_PLAY`, internal game lifecycle belongs to the Game Runtime.
 
 This includes game-specific post-round continuation.
 
+Before publishing any Big Two deal, the server checks all four 13-card hands, including bots. If any hand has neither an ace nor a two and at most two J/Q/K cards in total (雙公無煙 Dee), the server reshuffles the full deck and deals again until every hand passes.
+
 Big Two uses one runtime across rounds. The first play of a fresh round must contain 3♦. Passing on the opening play or a free lead is forbidden. Three consecutive passes give the last player a free lead.
 
 The runtime shows the winning play to everyone for three seconds. Hand sharing ends immediately and play, seat changes and next-round readiness stay locked until settlement. Reconnecting viewers join the same server-timed reveal.
