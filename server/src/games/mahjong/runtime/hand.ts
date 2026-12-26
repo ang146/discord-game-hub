@@ -109,6 +109,10 @@ export class MahjongHand {
     return { kind: robbed ? "robKong" : "discard", winner: seat, from } as const;
   }
 
+  get deadline() {
+    return this.state.phase === "claims" ? this.state.window.deadline : null;
+  }
+
   view(viewer: Seat | null, now: number) {
     const state = this.state;
     return {
@@ -125,7 +129,7 @@ export class MahjongHand {
       robbing: state.phase === "claims" && state.upgrade ? { from: state.from, tile: state.tile } : null,
       robbed: state.phase === "win" && state.robbed ? { from: state.from, tile: state.tile } : null,
       concealed: viewer === null ? [] : [...this.hands[viewer]],
-      deadline: state.phase === "claims" ? state.window.deadline : null,
+      deadline: this.deadline,
       options: state.phase === "claims" && viewer !== null ? state.window.options(viewer, now) : [],
     };
   }
