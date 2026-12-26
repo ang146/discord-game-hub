@@ -255,7 +255,7 @@
 }
 
 .actions { top: 71.5%; gap: 1vw; height: max(6vh, 32px); font-weight: 600; }
-.actions button, .actions strong {
+.actions button {
   display: grid;
   place-items: center;
   height: 100%;
@@ -266,13 +266,25 @@
   border: 1px solid #495d70;
 }
 
-.actions strong, .actions .primary {
+.actions .primary {
   min-width: 12vw;
   background: #233b33;
   border-color: #62b892;
 }
 
 .actions .primary { background: #386e5b; border-color: var(--mint); }
+
+.turnIndicator {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--mint);
+  font-size: clamp(11px, 2.1vh, 16px);
+  line-height: 1;
+}
 .actions button:disabled { opacity: 0.55; }
 .actions button:enabled:hover { filter: brightness(1.24); }
 .hint { top: 81%; transform: translate(-50%, -50%); gap: 1em; font-size: 0.85em; color: #bcd3eb; }

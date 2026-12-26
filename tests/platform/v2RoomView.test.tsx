@@ -182,7 +182,9 @@ test("only the active player gets play controls and spectators can choose consen
     expect(renderRoom(room, "viewer", zhHK)).toContain("旁觀中 · 揀手牌");
     const current = renderRoom(app.getRoom({ ...table, userId: game.currentTurn }), game.currentTurn, zhHK);
     expect(current).toContain("首手要出 3♦");
-    expect(current).toContain("唔要");
+    expect(current).toContain(">跳過</button>");
+    expect(current.indexOf(">出牌</button>")).toBeLessThan(current.indexOf(">跳過</button>"));
+    expect(current).toContain(zhHK.yourTurn);
     expect(current).toContain("按花色排手牌");
     const offline = reduceV2PlatformDataState({ room, lobby: null, errorCode: null }, { type: "connection-lost" });
     expect(offline.room?.game?.sharedHands).toBeUndefined();
@@ -191,6 +193,12 @@ test("only the active player gets play controls and spectators can choose consen
     const active = view(game.currentTurn);
     expect(active).toContain('aria-label="3♦"');
     expect(active).toContain('disabled="">Pass</button>');
+    expect(active.indexOf(">Play</button>")).toBeLessThan(active.indexOf(">Pass</button>"));
+    expect(active).toMatch(/<span[^>]*>Your turn<\/span>/);
+    const passedRoom = app.getRoom({ ...table, userId: game.currentTurn });
+    const passedPlayer = players.find(id => id !== game.currentTurn)!;
+    const passed = renderRoom({ ...passedRoom, game: { ...passedRoom.game!, passedUserIds: [passedPlayer] } }, game.currentTurn, zhHK);
+    expect(passed).toMatch(/<small[^>]*>Pass<\/small>/);
     const other = view(players.find(id => id !== game.currentTurn)!);
     expect(other).toContain('aria-label="Your hand"');
     expect(other).toContain('aria-label="Sort hand by suit" aria-pressed="false"');
