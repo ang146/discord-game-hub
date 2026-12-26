@@ -80,6 +80,17 @@ export class ClaimWindow {
     return true;
   }
 
+  // Called only after resolution. Missing replies at that point are timeouts.
+  declinedWins(): Seat[] {
+    const declined: Seat[] = [];
+    for (const [seat, offers] of this.offers) {
+      if (offers.some(option => option.kind === "win") && this.replies.get(seat)?.kind !== "win") {
+        declined.push(seat);
+      }
+    }
+    return declined;
+  }
+
   // undefined = still waiting, null = continue drawing. Default 截糊 is clockwise from the discard.
   result(now: number): { seat: Seat; claim: Claim } | null | undefined {
     if (!Number.isFinite(now)) return undefined;
