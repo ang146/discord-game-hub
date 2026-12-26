@@ -17,7 +17,7 @@ function center(id: string) {
   }
 }
 
-export function useEggThrows(userId: string, room: V2RoomSnapshot | null, ready: boolean) {
+export function useEggThrows(userId: string, room: V2RoomSnapshot | null, ready: boolean, cue: (name: "egg") => void) {
   const [people, setPeople] = useState<LobbyPerson[]>([]);
   const roomId = room?.roomId ?? null;
   useEffect(() => {
@@ -37,6 +37,9 @@ export function useEggThrows(userId: string, room: V2RoomSnapshot | null, ready:
       egg.style.top = y + "px";
       egg.style.setProperty("--dx", fromX - x + "px");
       egg.style.setProperty("--dy", fromY - y + "px");
+      egg.onanimationstart = event => {
+        if (event.pseudoElement === "::after") cue("egg");
+      };
       egg.onanimationend = event => {
         if (event.pseudoElement === "::before") return;
         effects.delete(egg);
@@ -56,7 +59,7 @@ export function useEggThrows(userId: string, room: V2RoomSnapshot | null, ready:
       for (const egg of effects) egg.remove();
       setPeople([]);
     };
-  }, [ready, roomId]);
+  }, [ready, roomId, cue]);
 
   return {
     people,

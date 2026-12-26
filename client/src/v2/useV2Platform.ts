@@ -45,6 +45,7 @@ export type V2PlatformState = Readonly<{
 
 export function useV2Platform(
   client?: V2SocketClient,
+  onLiveUpdate?: (before: V2RoomSnapshot | null, after: V2RoomSnapshot | null) => void,
 ): V2PlatformState {
   const t = useMessages();
   const [defaultClient] = useState(() => client ?? createDefaultV2SocketClient());
@@ -61,7 +62,7 @@ export function useV2Platform(
   const lobbyRefreshInFlight = useRef<Promise<void> | null>(null);
   const revision = useRef(0);
   const currentRoomRef = useRef(state.room);
-  currentRoomRef.current = state.room;
+  const synced = useRef(false);
   const connectionLifecycleRef = useRef<V2PlatformConnectionLifecycle | null>(null);
   if (connectionLifecycleRef.current === null) {
     connectionLifecycleRef.current = new V2PlatformConnectionLifecycle(
@@ -96,7 +97,11 @@ export function useV2Platform(
     if (lobbyRefreshInFlight.current) return lobbyRefreshInFlight.current;
 
     const request = perform(() => activeClient.sync()).then((snapshot) => {
-      if (snapshot) dispatch({ type: "sync", ...snapshot });
+      if (snapshot) {
+        synced.current = true;
+        currentRoomRef.current = snapshot.room;
+        dispatch({ type: "sync", ...snapshot });
+      }
     });
     const trackedRequest = request.finally(() => {
       if (lobbyRefreshInFlight.current === trackedRequest) {
@@ -107,20 +112,24 @@ export function useV2Platform(
     return trackedRequest;
   }, [activeClient, perform]);
 
+  const loadRoom = useCallback((snapshot: V2RoomSnapshot | undefined) => {
+    if (!snapshot) return;
+    currentRoomRef.current = snapshot;
+    dispatch({ type: "room-loaded", snapshot });
+  }, []);
+
   const createRoom = useCallback(
     async (request: V2CreateRoomRequest) => {
-      const snapshot = await perform(() => activeClient.createRoom(request));
-      if (snapshot) dispatch({ type: "room-loaded", snapshot });
+      loadRoom(await perform(() => activeClient.createRoom(request)));
     },
-    [activeClient, perform],
+    [activeClient, perform, loadRoom],
   );
 
   const joinRoom = useCallback(
     async (roomId: string, preference: V2JoinPreference) => {
-      const snapshot = await perform(() => activeClient.joinRoom(roomId, preference));
-      if (snapshot) dispatch({ type: "room-loaded", snapshot });
+      loadRoom(await perform(() => activeClient.joinRoom(roomId, preference)));
     },
-    [activeClient, perform],
+    [activeClient, perform, loadRoom],
   );
 
   const leaveRoom = useCallback(async () => {
@@ -138,10 +147,9 @@ export function useV2Platform(
     async (operation: (roomId: string) => Promise<V2RoomSnapshot>) => {
       const currentRoom = state.room;
       if (!currentRoom) return;
-      const snapshot = await perform(() => operation(currentRoom.roomId));
-      if (snapshot) dispatch({ type: "room-loaded", snapshot });
+      loadRoom(await perform(() => operation(currentRoom.roomId)));
     },
-    [perform, state.room],
+    [perform, state.room, loadRoom],
   );
 
   const takeSeat = useCallback(
@@ -177,8 +185,11 @@ export function useV2Platform(
   useEffect(() => {
     const stopSnapshots = activeClient.subscribe(snapshot => {
       revision.current++;
+      const previous = currentRoomRef.current;
       currentRoomRef.current = snapshot.room;
       dispatch({ type: "sync", ...snapshot });
+      if (synced.current) onLiveUpdate?.(previous, snapshot.room);
+      synced.current = true;
     });
     const unsubscribe = activeClient.subscribeConnectionState((nextState) => {
       handleV2PlatformConnectionState(
@@ -189,6 +200,7 @@ export function useV2Platform(
           onStateChange: state => {
             setConnectionState(state);
             if (state !== "READY") {
+              synced.current = false;
               dispatch({ type: "connection-lost" });
               connectionEpoch.current++;
               setPending(0);
@@ -211,7 +223,7 @@ export function useV2Platform(
       stopSnapshots();
       unsubscribe();
     };
-  }, [activeClient, refreshLobby]);
+  }, [activeClient, refreshLobby, onLiveUpdate]);
 
   const retry = useCallback(() => {
     if (activeClient.getConnectionState() !== "READY") {

@@ -1,5 +1,8 @@
 import { useMessages } from "../i18n/locale";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { PlatformAudio, usePlatformAudio } from "./audio";
+import { bigTwoCues } from "./bigTwoAudio";
+import type { V2RoomSnapshot } from "./types";
 import { useV2Platform } from "./useV2Platform";
 import { EggTargets, useEggThrows } from "./eggThrows";
 import { V2LobbyView } from "./V2LobbyView";
@@ -16,8 +19,17 @@ type Props = Readonly<{
 }>;
 
 export function V2PlatformPage({ userId, displayName, sdk }: Props) {
-  const platform = useV2Platform();
-  const eggTargets = useEggThrows(userId, platform.room, platform.connectionState === "READY");
+  const audio = usePlatformAudio(userId);
+  const { player } = audio;
+  const soundUpdate = useCallback((before: V2RoomSnapshot | null, after: V2RoomSnapshot | null) => {
+    const cues = bigTwoCues(before, after, userId);
+    const turnDelay = cues[0] === "deal" ? 0.38 : 0.14;
+    for (const cue of cues) player.cue(cue, cue === "turn" ? turnDelay : 0);
+  }, [player, userId]);
+  const platform = useV2Platform(undefined, soundUpdate);
+  const ready = platform.connectionState === "READY";
+  const eggTargets = useEggThrows(userId, platform.room, ready, player.cue);
+  useEffect(() => () => player.stopEffects(), [player, ready, platform.room?.roomId]);
   const t = useMessages();
   const [draft, setRoomName] = useState<string>();
   const roomName = draft ?? getDefaultV2RoomName(displayName, t);
@@ -47,40 +59,42 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
         </div>
       )}
 
-      <EggTargets.Provider value={eggTargets}>
-        <div className={styles.contentArea}>
-          {platform.room ? (
-            <V2RoomView
-              sdk={sdk}
-              key={platform.connectionState}
-              room={platform.room}
-              userId={userId}
-              isBusy={platform.isBusy || platform.connectionState !== "READY"}
-              onPlay={platform.play}
-              onSetBotLevel={platform.setBotLevel}
-              onLeave={platform.leaveRoom}
-              onTakeSeat={platform.takeSeat}
-              onBecomeSpectator={platform.becomeSpectator}
-              onSetReady={platform.setReady}
-              onSetSpectatorSharing={platform.setSpectatorSharing}
-              onTransferHost={platform.transferHost}
-            />
-          ) : (
-            <V2LobbyView
-              people={eggTargets.people}
-              lobby={platform.lobby}
-              connectionState={platform.connectionState}
-              hasError={platform.errorMessage !== null}
-              isBusy={platform.isBusy}
-              roomName={roomName}
-              onRoomNameChange={setRoomName}
-              onCreateRoom={createRoom}
-              onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}
-              onSpectate={(roomId) => platform.joinRoom(roomId, "SPECTATE")}
-            />
-          )}
-        </div>
-      </EggTargets.Provider>
+      <PlatformAudio value={audio}>
+        <EggTargets value={eggTargets}>
+          <div className={styles.contentArea}>
+            {platform.room ? (
+              <V2RoomView
+                sdk={sdk}
+                key={platform.connectionState}
+                room={platform.room}
+                userId={userId}
+                isBusy={platform.isBusy || platform.connectionState !== "READY"}
+                onPlay={platform.play}
+                onSetBotLevel={platform.setBotLevel}
+                onLeave={platform.leaveRoom}
+                onTakeSeat={platform.takeSeat}
+                onBecomeSpectator={platform.becomeSpectator}
+                onSetReady={platform.setReady}
+                onSetSpectatorSharing={platform.setSpectatorSharing}
+                onTransferHost={platform.transferHost}
+              />
+            ) : (
+              <V2LobbyView
+                people={eggTargets.people}
+                lobby={platform.lobby}
+                connectionState={platform.connectionState}
+                hasError={platform.errorMessage !== null}
+                isBusy={platform.isBusy}
+                roomName={roomName}
+                onRoomNameChange={setRoomName}
+                onCreateRoom={createRoom}
+                onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}
+                onSpectate={(roomId) => platform.joinRoom(roomId, "SPECTATE")}
+              />
+            )}
+          </div>
+        </EggTargets>
+      </PlatformAudio>
     </main>
   );
 }

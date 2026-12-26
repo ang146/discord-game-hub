@@ -16,6 +16,10 @@ const reasons = new Map([
 
 export const en = {
   language: "Language",
+  audio: "Audio",
+  music: "Music",
+  effects: "Sound effects",
+  mute: "Mute",
   speakingIndicator: "Speaking indicator",
   voice: {
     pending: "Subscribing…",
@@ -178,6 +182,10 @@ export type Messages = typeof en;
 
 export const zhHK: Messages = {
   language: "語言",
+  audio: "聲音",
+  music: "背景音樂",
+  effects: "音效",
+  mute: "靜音",
   speakingIndicator: "發言提示",
   voice: {
     pending: "訂閱中…",
