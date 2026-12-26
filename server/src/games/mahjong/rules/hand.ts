@@ -3,7 +3,8 @@ import { canStartSequence, tileCounts, type Tile } from "./tiles";
 export type SetShape = { kind: "sequence" | "triplet"; first: Tile };
 export type HandShape =
   | { kind: "standard"; pair: Tile; sets: SetShape[] }
-  | { kind: "sevenPairs" };
+  | { kind: "sevenPairs" }
+  | { kind: "orphans" };
 
 export type QuadPolicy = "distinctPairs" | "twoPairs";
 
@@ -17,6 +18,12 @@ export function winningShapes(
   const shapes: HandShape[] = [];
   if (declared === 0 && counts.every(n => !n || n === 2 || (n === 4 && quadPolicy === "twoPairs"))) {
     shapes.push({ kind: "sevenPairs" });
+  }
+
+  // At 14 tiles, covering all 13 terminals/honours leaves exactly one duplicate.
+  const orphans = [0,8,9,17,18,26,27,28,29,30,31,32,33];
+  if (!declared && orphans.every(t => counts[t]) && orphans.some(t => counts[t] === 2)) {
+    shapes.push({ kind: "orphans" });
   }
 
   const sets: SetShape[] = [];
