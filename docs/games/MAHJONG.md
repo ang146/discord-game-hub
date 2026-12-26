@@ -8,7 +8,36 @@ Before the start the host can configure minimum fan (雞 / 1 / 3 / 5), cap (4 / 
 
 A discard opens one 1,500 ms window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
 
-Seven pairs is a winning shape. Approved fan values include 正花 1, 無花 1, 七花糊 3, 八大花糊 8 and 搶槓 1. A completed shape alone cannot authorize a win. Outstanding details include the full fan table, stacking and minimum, seven-pair quads, special hands, flower timing and flowerless tables, one-own-draw 過水 reset, starting dealer and repeats, 包牌 liability, payment rounding and configuration defaults. Keep those decisions out of production until confirmed.
+Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Flower paths, liability triggers, starting dealer and match payments belong to later milestones.
+
+## Phase 02 · Server scoring
+
+`evaluateWin` takes the winner's concealed tiles **before** the winning tile, declared sets and server facts. Validate physical multiplicities across the hand. Score each legal decomposition separately. Keep the strongest single result. Even 天糊 requires a winning shape. A chicken hand qualifies only at minimum zero. Compare intrinsic fan with the minimum, then apply the cap to payable fan. No point transfers occur here.
+
+| Ordinary awards | Fan and interaction |
+|---|---|
+| 平糊 / 對對糊 | 1 / 3, mutually exclusive. A mixed terminal and honour triplet hand adds 混么九 1. |
+| 混一色 / 清一色 | 3 / 7, mutually exclusive. Independent patterns still apply. |
+| 中發白 / 小三元 / 大三元 | Each dragon set 1, or inclusive totals 5 / 8. 大三元 with 混一色 earns 11 before cap. |
+| 門風 / 圈風 | 1 each, including both on the same set. |
+| 七對子 | 7 as a separate shape. Use distinct pairs for the house table. Quad splitting remains an explicit comparison option only. |
+| 無花 / 靚花 / 一台花 | 1 when playing with flowers and holding none, 1 per matching flower, complete group 2 including its matching flower. Omit flowers for flowerless play. |
+| 自摸 / 搶槓 / 海底撈月 / 河底撈魚 | 1 each when applicable. A kong draw adds 1 to self draw. Consecutive kong draw pays 5 inclusive. |
+
+Only named fixed hands suppress ordinary awards. Take the highest single fixed value, even if multiple limits apply. No numeric cutoff on ordinary totals.
+
+| Fixed hand | Research comparison | Angus's earlier values |
+|---|---:|---:|
+| 字一色 | 10 | 10 |
+| 十三么 / 清么九 | 13 | 13 (清么九 from research) |
+| 大四喜 / 九子連環 | 13 | 15 |
+| 十八羅漢 | 13 | 12 |
+| 天糊 / 地糊 | 13 | 10 |
+| 人糊 | 13 if explicitly flagged | disabled |
+
+No production default. Select the profile explicitly. The server must establish opening timing, including the dealer's first discard for 地糊. 人糊 timing is unresolved. 九子連環 currently tests the closed final 1112345678999 plus an extra suited tile. Confirm if an actual nine-sided wait is required. Small winds can use the earlier fixed 10, inclusive ordinary 6 or no special award. Optional 坎坎糊 replaces 對對糊 with 8 for four concealed triplets, no kong, self draw or discard completing the pair. Confirm variant selection before registration. Seven/eight flower wins bypass ordinary shape evaluation in phase 03.
+
+References for comparison include the [HKMA rules index](https://www.hkmahjong.org/rules), [CityU competition rules §3](https://files.cityusu.hk/files/events/mj2023_rules.pdf#page=7) for mixed terminals and [local scoring examples](https://hkmahjong.cc/zh-hk/scoring/) for inclusive dragon totals. The profiles combine project decisions and comparison cases. Neither reproduces a tournament ruleset.
 
 ## Delivery boundaries
 
@@ -29,7 +58,7 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | Order | Task / proposed branch | Done when |
 |---|---|---|
 | 01 | `feat/mahjong-engine` | Core four-player, no-flower hand, tiles, discard/claims, base bot, deterministic tests. Completed 7f7c828; integrated in mahjong-dev 4324da2. |
-| 02 | `feat/mahjong-scoring-rules` | Confirm fan table, eligible shapes, stacking/limit rules; deterministic evaluator with decomposition and source context, no double counting. Open decisions documented and configurable where user requested. |
+| 02 | `feat/mahjong-scoring-rules` | Internal evaluator and decomposition tests implemented. See scoring profiles and open decisions above. No live registration. |
 | 03 | `feat/mahjong-flowers` | Flowered/flowerless wall, replacement draw and initial order, seven/eight flower wins, tile conservation, special scoring. |
 | 04 | `feat/mahjong-kong-and-robbing` | Concealed, exposed and added kong, replacement and robbing eligibility/claims, context transitions, legality tests. |
 | 05 | `feat/mahjong-passed-win` | One own draw-cycle pass restriction, same-tile policy confirmed, reset and self-draw edge cases, deterministic tests. |
