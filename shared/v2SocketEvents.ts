@@ -1,4 +1,8 @@
 export const V2_SNAPSHOT_EVENT = "v2:snapshot";
+export const V2_LOBBY_PEOPLE = "v2:lobby:people";
+export const V2_EGG = "v2:egg";
+export type LobbyPerson = { userId: string; displayName: string; avatarUrl?: string };
+export type EggThrow = { roomId: string | null; senderUserId: string; targetUserId: string };
 
 export const V2_SOCKET_EVENTS = Object.freeze({
   SYNC: "v2:sync",

@@ -1,4 +1,6 @@
 import type { FormEvent } from "react";
+import type { LobbyPerson } from "../../../shared/v2SocketEvents";
+import { V2Avatar } from "./V2Avatar";
 import type { V2LobbySnapshot } from "./types";
 import { isCreateRoomEnabled } from "./platformState";
 import type { V2ConnectionState } from "./v2SocketClient";
@@ -7,6 +9,7 @@ import { LanguageSelect } from "../i18n/Language";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
+  people?: LobbyPerson[];
   lobby: V2LobbySnapshot | null;
   connectionState: V2ConnectionState;
   hasError: boolean;
@@ -19,6 +22,7 @@ type Props = Readonly<{
 }>;
 
 export function V2LobbyView({
+  people = [],
   lobby,
   connectionState,
   hasError,
@@ -51,6 +55,14 @@ export function V2LobbyView({
         </div>
       </div>
 
+      {people.length > 1 && (
+        <div className={styles.lobbyPeople}>
+          {people.map(person => (
+            <V2Avatar key={person.userId} userId={person.userId} displayName={person.displayName}
+              src={person.avatarUrl} className={styles.spectatorAvatar} />
+          ))}
+        </div>
+      )}
       <form className={styles.createCard} onSubmit={submitCreate}>
         <div>
           <p className={styles.eyebrow}>{t.newTable}</p>

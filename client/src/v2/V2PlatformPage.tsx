@@ -1,6 +1,7 @@
 import { useMessages } from "../i18n/locale";
 import { useState } from "react";
 import { useV2Platform } from "./useV2Platform";
+import { EggTargets, useEggThrows } from "./eggThrows";
 import { V2LobbyView } from "./V2LobbyView";
 import { V2RoomView } from "./V2RoomView";
 import type { OrientationClient } from "./bigTwoOrientation";
@@ -16,6 +17,7 @@ type Props = Readonly<{
 
 export function V2PlatformPage({ userId, displayName, sdk }: Props) {
   const platform = useV2Platform();
+  const eggTargets = useEggThrows(userId, platform.room, platform.connectionState === "READY");
   const t = useMessages();
   const [draft, setRoomName] = useState<string>();
   const roomName = draft ?? getDefaultV2RoomName(displayName, t);
@@ -45,37 +47,40 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
         </div>
       )}
 
-      <div className={styles.contentArea}>
-        {platform.room ? (
-          <V2RoomView
-            sdk={sdk}
-            key={platform.connectionState}
-            room={platform.room}
-            userId={userId}
-            isBusy={platform.isBusy || platform.connectionState !== "READY"}
-            onPlay={platform.play}
-            onSetBotLevel={platform.setBotLevel}
-            onLeave={platform.leaveRoom}
-            onTakeSeat={platform.takeSeat}
-            onBecomeSpectator={platform.becomeSpectator}
-            onSetReady={platform.setReady}
-            onSetSpectatorSharing={platform.setSpectatorSharing}
-            onTransferHost={platform.transferHost}
-          />
-        ) : (
-          <V2LobbyView
-            lobby={platform.lobby}
-            connectionState={platform.connectionState}
-            hasError={platform.errorMessage !== null}
-            isBusy={platform.isBusy}
-            roomName={roomName}
-            onRoomNameChange={setRoomName}
-            onCreateRoom={createRoom}
-            onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}
-            onSpectate={(roomId) => platform.joinRoom(roomId, "SPECTATE")}
-          />
-        )}
-      </div>
+      <EggTargets.Provider value={eggTargets}>
+        <div className={styles.contentArea}>
+          {platform.room ? (
+            <V2RoomView
+              sdk={sdk}
+              key={platform.connectionState}
+              room={platform.room}
+              userId={userId}
+              isBusy={platform.isBusy || platform.connectionState !== "READY"}
+              onPlay={platform.play}
+              onSetBotLevel={platform.setBotLevel}
+              onLeave={platform.leaveRoom}
+              onTakeSeat={platform.takeSeat}
+              onBecomeSpectator={platform.becomeSpectator}
+              onSetReady={platform.setReady}
+              onSetSpectatorSharing={platform.setSpectatorSharing}
+              onTransferHost={platform.transferHost}
+            />
+          ) : (
+            <V2LobbyView
+              people={eggTargets.people}
+              lobby={platform.lobby}
+              connectionState={platform.connectionState}
+              hasError={platform.errorMessage !== null}
+              isBusy={platform.isBusy}
+              roomName={roomName}
+              onRoomNameChange={setRoomName}
+              onCreateRoom={createRoom}
+              onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}
+              onSpectate={(roomId) => platform.joinRoom(roomId, "SPECTATE")}
+            />
+          )}
+        </div>
+      </EggTargets.Provider>
     </main>
   );
 }
