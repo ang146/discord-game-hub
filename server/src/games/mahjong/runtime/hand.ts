@@ -14,7 +14,7 @@ type HandState =
 export type PassedWinMode = "sameTile" | "allDiscards";
 
 export type WinCheck = (seat: Seat, concealed: readonly Tile[], melds: readonly Meld[], tile: Tile, from: Seat,
-  context: Pick<Win, "flowers" | "seatWind" | "source" | "last">) => boolean;
+  context: Pick<Win, "flowers" | "seatWind" | "source" | "last" | "opening">) => boolean;
 
 // Internal hand kernel. The caller supplies the server clock, score eligibility
 // and authenticated seat. No Room registration until scoring and flower handling are complete.
@@ -90,11 +90,23 @@ export class MahjongHand {
   }
 
   private context(seat: Seat, source: Win["source"]) {
+    const opening = !this.river.length && this.melds.every(sets => !sets.length);
     return {
+      opening: opening && source === "draw" ? "天糊" as const
+        : opening && source === "discard" ? "地糊" as const : undefined,
       source, last: !this.wall.remaining,
       seatWind: seats[(seat - this.dealer + 4) % 4],
       flowers: this.flowerRules ? [...this.flowers[seat]] : undefined,
     };
+  }
+
+  // Server-only terminal facts. An offered win alone cannot settle a hand.
+  result() {
+    if (this.state.phase === "exhausted") return { kind: "exhausted" } as const;
+    if (this.state.phase !== "win") return null;
+    const { seat, from, robbed, flowerScore } = this.state;
+    if (seat === from) return { kind: "selfDraw", winner: seat, flowerScore } as const;
+    return { kind: robbed ? "robKong" : "discard", winner: seat, from } as const;
   }
 
   view(viewer: Seat | null, now: number) {

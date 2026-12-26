@@ -8,7 +8,7 @@ Before the start the host can configure minimum fan (雞 / 1 / 3 / 5), cap (4 / 
 
 A discard opens one 1,500 ms window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
 
-Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Liability triggers, starting dealer and match payments belong to later milestones.
+Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Starting dealer is an explicit server input. Liability triggers remain undecided.
 
 ## Phase 02 · Server scoring
 
@@ -53,7 +53,7 @@ A kong requires at least one physical tile left for replacement. A discard claim
 
 An added kong leaves the fourth tile in hand and the pung intact during the 1,500 ms win-only response window. The server tests each opponent with 搶槓 +1 and the minimum. Skip waiting if nobody qualifies. After all replies or expiry, resolve by seat order from the declarer. A winner takes the fourth tile separately from the river. Otherwise upgrade once, retain the original pung source and draw from the tail.
 
-All kong types share the same replacement path. An uninterrupted second kong draws with the consecutive bonus. A flower interrupts that context and resumes normal flower replacement. The hand kernel supplies the scoring callback with source, final tile, seat wind and flowers. Network revision checks and payments remain separate milestones.
+All kong types share the same replacement path. An uninterrupted second kong draws with the consecutive bonus. A flower interrupts that context and resumes normal flower replacement. The hand kernel supplies the scoring callback with source, final tile, seat wind and flowers. Network revision checks remain a separate milestone.
 
 ## Phase 05 · 過水
 
@@ -68,6 +68,12 @@ The server must select the scope before registration. The proposed `sameTile` bl
 The scorer checks minimum fan before the cap. Use the resulting payable fan for one base unit. 全辣上 doubles each fan starting at 1 for 雞. 半辣上 follows the same ladder through 4 fan, then doubles every two fan with the intervening value halfway between. From 4 through 10 this gives 16, 24, 32, 48, 64, 96, 128. These are base units, not the amount collected. Compare the [HK payout table](https://www.mahjonggame.hk/zh-hk/learn/hk-mahjong/payout-calculator) and [local scoring examples](https://hkmahjong.cc/zh-hk/scoring/). Use exact integer arithmetic without rounding.
 
 Half discard charges the discarder two units and the other losers one each. Full discard charges the discarder four. On robbery the added-kong declarer is the discarder. Each loser pays two on self-draw, including flower wins. An exhaustive draw transfers nothing. Only virtual points are recorded. No liability override until 包牌 triggers are approved.
+
+## Phase 06b · Server match
+
+`MahjongMatch` copies the starting dealer, 1 / 2 / 4 circles, scoring, payment, flowers and passed-win settings at creation. Start each hand explicitly and use the completed hand instance to settle once. Foreign, unfinished and previously settled hands cannot change scores. Only the selected winner's server score counts. The hand kernel identifies the dealer's opening self-draw and first discard before calls. No 人糊 timing is inferred.
+
+The initial seat is the reference for each circle. The dealer repeats on their own win. All other wins and exhausted draws pass the deal. On the last dealer's pass, advance the circle wind or finish the match. Point changes and running totals are server-only integers (`bigint`). A later socket adapter will need a lossless wire representation. No persistence, liability, automatic restart or lobby registration.
 
 ## Delivery boundaries
 
@@ -92,7 +98,7 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | 03 | `feat/mahjong-flowers` | Verified internally for both wall sizes, serial replacements, seven/eight flower wins and tile conservation. See phase 03 above. |
 | 04 | `feat/mahjong-kong-and-robbing` | Verified internally for all three kong types, robbery, replacement context and privacy. |
 | 05 | `feat/mahjong-passed-win` | One own draw cycle implemented and tested for both scopes. Scope selection pending. |
-| 06 | `feat/mahjong-match-settlement` | Fan cap and virtual scores, half/full payment modes, circles, dealer repeats and exhaustive draws; zero-sum settlement tests. Optional liability policy only once agreed. |
+| 06 | `feat/mahjong-payout` and `feat/mahjong-match-settlement` | Internal payout and match progression. See phases 06a and 06b above. |
 | 07 | `feat/mahjong-bot` | Bot takes legal actions, evaluates own hand/public information only; discard, calls, win policy, full-match simulation and latency evidence. No unlicensed model weights. |
 | 08 | `feat/mahjong-room-runtime` | Register game in modular platform after core ready, game definition, host pregame rule selection, bots fill seats, match/hand lifecycle; test runtime and room boundaries. |
 | 09 | `feat/mahjong-realtime-privacy` | Typed socket commands and private snapshots, reconnect/takeover/spectator permissions, stale-action rejection, multi-client tests. |
