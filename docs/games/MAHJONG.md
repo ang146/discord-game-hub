@@ -63,6 +63,12 @@ One cycle ends on that seat's next successful playable draw, including a kong re
 
 The server must select the scope before registration. The proposed `sameTile` blocks only tile types passed this cycle. `allDiscards` blocks all external wins, including robbery. Both leave lower calls available. Omission retains unrestricted behaviour for earlier isolated fixtures only. No live default selected.
 
+## Phase 06a · Virtual points
+
+The scorer checks minimum fan before the cap. Use the resulting payable fan for one base unit. 全辣上 doubles each fan starting at 1 for 雞. 半辣上 follows the same ladder through 4 fan, then doubles every two fan with the intervening value halfway between. From 4 through 10 this gives 16, 24, 32, 48, 64, 96, 128. These are base units, not the amount collected. Compare the [HK payout table](https://www.mahjonggame.hk/zh-hk/learn/hk-mahjong/payout-calculator) and [local scoring examples](https://hkmahjong.cc/zh-hk/scoring/). Use exact integer arithmetic without rounding.
+
+Half discard charges the discarder two units and the other losers one each. Full discard charges the discarder four. On robbery the added-kong declarer is the discarder. Each loser pays two on self-draw, including flower wins. An exhaustive draw transfers nothing. Only virtual points are recorded. No liability override until 包牌 triggers are approved.
+
 ## Delivery boundaries
 
 1. Isolated server rules and deterministic tests. Validate tile conservation, alternative decompositions, claim eligibility, deadlines, seat order and exhaustion. A lightweight bot can evaluate legal discards from only its own tiles and public counts. No training or downloaded model. See [candidate audit](../THIRD-PARTY-NOTICES.md).
