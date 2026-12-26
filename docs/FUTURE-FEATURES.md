@@ -108,6 +108,10 @@ Big Two is the first V2 Game Runtime.
 - Fresh-round behaviour when the participating roster changes.
 - Keep bot difficulties but repair known model defects in isolated work.
 
+### Approved Big Two follow-up (last in the current Big Two queue)
+
+- Auto Select: on the player's turn, choose the weakest legal combination that beats the current play using the existing Big Two rules; when leading a free round, select the lowest legal single (including the required opening card when applicable). Only update the hand selection; never submit a play automatically. If no legal move exists, do not select an invalid combination.
+
 ### Known areas to revisit
 
 - legacy voting/rematch cleanup after the V2 transition;
