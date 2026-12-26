@@ -95,7 +95,7 @@ test("a kong occupies one set and a fourth kong overrides ordinary patterns", ()
 test("context bonuses distinguish an absent flower set, no flowers, matching groups and robbery", () => {
   expect(score(flat)?.intrinsic).toBe(1);
   expect(score(flat, { flowers: [] })?.intrinsic).toBe(2);
-  expect(score(flat, { flowers: [34,35,36,37,38] })?.intrinsic).toBe(4);
+  expect(score(flat, { flowers: [34,35,36,37,38] }, { fullFlowerSet: 2 })?.intrinsic).toBe(4);
   expect(score(flat, { source: "robKong" })?.awards.map(a => a.name)).toEqual(["搶槓","平糊"]);
   expect(score(flat, { last: true })?.awards.map(a => a.name)).toEqual(["河底撈魚","平糊"]);
   expect(score(chicken, { source: "doubleKongDraw" })?.intrinsic).toBe(5);

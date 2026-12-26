@@ -8,7 +8,7 @@ Before the start the host can configure minimum fan (雞 / 1 / 3 / 5), cap (4 / 
 
 A discard opens one 1,500 ms window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
 
-Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Flower paths, liability triggers, starting dealer and match payments belong to later milestones.
+Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Liability triggers, starting dealer and match payments belong to later milestones.
 
 ## Phase 02 · Server scoring
 
@@ -21,7 +21,7 @@ Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an adde
 | 中發白 / 小三元 / 大三元 | Each dragon set 1, or inclusive totals 5 / 8. 大三元 with 混一色 earns 11 before cap. |
 | 門風 / 圈風 | 1 each, including both on the same set. |
 | 七對子 | 7 as a separate shape. Use distinct pairs for the house table. Quad splitting remains an explicit comparison option only. |
-| 無花 / 靚花 / 一台花 | 1 when playing with flowers and holding none, 1 per matching flower, complete group 2 including its matching flower. Omit flowers for flowerless play. |
+| 無花 / 靚花 / 一台花 | 1 when playing with flowers and holding none, 1 per matching flower, optional complete group 1 or 2 inclusive of its matching flower. Omit flowers for flowerless play. |
 | 自摸 / 搶槓 / 海底撈月 / 河底撈魚 | 1 each when applicable. A kong draw adds 1 to self draw. Consecutive kong draw pays 5 inclusive. |
 
 Only named fixed hands suppress ordinary awards. Take the highest single fixed value, even if multiple limits apply. No numeric cutoff on ordinary totals.
@@ -39,6 +39,14 @@ No production default. Select the profile explicitly. The server must establish 
 
 References for comparison include the [HKMA rules index](https://www.hkmahjong.org/rules), [CityU competition rules §3](https://files.cityusu.hk/files/events/mj2023_rules.pdf#page=7) for mixed terminals and [local scoring examples](https://hkmahjong.cc/zh-hk/scoring/) for inclusive dragon totals. The profiles combine project decisions and comparison cases. Neither reproduces a tournament ruleset.
 
+## Phase 03 · Flowers
+
+The server deals 13 physical tiles per seat from the front. A flowerless wall has 136 tiles and supplies no flower bonus. With 144 tiles, the dealer replaces first, then each following seat in order. Finish each seat before moving on. Flowers are exposed separately and every replacement comes from the tail, including a replacement that itself reveals a flower. A normal draw starts at the front. An empty wall during replacement ends the hand without a discard.
+
+Seat wind rotates relative to the dealer independently of circle wind. Each matching flower adds one. Zero flowers on a flower-enabled table adds one. The complete-group award requires explicit selection. With it disabled, only the group's matching flower counts.
+
+Seven distinct flowers pause dealing or drawing for the owner alone to choose a fixed 3 fan win or continue from the same replacement. The server must explicitly select whether seven bypasses a 5 fan minimum. Eight distinct flowers win immediately for a fixed 8, including when dealt together. Neither special shape requires four sets and a pair or adds ordinary bonuses. Apply the room cap after determining the fixed award. No production defaults for the minimum exception or group award.
+
 ## Delivery boundaries
 
 1. Isolated server rules and deterministic tests. Validate tile conservation, alternative decompositions, claim eligibility, deadlines, seat order and exhaustion. A lightweight bot can evaluate legal discards from only its own tiles and public counts. No training or downloaded model. See [candidate audit](../THIRD-PARTY-NOTICES.md).
@@ -49,7 +57,7 @@ References for comparison include the [HKMA rules index](https://www.hkmahjong.o
 
 ## First milestone verification
 
-Run `npm test -- tests/mahjong --maxWorkers=1 --no-file-parallelism` from the project root. The internal `MahjongHand` exercises a no-flower deal, explicit draws, self-draw and discard claims, exposed kong replacement and exhaustion. An injected server-only eligibility check separates shape from scoring. The test bot prioritizes remaining visible-information waits, then connectivity, and only chooses discards. Seeded test policies claim wins and pass other calls. These are test fixtures, not final table policies. The kernel uses zero-based relative seats internally. An eventual adapter must map Room seats and authenticate the actor, reject stale hand/discard revisions, and filter observer data. No live Mahjong Game Definition is registered.
+Run `npm test -- tests/mahjong --maxWorkers=1 --no-file-parallelism` from the project root. The internal `MahjongHand` exercises flowered and flowerless deals, explicit draws, self-draw and discard claims, exposed kong replacement and exhaustion. An injected server-only eligibility check separates shape from scoring. The test bot prioritizes remaining visible-information waits, then connectivity, and only chooses discards. Seeded test policies claim wins and pass other calls. These are test fixtures, not final table policies. The kernel uses zero-based relative seats internally. An eventual adapter must map Room seats and authenticate the actor, reject stale hand/discard revisions, and filter observer data. No live Mahjong Game Definition is registered.
 
 ## Implementation queue and integration workflow
 
@@ -59,7 +67,7 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 |---|---|---|
 | 01 | `feat/mahjong-engine` | Core four-player, no-flower hand, tiles, discard/claims, base bot, deterministic tests. Completed 7f7c828; integrated in mahjong-dev 4324da2. |
 | 02 | `feat/mahjong-scoring-rules` | Internal evaluator and decomposition tests implemented. See scoring profiles and open decisions above. No live registration. |
-| 03 | `feat/mahjong-flowers` | Flowered/flowerless wall, replacement draw and initial order, seven/eight flower wins, tile conservation, special scoring. |
+| 03 | `feat/mahjong-flowers` | Verified internally for both wall sizes, serial replacements, seven/eight flower wins and tile conservation. See phase 03 above. |
 | 04 | `feat/mahjong-kong-and-robbing` | Concealed, exposed and added kong, replacement and robbing eligibility/claims, context transitions, legality tests. |
 | 05 | `feat/mahjong-passed-win` | One own draw-cycle pass restriction, same-tile policy confirmed, reset and self-draw edge cases, deterministic tests. |
 | 06 | `feat/mahjong-match-settlement` | Fan cap and virtual scores, half/full payment modes, circles, dealer repeats and exhaustive draws; zero-sum settlement tests. Optional liability policy only once agreed. |

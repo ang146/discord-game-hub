@@ -15,6 +15,7 @@ export type ScoringRules = {
   pairs: QuadPolicy;
   smallWinds: "ordinary6" | "fixed10" | "off";
   fourConcealed: boolean;
+  fullFlowerSet?: 1 | 2; // Inclusive of the matching flower.
 };
 
 type Meld = { kind: "chow" | "pung" | "kong"; tiles: readonly Tile[] };
@@ -32,7 +33,22 @@ export type Win = {
 };
 
 type Award = { name: string; fan: number };
-export type Score = { shape: HandShape; awards: Award[]; fixed: boolean; intrinsic: number; payable: number };
+export type Score = { shape: HandShape | { kind: "flowers"; count: 7 | 8 }; awards: Award[]; fixed: boolean; intrinsic: number; payable: number };
+
+export type FlowerRules = Pick<ScoringRules, "minimum" | "cap"> & { sevenBypassesMinimum: boolean };
+
+export function evaluateFlowers(flowers: readonly Tile[], rules: FlowerRules): Score | null {
+  matchingFlowers(flowers, 0); // Validate physical flowers even for a non-winning collection.
+  const count = flowers.length;
+  if (count !== 7 && count !== 8) return null;
+  const intrinsic = count === 7 ? bonusFan.sevenFlowers : bonusFan.eightFlowers;
+  if (count === 7 && !rules.sevenBypassesMinimum && intrinsic < rules.minimum) return null;
+  return {
+    shape: { kind: "flowers", count }, fixed: true, intrinsic,
+    payable: rules.cap === "unlimited" ? intrinsic : Math.min(intrinsic, rules.cap),
+    awards: [{ name: count === 7 ? "七花糊" : "八大花糊", fan: intrinsic }],
+  };
+}
 
 function validMeld({ kind, tiles }: Meld) {
   if (kind === "chow") {
@@ -78,8 +94,9 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
   if (flowers) {
     const matching = matchingFlowers(flowers, seatWind);
     if (!flowers.length) common.push({ name: "無花", fan: bonusFan.noFlowers });
-    const groups = [34,38].filter(first => seats.every(i => flowers.includes(first+i))).length;
-    if (groups) common.push({ name: "一台花", fan: 2 * groups });
+    const groups = rules.fullFlowerSet
+      ? [34,38].filter(first => seats.every(i => flowers.includes(first+i))).length : 0;
+    if (groups && rules.fullFlowerSet) common.push({ name: "一台花", fan: rules.fullFlowerSet * groups });
     if (matching > groups) common.push({ name: "靚花", fan: (matching-groups) * bonusFan.matchingFlower });
   }
   if (source === "doubleKongDraw") common.push({ name: "槓上槓自摸", fan: 5 });
