@@ -147,8 +147,8 @@ Do not push, open a pull request or deploy unless the user explicitly requests i
 
 The repository has an automated baseline for:
 
-- `shared/cardLogic.ts`
-- `server/src/botLogic.ts`
+- `shared/games/big-two/cardLogic.ts`
+- `server/src/games/big-two/bot/botLogic.ts`
 
 Keep it green.
 

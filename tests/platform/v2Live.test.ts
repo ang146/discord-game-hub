@@ -1,0 +1,188 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { Server } from "socket.io";
+import { io, type Socket } from "socket.io-client";
+import { expect, test } from "vitest";
+import { V2SessionStore } from "../../server/src/auth/session";
+import { attachV2Platform } from "../../server/src/platform/attachV2Platform";
+import { createV2SocketClient, type V2Snapshot } from "../../client/src/platform/v2SocketClient";
+import type { BigTwoSnapshot } from "../../shared/games/big-two/v2BigTwo";
+import { sortCards } from "../../shared/games/big-two/cardLogic";
+import { V2_EGG, V2_LOBBY_PEOPLE, V2_SOCKET_EVENTS, type EggThrow, type LobbyPerson } from "../../shared/platform/v2SocketEvents";
+
+async function livePlatform() {
+  const http = createServer();
+  const server = new Server(http);
+  const sessions = new V2SessionStore();
+  const dispose = attachV2Platform(server, sessions);
+  const sockets: Socket[] = [];
+  http.listen(0, "127.0.0.1");
+  await once(http, "listening");
+  const address = http.address();
+  if (!address || typeof address === "string") throw new Error("Missing local port");
+  const url = "http://127.0.0.1:" + address.port;
+
+  async function connect(userId: string, guildId = "guild") {
+    const token = sessions.create({ userId, displayName: userId, guildId });
+    const socket = io(url, {
+      auth: { v2SessionToken: token }, transports: ["websocket"], forceNew: true,
+    });
+    sockets.push(socket);
+    await new Promise<void>(resolve => socket.once("connect", resolve));
+    const client = createV2SocketClient(socket);
+    const updates: V2Snapshot[] = [];
+    client.subscribe(snapshot => updates.push(snapshot));
+    return { userId, socket, client, updates, latest: () => updates.at(-1)?.room };
+  }
+
+  return { connect, async close() {
+    sockets.forEach(socket => socket.disconnect());
+    await server.close();
+    dispose();
+  } };
+}
+
+test("eggs follow authenticated lobby and room membership across tabs without changing snapshots", async () => {
+  const { connect, close } = await livePlatform();
+  try {
+    const peers = await Promise.all([connect("a"), connect("a"), connect("b"), connect("c"), connect("d", "other")]);
+    const [a, tab, b, c] = peers;
+    const deliveries = peers.map(({ socket }) => {
+      const events: EggThrow[] = [];
+      socket.on(V2_EGG, event => events.push(event));
+      return events;
+    });
+    let lobby: LobbyPerson[] = [];
+    c.socket.on(V2_LOBBY_PEOPLE, list => { lobby = list; });
+    c.socket.emit(V2_LOBBY_PEOPLE);
+    await expect.poll(() => lobby.map(p => p.userId).sort()).toEqual(["a", "b", "c"]);
+    const request = { roomId: null, targetUserId: "b" };
+    a.socket.emit(V2_EGG, { ...request, senderUserId: "d", hand: ["private"] });
+    await expect.poll(() => deliveries[1]).toEqual([{ ...request, senderUserId: "a" }]);
+    tab.socket.emit(V2_EGG, request);
+    await tab.client.sync();
+    const roomId = "table";
+    await a.client.createRoom({ roomId, roomName: "Table" });
+    await b.client.joinRoom(roomId, "SPECTATE");
+    await expect.poll(() => lobby.map(p => p.userId)).toEqual(["c"]);
+    c.socket.emit(V2_EGG, { roomId, targetUserId: "a" });
+    c.socket.emit(V2_EGG, { roomId: null, targetUserId: "a" });
+    b.socket.emit(V2_EGG, { roomId, targetUserId: "b" });
+    b.socket.emit(V2_EGG, { roomId, targetUserId: "a" });
+    await expect.poll(() => deliveries[0].at(-1)).toEqual({ roomId, senderUserId: "b", targetUserId: "a" });
+    await Promise.all(peers.map(p => p.client.sync()));
+    expect(deliveries.map(events => events.length)).toEqual([2, 2, 2, 1, 0]);
+    expect((await a.client.getRoom(roomId)).spectators.map(p => p.userId)).toEqual(["b"]);
+  } finally {
+    await close();
+  }
+});
+
+test("authenticated clients sync through countdown, reconnect, win, next deal and leave", async () => {
+  const { connect, close } = await livePlatform();
+  const roomId = "shared";
+  const target = ({ runtimeId, round, turn }: BigTwoSnapshot) => ({ roomId, runtimeId, round, turn });
+  try {
+    const [a, b, c, d, watcher, outsider, otherGuild] = await Promise.all(
+      ["a", "b", "c", "d", "watcher", "outsider", "other"].map(id =>
+        connect(id, id === "other" ? "elsewhere" : "guild")),
+    );
+    await a.client.createRoom({ roomId, roomName: "Table" });
+    await expect.poll(() => b.updates.at(-1)?.lobby.rooms[0]?.roomId).toBe(roomId);
+    for (const peer of [b, c]) await peer.client.joinRoom(roomId, "SPECTATE");
+    await expect(outsider.client.takeSeat(roomId, 4)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
+    await expect(a.client.takeSeat(roomId, 4)).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    await expect(b.client.takeSeat(roomId, 5)).rejects.toMatchObject({ code: "SEAT_UNAVAILABLE" });
+
+    const attempts = await Promise.allSettled([b.client.takeSeat(roomId, 4), c.client.takeSeat(roomId, 4)]);
+    const [winner, loser] = attempts[0].status === "fulfilled" ? [b, c] : [c, b];
+    expect(attempts.filter(result => result.status === "rejected"))
+      .toMatchObject([{ reason: { code: "SEAT_UNAVAILABLE" } }]);
+    const room = await a.client.getRoom(roomId);
+    expect(room.seats.map(seat => seat.userId)).toEqual(["a", null, null, winner.userId]);
+    expect(room.spectators.map(member => member.userId)).toEqual([loser.userId]);
+    expect((await loser.client.takeSeat(roomId)).seats[1].userId).toBe(loser.userId);
+    await d.client.joinRoom(roomId, "AUTO_SEAT");
+    await watcher.client.joinRoom(roomId, "SPECTATE");
+    await expect(outsider.client.getRoom(roomId)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
+    const players = [a, b, c, d];
+    for (const peer of players) await peer.client.setReady(roomId, true);
+    await expect.poll(() => watcher.latest()?.startsAt).toBeTruthy();
+    await expect.poll(() => watcher.latest()?.game?.phase, { timeout: 7000 }).toBe("PLAYING");
+    const game = watcher.latest()!.game!;
+    const egg = new Promise<EggThrow>(resolve => a.socket.once(V2_EGG, resolve));
+    watcher.socket.emit(V2_EGG, { roomId, targetUserId: "a" });
+    expect(await egg).toEqual({ roomId, senderUserId: "watcher", targetUserId: "a" });
+    expect((await watcher.client.getRoom(roomId)).game).toEqual(game);
+    const opener = players.find(p => p.userId === game.currentTurn)!;
+    const firstHand = (await opener.client.getRoom(roomId)).game!.hand;
+    expect(game.sharedHands).toBeUndefined();
+    await expect(outsider.client.setSpectatorSharing(roomId, true)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
+    const duplicate = await connect(opener.userId);
+    const secondWatcher = await connect("watcher");
+    await duplicate.client.setSpectatorSharing(roomId, true);
+    await expect.poll(() => opener.latest()?.spectatorSharing).toBe(true);
+    await expect.poll(() => watcher.latest()?.game?.sharedHands).toEqual([{ userId: opener.userId, cards: firstHand }]);
+    await expect.poll(() => secondWatcher.latest()?.game?.sharedHands).toEqual(watcher.latest()?.game?.sharedHands);
+    for (const peer of players) expect((await peer.client.getRoom(roomId)).game?.sharedHands).toBeUndefined();
+    duplicate.socket.disconnect();
+    opener.socket.disconnect();
+    await expect.poll(() => watcher.latest()?.members.find(m => m.userId === opener.userId)?.disconnected).toBe(true);
+    const restored = await connect(opener.userId);
+    players[players.indexOf(opener)] = restored;
+    expect((await restored.client.sync()).room?.game?.hand).toEqual(firstHand);
+    expect(restored.latest()?.spectatorSharing ?? (await restored.client.getRoom(roomId)).spectatorSharing).toBe(true);
+    await restored.client.setSpectatorSharing(roomId, false);
+    await expect.poll(() => watcher.latest()?.game?.sharedHands).toBeUndefined();
+    await expect.poll(() => secondWatcher.latest()?.game?.sharedHands).toBeUndefined();
+    expect((await watcher.client.sync()).room?.game?.sharedHands).toBeUndefined();
+    await expect(watcher.client.bigTwo({ ...target(game), action: "pass" }))
+      .rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    const spoof = await watcher.socket.emitWithAck(V2_SOCKET_EVENTS.BIG_TWO, {
+      ...target(game), action: "play", userId: opener.userId, cards: firstHand.slice(0, 1),
+    });
+    expect(spoof.error.code).toBe("INVALID_REQUEST");
+
+    let current = game;
+    const ordered = sortCards(firstHand);
+    for (const card of ordered) {
+      const request = { ...target(current), action: "play" as const, cards: [card] };
+      current = (await restored.client.bigTwo(request)).game!;
+      if (current.phase === "WINNING_PLAY") break;
+      for (let i = 0; i < 3; i++) {
+        const actor = players.find(p => p.userId === current.currentTurn)!;
+        current = (await actor.client.bigTwo({ ...target(current), action: "pass" })).game!;
+      }
+    }
+    expect(current.winner).toBe(opener.userId);
+    expect(current.phase).toBe("WINNING_PLAY");
+    expect(current.centerPile.at(-1)?.cards).toEqual(ordered.slice(-1));
+    const viewers = [...players, watcher, secondWatcher];
+    await expect.poll(() => viewers.every(peer => peer.latest()?.game?.phase === "WINNING_PLAY")).toBe(true);
+    for (const peer of viewers) expect(peer.latest()?.game).toEqual(current);
+    await Promise.all([
+      expect(restored.client.bigTwo({ ...target(current), action: "pass" })).rejects.toMatchObject({ code: "INVALID_OPERATION" }),
+      expect(restored.client.bigTwo({ ...target(current), action: "play", cards: ordered.slice(-1) }))
+        .rejects.toMatchObject({ code: "INVALID_OPERATION" }),
+    ]);
+    await expect.poll(() => viewers.every(peer => peer.latest()?.game?.phase === "POST_ROUND"),
+      { timeout: 5000 }).toBe(true);
+    current = watcher.latest()!.game!;
+    for (const peer of viewers) expect(peer.latest()?.game).toEqual(current);
+    expect(current.results?.find(row => row.userId === opener.userId)).toMatchObject({
+      remaining: 0, points: 39, total: 39,
+    });
+    for (const peer of players) await peer.client.bigTwo({ ...target(current), action: "next" });
+    await expect.poll(() => watcher.latest()?.game?.round, { timeout: 7000 }).toBe(2);
+    expect(watcher.latest()?.game?.runtimeId).toBe(game.runtimeId);
+    expect(watcher.updates.every(update => !update.room?.game?.hand.length)).toBe(true);
+    expect(outsider.updates.every(update => update.room === null)).toBe(true);
+    expect(otherGuild.updates).toHaveLength(0);
+    for (const peer of players) await peer.client.leaveRoom(roomId);
+    await expect.poll(() => watcher.latest()?.status).toBe("WAITING");
+    await watcher.client.leaveRoom(roomId);
+    await expect.poll(() => outsider.updates.at(-1)?.lobby.rooms).toEqual([]);
+  } finally {
+    await close();
+  }
+}, 25_000);
