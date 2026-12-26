@@ -11,6 +11,8 @@ type HandState =
   | { phase: "win"; seat: Seat; from: Seat; tile: Tile; flowerScore?: Score; robbed?: boolean }
   | { phase: "exhausted" };
 
+export type PassedWinMode = "sameTile" | "allDiscards";
+
 export type WinCheck = (seat: Seat, concealed: readonly Tile[], melds: readonly Meld[], tile: Tile, from: Seat,
   context: Pick<Win, "flowers" | "seatWind" | "source" | "last">) => boolean;
 
@@ -28,7 +30,12 @@ export class MahjongHand {
   private readonly dealer: Seat;
   private readonly flowerRules?: FlowerRules;
 
-  constructor(dealer: Seat, random: () => number, canWin: WinCheck, flowers?: FlowerRules) {
+  private readonly passed = seats.map(() => new Set<Tile>());
+
+  constructor(
+    dealer: Seat, random: () => number, canWin: WinCheck, flowers?: FlowerRules,
+    private readonly passedWinMode?: PassedWinMode,
+  ) {
     this.dealer = dealer;
     this.flowerRules = flowers && { ...flowers };
     this.wall = new Wall(!!flowers, random);
@@ -141,7 +148,7 @@ export class MahjongHand {
     if (index < 0) return false;
     // Reserve the fourth tile in the declarer's hand until the last reply or deadline.
     const window = ClaimWindow.robKong(seat, other =>
-      this.canWin(other, this.hands[other], this.melds[other], tile, seat, this.context(other, "robKong")), now);
+      this.canClaimWin(other, tile, seat, "robKong"), now);
     if (window) this.state = { phase: "claims", from: seat, tile, window, upgrade: { index, chained } };
     else this.upgrade(seat, tile, index, chained);
     return true;
@@ -165,8 +172,16 @@ export class MahjongHand {
       this.state = { phase: "exhausted" };
       return false;
     }
+    // A flower chain is one draw. Clear only on receipt of a playable tile.
+    if (!dealing) this.passed[seat].clear();
     this.hands[seat].push(tile);
     return true;
+  }
+
+  private canClaimWin(seat: Seat, tile: Tile, from: Seat, source: "discard" | "robKong") {
+    const passed = this.passed[seat];
+    if (passed.has(tile) || (this.passedWinMode === "allDiscards" && passed.size > 0)) return false;
+    return this.canWin(seat, this.hands[seat], this.melds[seat], tile, from, this.context(seat, source));
   }
 
   selfDrawWin(seat: Seat): boolean {
@@ -183,7 +198,7 @@ export class MahjongHand {
     const index = this.hands[seat].indexOf(tile);
     if (index < 0) return false;
     const hands = this.hands.map((concealed, id): Claimant => ({
-      concealed, canWin: id !== seat && this.canWin(seats[id], concealed, this.melds[id], tile, seat, this.context(seats[id], "discard")),
+      concealed, canWin: id !== seat && this.canClaimWin(seats[id], tile, seat, "discard"),
     }));
     const window = ClaimWindow.open(seat, tile, { 0: hands[0], 1: hands[1], 2: hands[2], 3: hands[3] }, this.wall.remaining > 0, now);
     this.hands[seat].splice(index, 1);
@@ -207,6 +222,9 @@ export class MahjongHand {
     const { from, tile, window, upgrade } = this.state;
     const result = window.result(now);
     if (result === undefined) return;
+    if (this.passedWinMode) {
+      for (const seat of window.declinedWins()) this.passed[seat].add(tile);
+    }
     if (!result) {
       if (upgrade) this.upgrade(from, tile, upgrade.index, upgrade.chained);
       else this.state = this.afterDiscard(from);

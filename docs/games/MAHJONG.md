@@ -55,6 +55,14 @@ An added kong leaves the fourth tile in hand and the pung intact during the 1,50
 
 All kong types share the same replacement path. An uninterrupted second kong draws with the consecutive bonus. A flower interrupts that context and resumes normal flower replacement. The hand kernel supplies the scoring callback with source, final tile, seat wind and flowers. Network revision checks and payments remain separate milestones.
 
+## Phase 05 · 過水
+
+Declining an actual server-authorized win on a discard or added kong starts a restriction for that seat. Passing, choosing a lower call and timing out count. A shape below minimum, a rejected response or a win claim losing on priority does not itself count. Evaluate only the offers and valid replies when the window resolves. Pending decisions and restrictions stay private.
+
+One cycle ends on that seat's next successful playable draw, including a kong replacement. A flower and its replacement chain count as **one** draw, completed on receiving the non-flower tile. A chow, pung, skipped turn, another seat's draw or change of discarder cannot reset it. Self-draw and special flower wins use separate checks.
+
+The server must select the scope before registration. The proposed `sameTile` blocks only tile types passed this cycle. `allDiscards` blocks all external wins, including robbery. Both leave lower calls available. Omission retains unrestricted behaviour for earlier isolated fixtures only. No live default selected.
+
 ## Delivery boundaries
 
 1. Isolated server rules and deterministic tests. Validate tile conservation, alternative decompositions, claim eligibility, deadlines, seat order and exhaustion. A lightweight bot can evaluate legal discards from only its own tiles and public counts. No training or downloaded model. See [candidate audit](../THIRD-PARTY-NOTICES.md).
@@ -77,7 +85,7 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | 02 | `feat/mahjong-scoring-rules` | Internal evaluator and decomposition tests implemented. See scoring profiles and open decisions above. No live registration. |
 | 03 | `feat/mahjong-flowers` | Verified internally for both wall sizes, serial replacements, seven/eight flower wins and tile conservation. See phase 03 above. |
 | 04 | `feat/mahjong-kong-and-robbing` | Verified internally for all three kong types, robbery, replacement context and privacy. |
-| 05 | `feat/mahjong-passed-win` | One own draw-cycle pass restriction, same-tile policy confirmed, reset and self-draw edge cases, deterministic tests. |
+| 05 | `feat/mahjong-passed-win` | One own draw cycle implemented and tested for both scopes. Scope selection pending. |
 | 06 | `feat/mahjong-match-settlement` | Fan cap and virtual scores, half/full payment modes, circles, dealer repeats and exhaustive draws; zero-sum settlement tests. Optional liability policy only once agreed. |
 | 07 | `feat/mahjong-bot` | Bot takes legal actions, evaluates own hand/public information only; discard, calls, win policy, full-match simulation and latency evidence. No unlicensed model weights. |
 | 08 | `feat/mahjong-room-runtime` | Register game in modular platform after core ready, game definition, host pregame rule selection, bots fill seats, match/hand lifecycle; test runtime and room boundaries. |
