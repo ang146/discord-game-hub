@@ -35,7 +35,7 @@ export function V2RoomPreview({ room, currentUserId, currentSeatActions, onChoos
                 role="group"
                 aria-label={t.playerSeat(member.displayName)}
               >
-                <V2Avatar className={styles.avatarCircle} displayName={member.displayName} src={member.avatarUrl} />
+                <V2Avatar userId={member.userId} className={styles.avatarCircle} displayName={member.displayName} src={member.avatarUrl} />
                 <span className={styles.memberName}>
                   {member.displayName}{member.userId === currentUserId ? ` · ${t.you}` : ""}
                 </span>

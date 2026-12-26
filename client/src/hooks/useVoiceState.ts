@@ -1,76 +1,97 @@
-import { useEffect, useState } from 'react';
-import { DiscordSDK } from '@discord/embedded-app-sdk';
+import { createContext, useEffect, useState } from 'react';
+import { RPCErrorCodes, type IDiscordSDK } from '@discord/embedded-app-sdk';
 
-/**
- * Subscribes to Discord SPEAKING_START / SPEAKING_STOP events.
- *
- * The Discord SDK requires the channel_id to be provided when subscribing to
- * voice-related events. Without it the subscription silently fails.
- * We read it from discordSdk.channelId which is populated after ready().
- */
-export function useVoiceState(sdk: DiscordSDK | null): Set<string> {
-  const [speaking, setSpeaking] = useState<Set<string>>(new Set());
+export type VoiceSource = Pick<IDiscordSDK, 'channelId' | 'subscribe' | 'unsubscribe'>;
+export type VoiceState = {
+  speakers: ReadonlySet<string>;
+  status: 'pending' | 'subscribed' | 'started' | 'stopped' | 'noChannel' | 'cleanupFailed' | 'failed';
+  detail?: string;
+};
+type SpeakingEvent = 'SPEAKING_START' | 'SPEAKING_STOP';
+type Handler = (data: { user_id: string; channel_id?: string }) => void;
 
-  useEffect(() => {
-    if (!sdk) return;
+const silent = new Set<string>();
+export const SpeakingUsers = createContext<ReadonlySet<string>>(silent);
 
-    // channelId is the voice channel the Activity is running in.
-    // It may be null if the Activity was opened outside a voice channel.
-    const channelId = (sdk as unknown as { channelId: string | null }).channelId;
-    if (!channelId) {
-      console.warn('[useVoiceState] No channelId on SDK — cannot subscribe to speaking events');
+// SDK 2.4 removes its last listener only after UNSUBSCRIBE succeeds. A new
+// listener added too early would skip the real SUBSCRIBE request on re-entry.
+const pendingCleanup = new WeakMap<VoiceSource, Promise<boolean>>();
+
+function describeFailure(event: SpeakingEvent, error: unknown) {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  if (typeof code !== 'number') return event;
+  return [event, code, RPCErrorCodes[code]].filter(value => value !== undefined).join(' · ');
+}
+
+export function watchSpeakers(sdk: VoiceSource, update: (state: VoiceState) => void) {
+  const channel = sdk.channelId;
+  if (!channel) {
+    update({ speakers: silent, status: 'noChannel' });
+    return;
+  }
+
+  const args = { channel_id: channel };
+  const speakers = new Set<string>();
+  const attached: [SpeakingEvent, Handler][] = [];
+  let active = true;
+  let ready = false;
+
+  function cleanup() {
+    active = false;
+    if (!attached.length) return;
+    const removed = attached.splice(0).map(async ([event, listener]) => {
+      await sdk.unsubscribe(event, listener, args);
+    });
+    pendingCleanup.set(sdk, Promise.allSettled(removed).then(results =>
+      results.every(result => result.status === 'fulfilled')));
+  }
+
+  const handler = (started: boolean): Handler => ({ user_id, channel_id }) => {
+    if (!active || !ready || !user_id || (channel_id && channel_id !== channel)) return;
+    if (started) speakers.add(user_id);
+    else speakers.delete(user_id);
+    update({ speakers: new Set(speakers), status: started ? 'started' : 'stopped' });
+  };
+
+  async function subscribe() {
+    const cleaned = await pendingCleanup.get(sdk);
+    if (!active) return;
+    if (cleaned === false) {
+      update({ speakers: silent, status: 'cleanupFailed' });
       return;
     }
-
-    let active = true;
-
-    const onSpeakingStart = (data: { user_id: string }) => {
+    await Promise.all((['SPEAKING_START', 'SPEAKING_STOP'] as const).map(async event => {
       if (!active) return;
-      setSpeaking((prev) => {
-        const next = new Set(prev);
-        next.add(data.user_id);
-        return next;
-      });
-    };
-
-    const onSpeakingStop = (data: { user_id: string }) => {
-      if (!active) return;
-      setSpeaking((prev) => {
-        const next = new Set(prev);
-        next.delete(data.user_id);
-        return next;
-      });
-    };
-
-    async function subscribe() {
+      const listener = handler(event === 'SPEAKING_START');
+      // The SDK attaches the callback before waiting for Discord's response.
+      attached.push([event, listener]);
       try {
-        // The second argument to subscribe() is the event args — for voice events
-        // this MUST include channel_id, otherwise Discord rejects the subscription.
-        await sdk!.subscribe(
-          'SPEAKING_START',
-          onSpeakingStart,
-          { channel_id: channelId! },
-        );
-        await sdk!.subscribe(
-          'SPEAKING_STOP',
-          onSpeakingStop,
-          { channel_id: channelId! },
-        );
-        console.log('[useVoiceState] Subscribed to speaking events for channel', channelId);
-      } catch (err) {
-        console.warn('[useVoiceState] Subscription failed:', err);
+        await sdk.subscribe(event, listener, args);
+      } catch (error) {
+        if (!active) return;
+        cleanup();
+        update({ speakers: silent, status: 'failed', detail: describeFailure(event, error) });
       }
-    }
+    }));
+    if (!active) return;
+    ready = true;
+    update({ speakers: silent, status: 'subscribed' });
+  }
 
-    subscribe();
+  void subscribe();
+  return cleanup;
+}
 
-    return () => {
-      active = false;
-      // Unsubscribe on cleanup — best effort
-      sdk!.unsubscribe('SPEAKING_START', onSpeakingStart, { channel_id: channelId }).catch(() => {});
-      sdk!.unsubscribe('SPEAKING_STOP', onSpeakingStop, { channel_id: channelId }).catch(() => {});
-    };
-  }, [sdk]);
+export function useRoomVoice(sdk?: VoiceSource): VoiceState {
+  const [voice, setVoice] = useState<VoiceState & { source: VoiceSource; channel: string | null }>();
+  const channel = sdk?.channelId;
+  useEffect(() => {
+    if (sdk) return watchSpeakers(sdk, state => setVoice({ ...state, source: sdk, channel: channel ?? null }));
+  }, [sdk, channel]);
+  return voice && voice.source === sdk && voice.channel === channel
+    ? voice : { speakers: silent, status: 'pending' };
+}
 
-  return speaking;
+export function useVoiceState(sdk: VoiceSource | null) {
+  return useRoomVoice(sdk ?? undefined).speakers;
 }

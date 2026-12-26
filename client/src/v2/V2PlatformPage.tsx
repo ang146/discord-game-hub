@@ -4,11 +4,12 @@ import { useV2Platform } from "./useV2Platform";
 import { V2LobbyView } from "./V2LobbyView";
 import { V2RoomView } from "./V2RoomView";
 import type { OrientationClient } from "./bigTwoOrientation";
+import type { VoiceSource } from "../hooks/useVoiceState";
 import { getDefaultV2RoomName } from "./platformState";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
-  sdk: OrientationClient;
+  sdk: OrientationClient & VoiceSource;
   userId: string;
   displayName: string;
 }>;

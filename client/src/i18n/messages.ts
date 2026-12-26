@@ -16,6 +16,16 @@ const reasons = new Map([
 
 export const en = {
   language: "Language",
+  speakingIndicator: "Speaking indicator",
+  voice: {
+    pending: "Subscribing…",
+    subscribed: "Subscribed",
+    started: "Received START",
+    stopped: "Received STOP",
+    noChannel: "No voice channel",
+    cleanupFailed: "Cleanup failed · reopen Activity",
+    failed: "Subscription failed",
+  },
   automatic: "Follow Discord",
   connectingDiscord: "Connecting to Discord…",
   connectFailed: "Failed to connect",
@@ -167,6 +177,16 @@ export type Messages = typeof en;
 
 export const zhHK: Messages = {
   language: "語言",
+  speakingIndicator: "發言提示",
+  voice: {
+    pending: "訂閱中…",
+    subscribed: "已訂閱",
+    started: "收到開始發言通知",
+    stopped: "收到停止發言通知",
+    noChannel: "未連接語音頻道",
+    cleanupFailed: "取消訂閱失敗，請重新開啟活動",
+    failed: "訂閱失敗",
+  },
   automatic: "跟隨 Discord",
   connectingDiscord: "連接 Discord 中…",
   connectFailed: "連線失敗",

@@ -121,7 +121,8 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
               </div>
             )}
             <div className={styles.player} aria-current={player.userId === game.currentTurn}>
-              <V2Avatar className={styles.avatar} displayName={player.displayName} src={avatar} />
+              <V2Avatar userId={player.type === "human" ? player.userId : undefined}
+                className={styles.avatar} displayName={player.displayName} src={avatar} />
               <div>
                 <strong title={player.displayName}>{index === self ? t.you : player.displayName}</strong>
                 <span>{t.cards(count)}</span>

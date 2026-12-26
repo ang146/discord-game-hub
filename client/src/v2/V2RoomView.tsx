@@ -4,6 +4,7 @@ import { isBotLevel, type BotLevel } from "../../../shared/types";
 import { Countdown, V2BigTwo } from "./V2BigTwo";
 import { BigTwoViewport } from "./BigTwoViewport";
 import type { OrientationClient } from "./bigTwoOrientation";
+import { SpeakingUsers, useRoomVoice, type VoiceSource } from "../hooks/useVoiceState";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
@@ -13,7 +14,7 @@ import { LanguageSelect } from "../i18n/Language";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
-  sdk?: OrientationClient;
+  sdk?: OrientationClient & VoiceSource;
   room: V2RoomSnapshot;
   userId: string;
   isBusy: boolean;
@@ -27,7 +28,19 @@ type Props = Readonly<{
   onTransferHost: (newHostUserId: string) => Promise<void>;
 }>;
 
-export function V2RoomView({
+export function V2RoomView(props: Props) {
+  const voice = useRoomVoice(props.sdk);
+  const t = useMessages();
+  const status = t.voice[voice.status];
+  return (
+    <SpeakingUsers.Provider value={voice.speakers}>
+      <RoomContent {...props} voiceStatus={voice.detail ? status + " · " + voice.detail : status} />
+    </SpeakingUsers.Provider>
+  );
+}
+
+function RoomContent({
+  voiceStatus,
   sdk,
   room,
   userId,
@@ -40,7 +53,7 @@ export function V2RoomView({
   onSetReady,
   onSetSpectatorSharing,
   onTransferHost,
-}: Props) {
+}: Props & { voiceStatus: string }) {
   const t = useMessages();
   const [bySuit, setBySuit] = useState(false);
   const [transferTarget, setTransferTarget] = useState("");
@@ -89,7 +102,7 @@ export function V2RoomView({
         <ul className={styles.spectatorList}>
           {room.spectators.map((member) => (
             <li key={member.userId}>
-              <V2Avatar className={styles.spectatorAvatar} displayName={member.displayName} src={member.avatarUrl} />
+              <V2Avatar userId={member.userId} className={styles.spectatorAvatar} displayName={member.displayName} src={member.avatarUrl} />
               <span className={styles.spectatorName}>
                 {member.displayName}{member.userId === userId ? ` · ${t.you}` : ""}{member.disconnected ? ` · ${t.offline}` : ""}
               </span>
@@ -146,6 +159,7 @@ export function V2RoomView({
                 <div><dt>{t.players}</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
                 <div><dt>{t.status}</dt><dd>{room.status === "WAITING" ? t.waiting : t.playing}</dd></div>
               </dl>
+              {sdk && <p className={styles.menuNote}>{t.speakingIndicator} · {voiceStatus}</p>}
               <label className={styles.fieldLabel}>
                 {t.language}
                 <LanguageSelect />
