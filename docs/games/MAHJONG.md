@@ -21,3 +21,24 @@ Seven pairs is a winning shape. Approved fan values include 正花 1, 無花 1, 
 ## First milestone verification
 
 Run `npm test -- tests/mahjong --maxWorkers=1 --no-file-parallelism` from the project root. The internal `MahjongHand` exercises a no-flower deal, explicit draws, self-draw and discard claims, exposed kong replacement and exhaustion. An injected server-only eligibility check separates shape from scoring. The test bot prioritizes remaining visible-information waits, then connectivity, and only chooses discards. Seeded test policies claim wins and pass other calls. These are test fixtures, not final table policies. The kernel uses zero-based relative seats internally. An eventual adapter must map Room seats and authenticate the actor, reject stale hand/discard revisions, and filter observer data. No live Mahjong Game Definition is registered.
+
+## Implementation queue and integration workflow
+
+Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays unchanged until the full game is ready for combined acceptance. Start each independent task on a focused branch from the latest local `mahjong-dev`. Test, make one scoped conventional commit (or several logically related commits when justified), then merge into `mahjong-dev` using `git merge --no-ff` only after verification. Do not push, deploy or merge into the original `dev` without the agreed release/integration step. Reuse the existing Mahjong development workspace; keep parallel worktrees isolated. The original phase-two partial work remains untouched on `wip/mahjong-phase2-preserved` and is a reference, not a merged implementation. Split it by task and independently test each piece.
+
+| Order | Task / proposed branch | Done when |
+|---|---|---|
+| 01 | `feat/mahjong-engine` | Core four-player, no-flower hand, tiles, discard/claims, base bot, deterministic tests. Completed 7f7c828; integrated in mahjong-dev 4324da2. |
+| 02 | `feat/mahjong-scoring-rules` | Confirm fan table, eligible shapes, stacking/limit rules; deterministic evaluator with decomposition and source context, no double counting. Open decisions documented and configurable where user requested. |
+| 03 | `feat/mahjong-flowers` | Flowered/flowerless wall, replacement draw and initial order, seven/eight flower wins, tile conservation, special scoring. |
+| 04 | `feat/mahjong-kong-and-robbing` | Concealed, exposed and added kong, replacement and robbing eligibility/claims, context transitions, legality tests. |
+| 05 | `feat/mahjong-passed-win` | One own draw-cycle pass restriction, same-tile policy confirmed, reset and self-draw edge cases, deterministic tests. |
+| 06 | `feat/mahjong-match-settlement` | Fan cap and virtual scores, half/full payment modes, circles, dealer repeats and exhaustive draws; zero-sum settlement tests. Optional liability policy only once agreed. |
+| 07 | `feat/mahjong-bot` | Bot takes legal actions, evaluates own hand/public information only; discard, calls, win policy, full-match simulation and latency evidence. No unlicensed model weights. |
+| 08 | `feat/mahjong-room-runtime` | Register game in modular platform after core ready, game definition, host pregame rule selection, bots fill seats, match/hand lifecycle; test runtime and room boundaries. |
+| 09 | `feat/mahjong-realtime-privacy` | Typed socket commands and private snapshots, reconnect/takeover/spectator permissions, stale-action rejection, multi-client tests. |
+| 10 | `feat/mahjong-table-ui` | Render four-player board, hand, wall counts, discarded tiles, melds, flowers; desktop/mobile landscape readable. Shared platform avatar and controls retained. |
+| 11 | `feat/mahjong-actions-and-settings` | Draw/discard/chow/pung/kong/win/pass choices and 1.5s indicators; personal auto/manual draw, locale, audio/voice/global interaction reuse, config and result views. Split if needed into separately reviewable branches. |
+| 12 | `test/mahjong-acceptance` | Test authentic Discord sessions (2-3 humans + bots, reconnect, spectator privacy, scoring and match completion), mobile layout, bot latency and Big Two regression; surface remaining issues and acceptance. |
+
+Before starting each task, state inputs, scope, dependencies, unresolved decisions, and concrete acceptance criteria. A later task can proceed only when preceding dependencies are verified. Prefer read-only planning first; preserve existing code/architecture and avoid speculative abstractions. The provisional fan research is in the prior development worktree's ignored report `codex-reports/035-MAHJONG-SCORING-RESEARCH.md`; copy the agreed decisions into permanent rules documentation as confirmed instead of duplicating the source rulebook.
