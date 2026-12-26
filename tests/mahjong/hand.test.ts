@@ -1,0 +1,108 @@
+import { expect, test } from "vitest";
+import { MahjongHand } from "../../server/src/games/mahjong/runtime/hand";
+import { seats, tileCounts, type Seat } from "../../server/src/games/mahjong/rules/tiles";
+import { winningShapes } from "../../server/src/games/mahjong/rules/hand";
+import { chooseDiscard } from "../../server/src/games/mahjong/bot/discard";
+
+function seeded(seed: number) {
+  return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+}
+
+test("private views are detached and outsiders cannot see concealed tiles or claims", () => {
+  const game = new MahjongHand(1, seeded(10), () => false);
+  expect(game.view(null, 0)).toMatchObject({ counts: [13,13,13,13], concealed: [], options: [] });
+  const mine = game.view(1, 0);
+  mine.concealed.splice(0);
+  expect(game.view(1, 0).concealed).toHaveLength(13);
+  expect(game.draw(0)).toBe(false);
+  expect(game.draw(1)).toBe(true);
+  expect(game.draw(1)).toBe(false);
+  expect(game.selfDrawWin(1)).toBe(false);
+  const tile = game.view(1, 0).concealed[0];
+  expect(game.discard(0, tile, 0)).toBe(false);
+  expect(game.discard(1, 42, 0)).toBe(false);
+  expect(game.discard(1, tile, 0)).toBe(true);
+  expect(game.discard(1, tile, 0)).toBe(false);
+  expect(game.view(null, 0).options).toEqual([]);
+});
+
+test("all 84 draws are playable when nobody wins or calls, including the final discard", () => {
+  const game = new MahjongHand(2, seeded(23), () => false);
+  for (let draw = 0; draw < 84; draw++) {
+    const seat = seats[(draw + 2) % 4];
+    const now = draw * 2000;
+    expect(game.draw(seat)).toBe(true);
+    expect(game.discard(seat, game.view(seat, now).concealed[13], now)).toBe(true);
+    game.advance(now + 1500);
+  }
+  const end = game.view(null, 170000);
+  expect(end).toMatchObject({ phase: "exhausted", remaining: 0, deadline: null });
+  const all = seats.flatMap(seat => game.view(seat, 170000).concealed).concat(end.river.map(r => r.tile));
+  expect(tileCounts(all).every(count => count === 4)).toBe(true);
+  expect(game.draw(2)).toBe(false);
+});
+
+test("the scoring hook controls self-draw and discard wins and finished hands reject moves", () => {
+  const game = new MahjongHand(0, seeded(4), (seat, _, __, ___, from) => seat !== from);
+  game.draw(0);
+  expect(game.selfDrawWin(0)).toBe(false);
+  game.discard(0, game.view(0, 0).concealed[0], 100);
+  expect(game.view(null, 100)).toMatchObject({ phase: "claims", deadline: 1600, options: [] });
+  expect(game.respond(2, { kind: "win" }, 200)).toBe(true);
+  expect(game.draw(1)).toBe(false);
+  game.advance(1599);
+  expect(game.view(null, 1599).phase).toBe("claims");
+  game.advance(1600);
+  expect(game.view(null, 1600)).toMatchObject({ phase: "win", seat: 2, deadline: null });
+  expect(game.respond(1, { kind: "win" }, 1600)).toBe(false);
+  expect(game.draw(2)).toBe(false);
+  const other = new MahjongHand(0, seeded(4), (seat, _, __, ___, from) => seat === from);
+  other.draw(0);
+  expect(other.selfDrawWin(0)).toBe(true);
+  expect(other.selfDrawWin(0)).toBe(false);
+});
+
+test.each([
+  { kind: "chow", seed: 4, seat: 1 },
+  { kind: "pung", seed: 22, seat: 2 },
+  { kind: "kong", seed: 597, seat: 2 },
+] as const)("accepted $kind transfers the discard once and only a kong draws a replacement", ({ kind, seed, seat }) => {
+  const game = new MahjongHand(0, seeded(seed), () => true);
+  game.draw(0);
+  game.discard(0, game.view(0, 0).concealed[0], 0);
+  const claim = game.view(seat, 1).options.find(c => c.kind === kind);
+  if (!claim) throw new Error("Missing seeded claim fixture");
+  expect(game.respond(seat, claim, 1)).toBe(true);
+  game.advance(1500);
+  const result = game.view(seat, 1500);
+  expect(result).toMatchObject({ phase: "discard", seat, river: [], remaining: kind === "kong" ? 82 : 83 });
+  expect(result.concealed).toHaveLength(11);
+  expect(result.melds[seat]).toHaveLength(1);
+  expect(result.melds[seat][0].tiles).toHaveLength(kind === "kong" ? 4 : 3);
+  expect(game.selfDrawWin(seat)).toBe(kind === "kong");
+});
+
+test("four discard bots complete a deterministic hand using only their own view", () => {
+  function play() {
+    const game = new MahjongHand(0, seeded(139), (_, tiles, melds, tile) =>
+      winningShapes([...tiles, tile], melds.length, "distinctPairs").length > 0);
+    for (let i = 0; i < 84; i++) {
+      const now = i * 2000;
+      const seat: Seat = seats[i % 4];
+      expect(game.draw(seat)).toBe(true);
+      if (game.selfDrawWin(seat)) break;
+      const { concealed, river } = game.view(seat, now);
+      const discard = chooseDiscard({ concealed, declared: 0, visible: river.map(r => r.tile) }, "distinctPairs");
+      expect(game.discard(seat, discard, now)).toBe(true);
+      for (const other of seats) {
+        if (game.view(other, now).options.some(c => c.kind === "win")) game.respond(other, { kind: "win" }, now);
+      }
+      game.advance(now + 1500);
+      if (game.view(null, now + 1500).phase === "win") break;
+    }
+    return game.view(null, 170000);
+  }
+  const result = play();
+  expect(result.phase).toBe("win");
+  expect(play()).toEqual(result);
+});
