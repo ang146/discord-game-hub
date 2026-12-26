@@ -186,6 +186,7 @@ test("only the active player gets play controls and spectators can choose consen
     expect(observer).not.toContain('aria-label="Your hand"');
     expect(observer).not.toContain('aria-label="Sort hand by suit"');
     expect(observer).not.toContain(">Play</button>");
+    expect(observer).not.toContain(">Auto Select</button>");
     const game = app.getRoom({ ...table, userId: "viewer" }).game!;
     expect(observer).not.toContain("View shared hand");
     app.setSpectatorSharing({ ...table, userId: "alice", enabled: true });
@@ -196,6 +197,7 @@ test("only the active player gets play controls and spectators can choose consen
     const current = renderRoom(app.getRoom({ ...table, userId: game.currentTurn }), game.currentTurn, zhHK);
     expect(current).toContain("首手要出 3♦");
     expect(current).toContain(">跳過</button>");
+    expect(current).toContain(">自動揀牌</button>");
     expect(current.indexOf(">出牌</button>")).toBeLessThan(current.indexOf(">跳過</button>"));
     expect(current).toContain(zhHK.yourTurn);
     expect(current).toContain("按花色排手牌");
@@ -205,6 +207,8 @@ test("only the active player gets play controls and spectators can choose consen
     expect(view("viewer")).not.toContain("View shared hand");
     const active = view(game.currentTurn);
     expect(active).toContain('aria-label="3♦"');
+    expect(active).toContain(">Auto Select</button>");
+    expect(active.indexOf(">Auto Select</button>")).toBeLessThan(active.indexOf(">Play</button>"));
     expect(active).toContain('disabled="">Pass</button>');
     expect(active.indexOf(">Play</button>")).toBeLessThan(active.indexOf(">Pass</button>"));
     expect(active).toMatch(/<span[^>]*>Your turn<\/span>/);
@@ -220,6 +224,7 @@ test("only the active player gets play controls and spectators can choose consen
     expect(cards).toHaveLength(13);
     for (const [button] of cards) expect(button).not.toContain("disabled");
     expect(other).not.toContain(">Play</button>");
+    expect(other).not.toContain(">Auto Select</button>");
     expect(other).not.toContain(">Pass</button>");
     const reveal: V2RoomSnapshot = { ...room, game: {
       ...game, phase: "WINNING_PLAY", winner: "Alice", currentTurn: "alice", lastPlayedBy: "Alice",
@@ -232,7 +237,7 @@ test("only the active player gets play controls and spectators can choose consen
       expect(html).toContain("Alice wins");
       expect(html).toContain("Pair");
       expect(html).toContain('aria-label="Last play"');
-      expect(html).not.toMatch(/>Play<|>Pass<|Ready for next round|Round scores|View shared hand|Your hand/);
+      expect(html).not.toMatch(/>Play<|>Pass<|>Auto Select<|Ready for next round|Round scores|View shared hand|Your hand/);
     }
     const finished: V2RoomSnapshot = { ...app.getRoom({ ...table, userId: "viewer" }), game: {
       ...game, phase: "POST_ROUND", winner: "Alice", nextRoundAt: Date.now() + 15000,
