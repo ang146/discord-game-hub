@@ -663,6 +663,58 @@
 
 .page [data-speaking="true"] { outline: 3px solid #43d981; }
 
+.lobbyPeople {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 4px;
+  overflow-x: auto;
+  margin-bottom: 6px;
+}
+.lobbyPeople [data-avatar] { flex: none; width: 32px; height: 32px; }
+.page button[data-avatar] {
+  padding: 0;
+  min-height: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.page :is(.lobbyPeople, .roomWorkspace, .spectatorList) button[data-avatar] { border: none; }
+
+.egg {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  font-size: clamp(24px, 5vh, 48px);
+  line-height: 1;
+  translate: -50% -50%;
+}
+.egg::before {
+  content: "🥚";
+  display: block;
+  animation: toss 460ms linear forwards;
+}
+.egg::after {
+  content: "🍳";
+  position: absolute;
+  inset: 0;
+  animation: splat 380ms 460ms ease-out both;
+}
+@keyframes toss {
+  from { transform: translate(var(--dx), var(--dy)); }
+  50% { transform: translate(calc(var(--dx) / 2), calc(var(--dy) / 2 - 6vh)) rotate(180deg); }
+  99% { opacity: 1; }
+  to { transform: rotate(360deg); opacity: 0; }
+}
+@keyframes splat {
+  from { transform: scale(0.4); opacity: 0; }
+  30% { transform: scale(1.6); opacity: 1; }
+  to { transform: scale(1.2) translateY(30%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .egg::before { display: none; }
+  .egg::after { animation-delay: 0s; }
+}
+
 .avatarCircle,
 .spectatorAvatar {
   display: grid;

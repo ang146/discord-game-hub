@@ -8,9 +8,9 @@ import { attachV2Platform } from "../server/src/platform/attachV2Platform";
 import { createV2SocketClient, type V2Snapshot } from "../client/src/v2/v2SocketClient";
 import type { BigTwoSnapshot } from "../shared/v2BigTwo";
 import { sortCards } from "../shared/cardLogic";
-import { V2_SOCKET_EVENTS } from "../shared/v2SocketEvents";
+import { V2_EGG, V2_LOBBY_PEOPLE, V2_SOCKET_EVENTS, type EggThrow, type LobbyPerson } from "../shared/v2SocketEvents";
 
-test("authenticated clients sync through countdown, reconnect, win, next deal and leave", async () => {
+async function livePlatform() {
   const http = createServer();
   const server = new Server(http);
   const sessions = new V2SessionStore();
@@ -35,6 +35,51 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     return { userId, socket, client, updates, latest: () => updates.at(-1)?.room };
   }
 
+  return { connect, async close() {
+    sockets.forEach(socket => socket.disconnect());
+    await server.close();
+    dispose();
+  } };
+}
+
+test("eggs follow authenticated lobby and room membership across tabs without changing snapshots", async () => {
+  const { connect, close } = await livePlatform();
+  try {
+    const peers = await Promise.all([connect("a"), connect("a"), connect("b"), connect("c"), connect("d", "other")]);
+    const [a, tab, b, c] = peers;
+    const deliveries = peers.map(({ socket }) => {
+      const events: EggThrow[] = [];
+      socket.on(V2_EGG, event => events.push(event));
+      return events;
+    });
+    let lobby: LobbyPerson[] = [];
+    c.socket.on(V2_LOBBY_PEOPLE, list => { lobby = list; });
+    c.socket.emit(V2_LOBBY_PEOPLE);
+    await expect.poll(() => lobby.map(p => p.userId).sort()).toEqual(["a", "b", "c"]);
+    const request = { roomId: null, targetUserId: "b" };
+    a.socket.emit(V2_EGG, { ...request, senderUserId: "d", hand: ["private"] });
+    await expect.poll(() => deliveries[1]).toEqual([{ ...request, senderUserId: "a" }]);
+    tab.socket.emit(V2_EGG, request);
+    await tab.client.sync();
+    const roomId = "table";
+    await a.client.createRoom({ roomId, roomName: "Table" });
+    await b.client.joinRoom(roomId, "SPECTATE");
+    await expect.poll(() => lobby.map(p => p.userId)).toEqual(["c"]);
+    c.socket.emit(V2_EGG, { roomId, targetUserId: "a" });
+    c.socket.emit(V2_EGG, { roomId: null, targetUserId: "a" });
+    b.socket.emit(V2_EGG, { roomId, targetUserId: "b" });
+    b.socket.emit(V2_EGG, { roomId, targetUserId: "a" });
+    await expect.poll(() => deliveries[0].at(-1)).toEqual({ roomId, senderUserId: "b", targetUserId: "a" });
+    await Promise.all(peers.map(p => p.client.sync()));
+    expect(deliveries.map(events => events.length)).toEqual([2, 2, 2, 1, 0]);
+    expect((await a.client.getRoom(roomId)).spectators.map(p => p.userId)).toEqual(["b"]);
+  } finally {
+    await close();
+  }
+});
+
+test("authenticated clients sync through countdown, reconnect, win, next deal and leave", async () => {
+  const { connect, close } = await livePlatform();
   const roomId = "shared";
   const target = ({ runtimeId, round, turn }: BigTwoSnapshot) => ({ roomId, runtimeId, round, turn });
   try {
@@ -65,6 +110,10 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     await expect.poll(() => watcher.latest()?.startsAt).toBeTruthy();
     await expect.poll(() => watcher.latest()?.game?.phase, { timeout: 7000 }).toBe("PLAYING");
     const game = watcher.latest()!.game!;
+    const egg = new Promise<EggThrow>(resolve => a.socket.once(V2_EGG, resolve));
+    watcher.socket.emit(V2_EGG, { roomId, targetUserId: "a" });
+    expect(await egg).toEqual({ roomId, senderUserId: "watcher", targetUserId: "a" });
+    expect((await watcher.client.getRoom(roomId)).game).toEqual(game);
     const opener = players.find(p => p.userId === game.currentTurn)!;
     const firstHand = (await opener.client.getRoom(roomId)).game!.hand;
     expect(game.sharedHands).toBeUndefined();
@@ -134,8 +183,6 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     await watcher.client.leaveRoom(roomId);
     await expect.poll(() => outsider.updates.at(-1)?.lobby.rooms).toEqual([]);
   } finally {
-    sockets.forEach(socket => socket.disconnect());
-    await server.close();
-    dispose();
+    await close();
   }
 }, 25_000);

@@ -93,6 +93,11 @@ export class PlatformApplication<View = unknown> {
     this.listeners.clear();
   }
 
+  memberRoomId({ guildId, userId }: { guildId: string; userId: string }) {
+    const lobby = this.lobbiesByGuildId.get(guildId);
+    return lobby ? this.findMemberRoom(lobby, userId)?.roomId ?? null : null;
+  }
+
   sync({ guildId, userId }: { guildId: string; userId: string }) {
     const lobby = this.lobbiesByGuildId.get(guildId);
     const room = lobby && this.findMemberRoom(lobby, userId);
