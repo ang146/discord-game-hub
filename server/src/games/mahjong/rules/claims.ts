@@ -1,0 +1,86 @@
+import { canStartSequence, nextSeat, tileCounts, type Seat, type Tile } from "./tiles";
+
+export type Claim =
+  | { kind: "chow"; first: Tile }
+  | { kind: "pung" | "kong" | "win" };
+
+export type Claimant = {
+  concealed: readonly Tile[];
+  // Final authorization by the server's scorer, including minimum fan and 過水.
+  canWin: boolean;
+};
+
+export function discardOptions(
+  discarder: Seat, claimant: Seat, discard: Tile, hand: Claimant, replacementAvailable: boolean,
+): Claim[] {
+  if (claimant === discarder) return [];
+  const counts = tileCounts([...hand.concealed, discard]);
+  const options: Claim[] = [];
+  if (hand.canWin) options.push({ kind: "win" });
+  if (counts[discard] === 4 && replacementAvailable) options.push({ kind: "kong" });
+  if (counts[discard] >= 3) options.push({ kind: "pung" });
+  if (claimant === nextSeat(discarder)) {
+    for (let first = Math.max(discard - 2, 0); first <= discard; first++) {
+      if (canStartSequence(first) && counts[first] && counts[first + 1] && counts[first + 2]) {
+        options.push({ kind: "chow", first });
+      }
+    }
+  }
+  return options;
+}
+
+type Response = Claim | { kind: "pass" };
+
+// One instance per discard. The runtime supplies the authenticated seat and clock.
+// Each seat only sees its own options. No response is published before resolution.
+export class ClaimWindow {
+  readonly deadline: number;
+  private readonly offers = new Map<Seat, Claim[]>();
+  private readonly replies = new Map<Seat, Response>();
+
+  private constructor(now: number) {
+    this.deadline = now + 1500;
+  }
+
+  static open(
+    discarder: Seat, discard: Tile, hands: Readonly<Record<Seat, Claimant>>,
+    replacementAvailable: boolean, now: number,
+  ): ClaimWindow | null {
+    const window = new ClaimWindow(now);
+    let seat = nextSeat(discarder);
+    while (seat !== discarder) {
+      const options = discardOptions(discarder, seat, discard, hands[seat], replacementAvailable);
+      if (options.length) window.offers.set(seat, options);
+      seat = nextSeat(seat);
+    }
+    return window.offers.size ? window : null;
+  }
+
+  options(seat: Seat, now: number): Claim[] {
+    if (now >= this.deadline || this.replies.has(seat)) return [];
+    return (this.offers.get(seat) ?? []).map(option => ({ ...option }));
+  }
+
+  respond(seat: Seat, response: Response, now: number): boolean {
+    const options = this.options(seat, now);
+    if (!options.length) return false;
+    const choice = response.kind === "pass" ? response : options.find(option =>
+      option.kind === response.kind && (option.kind !== "chow" ||
+        (response.kind === "chow" && option.first === response.first)));
+    if (!choice) return false;
+    this.replies.set(seat, { ...choice });
+    return true;
+  }
+
+  // undefined = still waiting, null = continue drawing. Default 截糊 is clockwise from the discard.
+  result(now: number): { seat: Seat; claim: Claim } | null | undefined {
+    if (now < this.deadline && this.replies.size < this.offers.size) return undefined;
+    for (const kind of ["win", "kong", "pung", "chow"]) {
+      for (const seat of this.offers.keys()) {
+        const claim = this.replies.get(seat);
+        if (claim && claim.kind !== "pass" && claim.kind === kind) return { seat, claim: { ...claim } };
+      }
+    }
+    return null;
+  }
+}
