@@ -4,15 +4,9 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 
 ## Current Big Two closeout
 
-### 1. Enhanced global egg feedback (unmerged)
+### Enhanced global egg feedback (unmerged)
 - Retest the existing `fix/qwen-egg-feedback` branch: 300ms cooldown, pan-free fried egg PNG, existing sender/third-party avatar animation, and victim screen splat at approximately 30% opacity.
 - Rebuild and preview hashed assets before real Discord acceptance; do not merge until accepted.
-
-### 2. Auto Select (last Big Two task)
-- Select the weakest legal combination that beats the previous play, using existing comparison rules.
-- When leading a free round, select the weakest legal single.
-- Honor the required opening card when applicable.
-- Only update selected cards; never automatically submit a play or select an illegal move if none exists.
 
 ## Mahjong Engine Integration
 - Build the Hong Kong Mahjong game on the dedicated `mahjong-dev` integration branch.

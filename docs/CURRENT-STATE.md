@@ -2,7 +2,7 @@
 
 ## Verified baseline
 
-Date 2026-12-26. Dev feature baseline `91ea3f3`. 329 tests passing. Commands `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build` passed. Real Discord features accepted: core multiplayer, speaking green ring, Pass/Your Turn, and removal of More debug. Mobile full device acceptance still outstanding.
+Date 2026-12-26. Dev feature baseline `bd2f9ab`. 339 tests passing. Commands `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build` passed. Real Discord features accepted: core multiplayer, speaking green ring, Pass/Your Turn, removal of More debug, and Auto Select. Mobile full device acceptance still outstanding.
 
 ## Implemented
 
@@ -11,8 +11,7 @@ Big Two is the only registered game. Tech stack: Node/TypeScript, React and Sock
 ## Remaining work
 
 1. Retest the enhanced global egg feedback on the unmerged `fix/qwen-egg-feedback` branch in real Discord, using hashed production assets for testing. Merge only after acceptance.
-2. Implement Auto Select (select the smallest legal move without submitting it).
-3. Complete the remaining Mahjong milestones and initial release acceptance.
+2. Complete the remaining Mahjong milestones and initial release acceptance.
 
 Mahjong resides on the separate `mahjong-dev` branch `6b20695` with internal core only (351 tests); scoring next. Own engine; licensing inquiry on pretrained model outstanding. `docs/games/MAHJONG.md` exists on mahjong-dev and is not yet part of dev. No production deployment or Pi Docker test has been completed.
 
