@@ -99,13 +99,27 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     for (const card of ordered) {
       const request = { ...target(current), action: "play" as const, cards: [card] };
       current = (await restored.client.bigTwo(request)).game!;
-      if (current.phase === "POST_ROUND") break;
+      if (current.phase === "WINNING_PLAY") break;
       for (let i = 0; i < 3; i++) {
         const actor = players.find(p => p.userId === current.currentTurn)!;
         current = (await actor.client.bigTwo({ ...target(current), action: "pass" })).game!;
       }
     }
     expect(current.winner).toBe(opener.userId);
+    expect(current.phase).toBe("WINNING_PLAY");
+    expect(current.centerPile.at(-1)?.cards).toEqual(ordered.slice(-1));
+    const viewers = [...players, watcher, secondWatcher];
+    await expect.poll(() => viewers.every(peer => peer.latest()?.game?.phase === "WINNING_PLAY")).toBe(true);
+    for (const peer of viewers) expect(peer.latest()?.game).toEqual(current);
+    await Promise.all([
+      expect(restored.client.bigTwo({ ...target(current), action: "pass" })).rejects.toMatchObject({ code: "INVALID_OPERATION" }),
+      expect(restored.client.bigTwo({ ...target(current), action: "play", cards: ordered.slice(-1) }))
+        .rejects.toMatchObject({ code: "INVALID_OPERATION" }),
+    ]);
+    await expect.poll(() => viewers.every(peer => peer.latest()?.game?.phase === "POST_ROUND"),
+      { timeout: 5000 }).toBe(true);
+    current = watcher.latest()!.game!;
+    for (const peer of viewers) expect(peer.latest()?.game).toEqual(current);
     expect(current.results?.find(row => row.userId === opener.userId)).toMatchObject({
       remaining: 0, points: 39, total: 39,
     });

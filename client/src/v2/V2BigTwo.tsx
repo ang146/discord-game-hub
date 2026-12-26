@@ -49,7 +49,8 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
   const watched = shared?.find(row => row.userId === watching);
   const focus = watched ? game.players.findIndex(player => player.userId === watching) : self;
   const finished = game.phase === "POST_ROUND";
-  const myTurn = !finished && game.currentTurn === userId && self >= 0;
+  const revealing = game.phase === "WINNING_PLAY";
+  const myTurn = game.phase === "PLAYING" && game.currentTurn === userId && self >= 0;
   const actor = game.players.find(p => p.userId === game.currentTurn);
   const previous = game.freeTurn ? null : game.centerPile.at(-1);
   const hand = bySuit ? [...game.hand].sort((a, b) =>
@@ -147,13 +148,14 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
           </>
         ) : <strong>{game.firstTurn ? t.opening : t.freeLead}</strong>}
         <div role="status">
-          {room.members.some(m => m.userId === game.currentTurn && m.disconnected)
-            ? t.waitingFor(actor?.displayName ?? "")
-            : myTurn ? t.waitingPlay : t.turn(actor?.displayName ?? "")}
+          {revealing ? t.winner(game.winner ?? "")
+            : room.members.some(m => m.userId === game.currentTurn && m.disconnected)
+              ? t.waitingFor(actor?.displayName ?? "")
+              : myTurn ? t.waitingPlay : t.turn(actor?.displayName ?? "")}
         </div>
       </div>
 
-      {self < 0 ? (
+      {revealing ? null : self < 0 ? (
         <>
           <div className={styles.actions}>
             {shared?.length ? (

@@ -20,7 +20,7 @@ export type BigTwoSnapshot = GameTurnState & {
   runtimeId: string;
   round: number;
   turn: number;
-  phase: "PLAYING" | "POST_ROUND";
+  phase: "PLAYING" | "WINNING_PLAY" | "POST_ROUND";
   players: Player[];
   hand: Card[];
   sharedHands?: { userId: string; cards: Card[] }[];

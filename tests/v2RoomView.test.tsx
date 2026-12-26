@@ -200,6 +200,19 @@ test("only the active player gets play controls and spectators can choose consen
     for (const [button] of cards) expect(button).not.toContain("disabled");
     expect(other).not.toContain(">Play</button>");
     expect(other).not.toContain(">Pass</button>");
+    const reveal: V2RoomSnapshot = { ...room, game: {
+      ...game, phase: "WINNING_PLAY", winner: "Alice", currentTurn: "alice", lastPlayedBy: "Alice",
+      firstTurn: false, freeTurn: false, centerPile: [{ userId: "alice", cards: [
+        { rank: "K", suit: "♥" }, { rank: "K", suit: "♠" },
+      ] }],
+    } };
+    for (const id of ["alice", "bob", "viewer"]) {
+      const html = renderRoom(reveal, id);
+      expect(html).toContain("Alice wins");
+      expect(html).toContain("Pair");
+      expect(html).toContain('aria-label="Last play"');
+      expect(html).not.toMatch(/>Play<|>Pass<|Ready for next round|Round scores|View shared hand|Your hand/);
+    }
     const finished: V2RoomSnapshot = { ...app.getRoom({ ...table, userId: "viewer" }), game: {
       ...game, phase: "POST_ROUND", winner: "Alice", nextRoundAt: Date.now() + 15000,
       results: game.players.map(({ userId, displayName }, i) => ({
