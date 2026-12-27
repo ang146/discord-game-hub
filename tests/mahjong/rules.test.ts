@@ -113,6 +113,23 @@ test("截糊 follows seat order across seat zero even when the farther player re
   expect(pending.result(120)).toEqual({ seat: 3, claim: { kind: "win" } });
 });
 
+test("claim priority is independent of reply order: win over pung, and pung or kong over chow", () => {
+  const winPriority = ClaimWindow.open(3,2,{0:chow,1:pung,2:win,3:empty},true,0)!;
+  expect(winPriority.respond(0,{kind:"chow",first:1},100)).toBe(true);
+  expect(winPriority.respond(1,{kind:"pung"},200)).toBe(true);
+  expect(winPriority.result(200)).toBeUndefined();
+  expect(winPriority.respond(2,{kind:"win"},5500)).toBe(true);
+  expect(winPriority.result(5500)).toEqual({seat:2,claim:{kind:"win"}});
+  for (const kind of ["pung","kong"] as const) {
+    const hands = {0:chow,1:{concealed:kind==="kong"?[2,2,2]:[2,2],canWin:false},2:empty,3:empty};
+    const pending = ClaimWindow.open(3,2,hands,true,0)!;
+    expect(pending.respond(0,{kind:"chow",first:1},100)).toBe(true);
+    expect(pending.result(100)).toBeUndefined();
+    expect(pending.respond(1,{kind},5000)).toBe(true);
+    expect(pending.result(5000)).toEqual({seat:1,claim:{kind}});
+  }
+});
+
 test.each([1, 2, 4] as const)("only the last dealer passing completes circle %i", circles => {
   for (const seat of seats) {
     const next = passDealer(seat, circles - 1, circles);
