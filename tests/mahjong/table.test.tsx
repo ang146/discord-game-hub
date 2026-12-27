@@ -1,3 +1,4 @@
+import { MahjongSettings } from "../../client/src/games/mahjong/MahjongSettings";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
@@ -80,4 +81,14 @@ test("only an authorized viewer gets buttons for issued actions, with distinct c
   expect(menu).toContain("1.5s");
   serverTime = 1600;
   expect(render("0").match(/disabled=""/g)).toHaveLength(5);
+});
+
+test("internal host must choose settings explicitly and active tables cannot submit", () => {
+  const render = (disabled:boolean) => renderToStaticMarkup(
+    <MahjongSettings config={{initialDealer:2}} save={async()=>{}} disabled={disabled}/>);
+  expect(render(false)).toContain("Save settings");
+  expect(render(false)).toContain('value="2" selected=""');
+  expect(render(false)).toContain('name="scoring.minimum" required=""');
+  expect(render(true)).not.toContain("<button");
+  expect(render(true).match(/disabled=""/g)).toHaveLength(13);
 });

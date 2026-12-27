@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { MahjongAction, MahjongRequest, MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { V2Avatar } from "../../platform/V2Avatar";
 import type { V2RoomSnapshot } from "../../platform/types";
@@ -54,6 +54,7 @@ function Tile({ id }: { id: number | null }) {
 type Props = {
   room: V2RoomSnapshot<MahjongSnapshot> & { game: MahjongSnapshot };
   userId: string;
+  autoDraw?: boolean;
   busy?: boolean;
   send?: (request: MahjongRequest) => Promise<unknown>;
 };
@@ -68,7 +69,7 @@ export function MahjongTable(props: Props) {
   return <Turn key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
 }
 
-function Turn({ room, userId, busy, send }: Props) {
+function Turn({ room, userId, busy, send, autoDraw }: Props) {
   const { game, seats, members } = room;
   const { hand, result, progress } = game;
   const t = useMessages();
@@ -111,6 +112,15 @@ function Turn({ room, userId, busy, send }: Props) {
       setFailed(true);
     }
   }
+
+  const draw = actions.find(action => action.kind === "draw");
+  const requestDraw = useEffectEvent(() => {
+    if (draw) void play(draw, now);
+  });
+  const shouldDraw = autoDraw && !!draw && !disabled && !failed;
+  useEffect(() => {
+    if (shouldDraw) requestDraw();
+  }, [shouldDraw]);
 
   const active = result ? result.winner : hand.robbing?.from ?? (hand.phase === "claims" ? hand.river.at(-1)?.seat : hand.seat);
   const dealer = progress.dealer;

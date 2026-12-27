@@ -5,7 +5,8 @@ import { useMessages } from "../shared/i18n/locale";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
-  room: V2RoomSnapshot;
+  room: V2RoomSnapshot<unknown>;
+  title?: string;
   currentUserId: string;
   currentSeatActions: ReactNode;
   onChooseSeat?: (seatNumber: number) => Promise<void>;
@@ -14,14 +15,14 @@ type Props = Readonly<{
 
 const SEAT_POSITIONS = ["seatSouth", "seatWest", "seatNorth", "seatEast"] as const;
 
-export function V2RoomPreview({ room, currentUserId, currentSeatActions, onChooseSeat, isBusy }: Props) {
+export function V2RoomPreview({ title, room, currentUserId, currentSeatActions, onChooseSeat, isBusy }: Props) {
   const t = useMessages();
   return (
     <section className={styles.previewSection} aria-label={t.tableSeats}>
       <div className={styles.tableGlow} />
       <div className={styles.tableSurface}>
-        <span className={styles.tableSuit} aria-hidden="true">♠</span>
-        <strong>{t.game}</strong>
+        <span className={styles.tableSuit} aria-hidden="true">{title ? "中" : "♠"}</span>
+        <strong>{title ?? t.game}</strong>
         <small>{t.waitingTable(room.selectedGame.maxPlayers)}</small>
       </div>
       {room.seats.map((seat, index) => {

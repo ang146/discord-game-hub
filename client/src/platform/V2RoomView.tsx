@@ -1,3 +1,4 @@
+import { MahjongSettings } from "../games/mahjong/MahjongSettings";
 import type { createMahjongSocketClient } from "./v2SocketClient";
 import type { MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
 import { MahjongTable } from "../games/mahjong/MahjongTable";
@@ -29,8 +30,8 @@ type Props = Readonly<{
   onTransferHost: (newHostUserId: string) => Promise<void>;
 }> & ({
   mahjong: true;
-  mahjongClient: Pick<ReturnType<typeof createMahjongSocketClient>, "mahjong">;
-  room: V2RoomSnapshot<MahjongSnapshot> & { game: MahjongSnapshot };
+  mahjongClient: Pick<ReturnType<typeof createMahjongSocketClient>, "mahjong" | "updatePreGameConfig">;
+  room: V2RoomSnapshot<MahjongSnapshot>;
   onPlay?: never;
   onSetBotLevel?: never;
 } | {
@@ -47,7 +48,7 @@ export function V2RoomView(props: Props) {
   const status = t.voice[voice.status];
   return (
     <SpeakingUsers.Provider value={voice.speakers}>
-      <RoomContent {...props} voiceStatus={voice.detail ? status + " · " + voice.detail : status} />
+      <RoomContent key={props.userId + props.room.selectedGame.gameId} {...props} voiceStatus={voice.detail ? status + " · " + voice.detail : status} />
     </SpeakingUsers.Provider>
   );
 }
@@ -70,6 +71,11 @@ function RoomContent({
   onTransferHost,
 }: Props & { voiceStatus: string }) {
   const t = useMessages();
+  const drawKey = "v2.mahjong.draw." + userId;
+  const [autoDraw, setAutoDraw] = useState(() => {
+    try { return !mahjong || localStorage.getItem(drawKey) !== "manual"; }
+    catch { return true; }
+  });
   const [bySuit, setBySuit] = useState(false);
   const [transferTarget, setTransferTarget] = useState("");
   const currentMember = room.members.find((member) => member.userId === userId);
@@ -170,6 +176,17 @@ function RoomContent({
               </label>
               {room.game && spectators}
               <AudioControls />
+              {mahjong && <label className={styles.sharing}>
+                <input type="checkbox" checked={autoDraw} onChange={event => {
+                  const auto = event.target.checked;
+                  setAutoDraw(auto);
+                  try { localStorage.setItem(drawKey,auto ? "auto" : "manual"); } catch { /* Session only. */ }
+                }}/>
+                {t.autoDraw}
+              </label>}
+              {mahjong && <MahjongSettings key={JSON.stringify(room.preGameConfiguration)}
+                config={room.preGameConfiguration} disabled={isBusy || !isHost || room.status !== "WAITING"}
+                save={value => mahjongClient.updatePreGameConfig(room.roomId,value)} />}
               <dl className={styles.roomDetails}>
                 <div><dt>{t.host}</dt><dd>{hostName}</dd></div>
                 <div><dt>{t.players}</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
@@ -229,8 +246,8 @@ function RoomContent({
         </div>
       </header>
 
-      {mahjong ? <MahjongTable room={room} userId={userId} busy={isBusy}
-        send={mahjongClient.mahjong} /> : room.game ? (
+      {mahjong && room.game ? <MahjongTable autoDraw={autoDraw} room={{...room,game:room.game}} userId={userId} busy={isBusy}
+        send={mahjongClient.mahjong} /> : !mahjong && room.game ? (
         <BigTwoViewport sdk={sdk}>
           <V2BigTwo key={[room.game.runtimeId, room.game.round, userId, currentMember?.role, room.game.hand.length].join(":")}
             room={room} game={room.game}
@@ -240,8 +257,9 @@ function RoomContent({
       ) : (
         <div className={styles.roomWorkspace}>
           <div className={styles.tableArea}>
-            {room.selectedGame.gameId === "big-two" ? (
+            {mahjong || room.selectedGame.gameId === "big-two" ? (
               <V2RoomPreview
+                title={mahjong ? room.selectedGame.displayName : undefined}
                 room={room}
                 currentUserId={userId}
                 currentSeatActions={currentSeatActions}
