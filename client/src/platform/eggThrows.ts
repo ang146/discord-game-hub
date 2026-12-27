@@ -17,7 +17,7 @@ function center(id: string) {
   }
 }
 
-export function useEggThrows(userId: string, room: V2RoomSnapshot | null, ready: boolean, cue: (name: "egg") => void) {
+export function useEggThrows(userId: string, room: V2RoomSnapshot<unknown> | null, ready: boolean, cue: (name: "egg") => void) {
   const [people, setPeople] = useState<LobbyPerson[]>([]);
   const roomId = room?.roomId ?? null;
   useEffect(() => {

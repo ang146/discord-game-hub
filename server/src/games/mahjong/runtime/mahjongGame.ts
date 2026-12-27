@@ -1,3 +1,4 @@
+import { botTurn, resolveChoice, type MahjongStrategy } from "../bot/strategy";
 import { MAHJONG_GAME_ID, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
@@ -34,16 +35,18 @@ type Settlement = NonNullable<ReturnType<MahjongMatch["settle"]>>;
 type View = ReturnType<MahjongGame["snapshot"]>;
 
 // Internal fixture only. The caller supplies the clock interval and shuffle, never a Room client.
-export function mahjongTestRegistration(random: () => number, intervalMs: number): GameRegistration<View> {
+export function mahjongTestRegistration(random: () => number, intervalMs: number, bots?: { strategy: MahjongStrategy; delayMs: number }): GameRegistration<View> {
   if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) throw new RangeError("Invalid hand interval");
+  if (bots && (!Number.isSafeInteger(bots.delayMs) || bots.delayMs < 1 || bots.delayMs >= 1500)) throw new RangeError("Invalid bot delay");
+  const minHumanPlayers = bots ? 1 : 4;
   return {
-    definition: { gameId, displayName: "Hong Kong Mahjong", minHumanPlayers: 4, maxPlayers: 4 },
+    definition: { gameId, displayName: "Hong Kong Mahjong", minHumanPlayers, maxPlayers: 4 },
     requiresConfiguration: true,
     configurationError: settings => valid(settings) ? undefined : "Invalid Mahjong settings",
     create(room) {
       const settings = room.preGameConfiguration;
-      if (!valid(settings) || room.seatedMembers.length !== 4) throw new Error("Invalid Mahjong start");
-      return new MahjongGame(room, settings, random, intervalMs);
+      if (!valid(settings) || room.seatedMembers.length < minHumanPlayers) throw new Error("Invalid Mahjong start");
+      return new MahjongGame(room, settings, random, intervalMs, bots);
     },
   };
 }
@@ -59,18 +62,24 @@ class MahjongGame implements GameRuntime {
   private settlement: Settlement | null = null;
   private nextAt: number | null = null;
 
+  private readonly botSeats: Seat[];
+  private botAt: number | null = null;
+
   constructor(private readonly room: GameRoom, settings: MatchSettings,
-    private readonly random: () => number, private readonly intervalMs: number) {
+    private readonly random: () => number, private readonly intervalMs: number,
+    private readonly bots?: { strategy: MahjongStrategy; delayMs: number }) {
+    this.botSeats = seats.filter(seat => !room.seats[seat].memberId);
     this.match = new MahjongMatch(settings);
     this.hand = this.match.startHand(random);
     this.checkResult();
   }
 
-  // Room uses intermission to unlock seats. This four-human fixture has a fixed roster.
+  // Room uses intermission to unlock seats. This internal fixture has a fixed roster.
   get intermission() { return false; }
-  get shouldEnd() { return this.disposed || this.room.seatedMembers.length !== 4; }
+  get shouldEnd() { return this.disposed || this.room.seatedMembers.length + this.botSeats.length !== 4; }
   get deadline() {
     if (this.shouldEnd) return null;
+    if (this.botAt !== null) return Math.min(this.botAt, this.hand.deadline ?? Infinity);
     return this.nextAt ?? this.hand.deadline;
   }
 
@@ -81,16 +90,25 @@ class MahjongGame implements GameRuntime {
   dispose() {
     this.disposed = true;
     this.nextAt = null;
+    this.botAt = null;
   }
 
   private checkResult() {
     this.settlement = this.match.settle(this.hand);
+    this.botAt = null;
     if (this.settlement) this.nextAt = Date.now() + this.intervalMs;
+    else if (this.bots && this.botSeats.some(seat => this.hand.legalActions(seat, Date.now()).length)) {
+      this.botAt = Date.now() + this.bots.delayMs;
+    }
   }
 
   advance() {
     const deadline = this.deadline;
     if (deadline === null || Date.now() < deadline) return;
+    if (this.botAt !== null && (this.hand.deadline === null || Date.now() < this.hand.deadline)) {
+      this.runBots();
+      return;
+    }
     if (this.match.progress.finished) return this.dispose();
     if (this.nextAt !== null) {
       this.nextAt = null;
@@ -99,6 +117,33 @@ class MahjongGame implements GameRuntime {
     } else this.hand.advance(Date.now());
     this.revision++;
     this.checkResult();
+  }
+
+  private runBots() {
+    this.botAt = null;
+    const {dealer, roundWind} = this.match.progress;
+    if (!this.bots || dealer === null || roundWind === null) return;
+    const { runtimeId, handNumber, revision } = this;
+    // All bots in a shared claim window respond at the same wake-up.
+    for (const seat of this.botSeats) {
+      const turn = botTurn(this.hand, {runtimeId,handNumber,revision,seat}, Date.now(), roundWind, dealer);
+      if (!turn.actions.length) continue;
+      let action;
+      try {
+        action = resolveChoice(turn, this.bots.strategy(structuredClone(turn)));
+      } catch (error) {
+        console.error("Mahjong strategy failed", error);
+        this.dispose();
+        return;
+      }
+      if (this.hand.deadline !== null && Date.now() >= this.hand.deadline) return;
+      if (!action || !this.submit(seat,action)) {
+        // Fail closed on an invalid adapter response, never substitute another move.
+        this.dispose();
+        return;
+      }
+      if (revision !== this.revision) return;
+    }
   }
 
   private seat(userId: string) {
@@ -124,7 +169,7 @@ class MahjongGame implements GameRuntime {
     // Do not project the decomposition, which includes the winning player's concealed sets.
     return {
       runtimeId: this.runtimeId, revision: this.revision, handNumber: this.handNumber,
-      sharedHands,
+      botSeats: [...this.botSeats], sharedHands,
       actions: seat === null || this.room.isDisconnected(viewerId) ? [] : this.hand.legalActions(seat, now),
       hand: this.hand.view(seat, now), nextAt: this.nextAt,
       progress: { ...progress, totals: totals.map(String) },
@@ -143,10 +188,14 @@ class MahjongGame implements GameRuntime {
         !record(request, ["runtimeId","handNumber","revision","action"]) ||
         request.runtimeId !== this.runtimeId || request.handNumber !== this.handNumber ||
         request.revision !== this.revision) return false;
-    const before = this.deadline;
-    if (!this.apply(seat, request.action)) return false;
+    return this.submit(seat, request.action);
+  }
+
+  private submit(seat: Seat, action: unknown) {
+    const before = this.hand.deadline;
+    if (!this.apply(seat, action)) return false;
     // Keep the revision stable for other simultaneous replies and hide partial responses.
-    if (before === null || this.deadline !== before) {
+    if (before === null || this.hand.deadline !== before) {
       this.revision++;
       this.checkResult();
     }

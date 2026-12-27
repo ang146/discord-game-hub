@@ -80,6 +80,7 @@ function RoomContent({
   const [bySuit, setBySuit] = useState(false);
   const [transferTarget, setTransferTarget] = useState("");
   const currentMember = room.members.find((member) => member.userId === userId);
+  const needsSettings = mahjong && !room.game && !Object.keys(room.preGameConfiguration).length;
   const isHost = room.hostUserId === userId;
   const seatedCount = room.seats.filter((seat) => seat.userId !== null).length;
   const availableSeat = room.seats.some((seat) => seat.userId === null);
@@ -96,7 +97,7 @@ function RoomContent({
           type="button"
           className={currentMember.ready ? styles.secondaryButton : styles.primaryButton}
           onClick={() => void onSetReady(!currentMember.ready)}
-          disabled={isBusy || room.status !== "WAITING"}
+          disabled={isBusy || needsSettings || room.status !== "WAITING"}
         >
           {currentMember.ready ? t.unready : t.ready}
         </button>
@@ -281,7 +282,7 @@ function RoomContent({
             <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
               {room.startsAt ? (
                 <>{t.starting} <Countdown key={room.serverTime} deadline={room.startsAt} serverTime={room.serverTime} /></>
-              ) : t.waitingReady}
+              ) : needsSettings ? t.mahjongSetup : t.waitingReady}
             </div>
             {!currentMember && (
               <p className={styles.mutedText}>{t.missingMember}</p>
