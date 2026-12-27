@@ -36,7 +36,7 @@ export function V2RoomPreview({ title, room, currentUserId, currentSeatActions, 
       <div className={styles.tableGlow} />
       <div className={styles.tableSurface}>
         {room.startsAt != null && <RoomStartCountdown key={room.startsAt} deadline={room.startsAt} serverTime={room.serverTime} />}
-        <span className={styles.tableSuit} aria-hidden="true">{title ? "中" : "♠"}</span>
+        <span className={styles.tableSuit} aria-hidden="true">{room.selectedGame.gameId === "mahjong" ? "🀄" : "♠"}</span>
         <strong>{title ?? t.game}</strong>
         <small>{t.waitingTable(room.selectedGame.maxPlayers)}</small>
       </div>
