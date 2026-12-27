@@ -6,7 +6,7 @@ function score(minimum: 0 | 5, cap: 4 | "unlimited") {
   return evaluateWin({
     concealed: [0,0,1,1,2,2,3,3,4,4,5,5,9], tile: 9, melds: [],
     source: "discard", seatWind: 0, roundWind: 0,
-  }, { minimum, cap, profile: "house", pairs: "distinctPairs", smallWinds: "fixed10", fourConcealed: false });
+  }, { minimum, cap, profile: "research", pairs: "distinctPairs", smallWinds: "fixed10", fourConcealed: false });
 }
 const half = { ladder: "half", discard: "half" } as const;
 

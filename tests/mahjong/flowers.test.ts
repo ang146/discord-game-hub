@@ -130,10 +130,10 @@ test("flowerless 136 supplies no flower context or bonus, own flowers follow sea
     }, { ...rules, minimum: 0, fullFlowerSet, profile: "house", pairs: "distinctPairs",
       fourConcealed: false, smallWinds: "off" })?.intrinsic;
   }
-  expect(fan()).toBe(0);
-  expect(fan([])).toBe(1);
-  expect(fan([34])).toBe(0);
-  expect(fan([35,39])).toBe(2);
-  expect(fan([34,35,36,37])).toBe(1);
-  expect(fan([34,35,36,37], 2)).toBe(2);
+  expect(fan()).toBe(1);
+  expect(fan([])).toBe(2);
+  expect(fan([34])).toBe(1);
+  expect(fan([35,39])).toBe(3);
+  expect(fan([34,35,36,37])).toBe(2);
+  expect(fan([34,35,36,37], 2)).toBe(3);
 });

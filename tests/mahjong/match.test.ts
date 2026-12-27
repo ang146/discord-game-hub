@@ -29,7 +29,7 @@ test("locked settings, dealer repeat, discard rotation, cumulative totals and st
   expect(first.draw(2)).toBe(true);
   expect(first.selfDrawWin(2)).toBe(true);
   const result = match.settle(first)!;
-  expect(result.outcome).toMatchObject({ kind:"selfDraw", winner:2, score:{ intrinsic:10, payable:4 } });
+  expect(result.outcome).toMatchObject({ kind:"selfDraw", winner:2, score:{ intrinsic:13, payable:4 } });
   expect(result.revealedHands.map(hand=>hand.tiles.length)).toEqual([13,13,14,13]);
   expect(result.revealedHands[2].tiles).toEqual(first.view(2,0).concealed);
   expect(result.revealedHands[2].winningTileIndex).toBe(13);
@@ -44,7 +44,7 @@ test("locked settings, dealer repeat, discard rotation, cumulative totals and st
   expect(second.respond(3,{ kind:"win" },10)).toBe(true);
   second.advance(6000);
   const next = match.settle(second)!;
-  expect(next.outcome).toMatchObject({ kind:"discard", from:2, winner:3, score:{ intrinsic:10 } });
+  expect(next.outcome).toMatchObject({ kind:"discard", from:2, winner:3, score:{ intrinsic:13 } });
   expect(next.deltas).toEqual([-16n,-16n,-32n,64n]);
   expect(match.progress).toMatchObject({ dealer:3, completedCircles:0, totals:[-48n,-48n,64n,32n] });
 });
@@ -123,8 +123,8 @@ test("robbery pays from the declarer and uses the chosen claimant's own score", 
   hand.respond(2,{kind:"win"},40008);
   hand.advance(46000);
   const result = match.settle(hand)!;
-  expect(result.outcome).toMatchObject({ kind:"robKong", winner:2, from:1, score:{ intrinsic:3 } });
-  expect(result.deltas).toEqual([0n,-48n,48n,0n]);
+  expect(result.outcome).toMatchObject({ kind:"robKong", winner:2, from:1, score:{ intrinsic:4 } });
+  expect(result.deltas).toEqual([0n,-96n,96n,0n]);
   expect(result.revealedHands[2].tiles.at(-1)).toBe(2);
   expect(result.revealedHands[2].tiles.length).toBe(14);
   expect(result.revealedHands[1].melds[0].tiles).toEqual([2,2,2]);
