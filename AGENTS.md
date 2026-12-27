@@ -137,9 +137,11 @@ Do not silently fix unrelated issues in the same task.
 
 ### Git commits
 
-Start each independent feature or fix on its own focused branch from the latest local `dev`.
+Start each independent feature or fix on its own focused branch from the latest appropriate local integration branch. During the Mahjong milestone, branch gameplay/platform changes from `mahjong-dev`; other established Big Two/project work uses `dev`.
 
-Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge the branch into local `dev` using `git merge --no-ff`. No separate manual review or per-commit approval is required.
+Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge that individual branch back into its local integration branch using `git merge --no-ff` before starting the next task. No separate manual review or per-commit approval is required unless the user explicitly requests acceptance first.
+
+Keep the local pretrained Mahjong Bot adapter, model loader and simulated identity fixture on `mahjong-bot` only. To test accepted gameplay changes with Bots, merge `mahjong-dev` one way into `mahjong-bot`; never merge `mahjong-bot` back into `mahjong-dev` or `dev`. Model weights must remain external/untracked. Historical feature branches are retained for provenance, not as bases for new gameplay tasks.
 
 Do not push, open a pull request or deploy unless the user explicitly requests it.
 
