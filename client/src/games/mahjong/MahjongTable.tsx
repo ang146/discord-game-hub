@@ -1,3 +1,4 @@
+import { MahjongWall } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -154,12 +155,13 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
 
   return <>
     <div className={styles.board} aria-label={gameTitle}>
+      {game.wall && <MahjongWall key={game.handNumber} wall={game.wall} viewer={Math.max(0,own)} serverTime={room.serverTime} hk={hk} />}
       <footer className={styles.tableInfo}>
         <span>{t.round(game.handNumber)}</span>
         <span>{stage}</span>
         {own >= 0 && dealer !== null && <span>{hk ? "座風 " : "Seat wind: "}{(hk ? [...winds] : ["East","South","West","North"])[(own-dealer+4)%4]}</span>}
       </footer>
-      <div className={styles.hub} role="status">
+      <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>
         <span>{stage}</span>
         <strong>{hand.remaining}</strong>
         <span>{status}</span>

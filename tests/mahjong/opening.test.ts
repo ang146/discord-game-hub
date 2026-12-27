@@ -1,0 +1,52 @@
+import { expect, test, vi } from "vitest";
+import { openingGroups, rollWallBreak } from "../../server/src/games/mahjong/rules/opening";
+import { buildWall, Wall } from "../../server/src/games/mahjong/rules/tiles";
+import { MahjongHand } from "../../server/src/games/mahjong/runtime/hand";
+import { mahjongTestRegistration } from "../../server/src/games/mahjong/runtime/mahjongGame";
+import { PlatformApplication } from "../../server/src/platform/application";
+
+test.each([false,true])("opening groups and physical wall conserve tiles (flowers %s)", flowers=>{
+  const dice=rollWallBreak(2,flowers ? 144 : 136,()=>0);
+  const groups=openingGroups(2);
+  expect(groups.slice(0,4)).toEqual([2,3,0,1].map(seat=>({seat,count:4})));
+  expect(groups.slice(12)).toEqual([2,3,0,1,2].map(seat=>({seat,count:1})));
+  const tiles=buildWall(flowers,()=>0.999);
+  const wall=new Wall(flowers,()=>0.999,dice.start);
+  expect(wall.draw()).toBe(tiles[dice.start]);
+  expect(wall.draw(true)).toBe(tiles[dice.start-1]);
+  expect(wall.remaining).toBe(tiles.length-2);
+  const hand=new MahjongHand(2,()=>0.999,()=>false,flowers ? {minimum:0,cap:8,sevenBypassesMinimum:false}:undefined,"sameTile",true);
+  const view=hand.view(2,0);
+  expect(view.counts).toEqual([13,13,14,13]);
+  expect(view.drawnTileIndex).toBe(13);
+  const geometry=hand.wallView()!;
+  expect(geometry.front).toBe(53);
+  expect(view.remaining+53+geometry.back).toBe(tiles.length);
+  expect(view.counts.reduce((a,b)=>a+b)+view.flowers.flat().length+view.remaining).toBe(tiles.length);
+});
+
+test("opening is synchronized, exposes no private tiles and rejects commands until its deadline", ()=>{
+  vi.useFakeTimers();
+  const app=new PlatformApplication([mahjongTestRegistration(()=>0.001,6000, {delayMs:550,strategy: turn=>({...turn,index:0})},false,true)]);
+  const host={roomId:"r",guildId:"g",userId:"host",displayName:"Host"};
+  try {
+    app.createRoom({...host,roomName:"Test"});
+    app.setReady({...host,ready:true});
+    vi.advanceTimersByTime(5000);
+    const get=()=>app.getRoom(host).game!;
+    const first=get();
+    expect(first.wall).toMatchObject({dice:[1,1],front:0,back:0,total:144});
+    expect(first.hand.concealed).toEqual([]);
+    expect(first.actions).toEqual([]);
+    const {runtimeId,handNumber,revision}=first;
+    const command={...host,gameId:"mahjong",request:{runtimeId,handNumber,revision,action:{kind:"discard",tile:0}}};
+    expect(()=>app.gameAction(command)).toThrow();
+    vi.advanceTimersByTime(2399);
+    expect(get()).toEqual(first);
+    vi.advanceTimersByTime(1);
+    expect(get().wall?.readyAt).toBeNull();
+    expect(get().hand.concealed).toHaveLength(14);
+    expect(get().revision).toBe(revision+1);
+    expect(()=>app.gameAction(command)).toThrow();
+  } finally {app.dispose();vi.useRealTimers();}
+});

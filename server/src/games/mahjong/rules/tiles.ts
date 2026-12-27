@@ -35,10 +35,14 @@ export function buildWall(flowers: boolean, random: () => number): Tile[] {
 // Draw one physical tile at a time so a flower win can interrupt replacement.
 export class Wall {
   private readonly tiles: Tile[];
-  private front = 0;
+  front = 0;
+  back = 0;
+  readonly total: number;
 
-  constructor(flowers: boolean, random: () => number) {
-    this.tiles = buildWall(flowers, random);
+  constructor(flowers: boolean, random: () => number, start = 0) {
+    const tiles = buildWall(flowers, random);
+    this.total = tiles.length;
+    this.tiles = [...tiles.slice(start), ...tiles.slice(0,start)];
   }
 
   get remaining() {
@@ -47,7 +51,9 @@ export class Wall {
 
   draw(replacement = false): Tile | undefined {
     if (!this.remaining) return undefined;
-    return replacement ? this.tiles.pop() : this.tiles[this.front++];
+    if (!replacement) return this.tiles[this.front++];
+    this.back++;
+    return this.tiles.pop();
   }
 }
 

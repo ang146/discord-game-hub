@@ -38,7 +38,7 @@ export class MahjongMatch {
     };
   }
 
-  startHand(random: () => number): MahjongHand {
+  startHand(random: () => number, physicalOpening = false): MahjongHand {
     if (this.current || this.progress.finished) throw new Error("Cannot start another hand");
     const { scoring, flowers, passedWin } = this.settings;
     const roundWind = seats[this.completedCircles];
@@ -48,7 +48,7 @@ export class MahjongMatch {
       // Keep scores by seat until claim priority establishes the actual winner.
       if (score) this.offers.set(seat, score);
       return !!score;
-    }, flowers ? { ...flowers, minimum: scoring.minimum, cap: scoring.cap } : undefined, passedWin);
+    }, flowers ? { ...flowers, minimum: scoring.minimum, cap: scoring.cap } : undefined, passedWin, physicalOpening);
     return this.current;
   }
 

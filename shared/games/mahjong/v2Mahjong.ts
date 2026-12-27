@@ -31,6 +31,15 @@ export type MahjongSnapshot = {
   actions: MahjongAction[];
   botSeats?: number[];
   sharedHands: { seat: number; tiles: number[] }[];
+  wall?: {
+    dice: number[];
+    start: number;
+    dealer: number;
+    total: number;
+    front: number;
+    back: number;
+    readyAt: number | null;
+  };
   hand: {
     phase: "draw" | "discard" | "claims" | "seven" | "win" | "exhausted";
     seat: number | null;

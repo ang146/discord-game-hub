@@ -1,3 +1,4 @@
+import { openingGroups, rollWallBreak } from "../rules/opening";
 import type { MahjongAction, MahjongRevealedHand } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { ClaimWindow, type Claim, type Claimant } from "../rules/claims";
 import { evaluateFlowers, type FlowerRules, type Score, type Win } from "../rules/scoring";
@@ -21,6 +22,7 @@ export type WinCheck = (seat: Seat, concealed: readonly Tile[], melds: readonly 
 // and authenticated seat. No Room registration until scoring and flower handling are complete.
 export class MahjongHand {
   private readonly wall: Wall;
+  private readonly opening?: ReturnType<typeof rollWallBreak>;
   private readonly hands = seats.map(() => [] as Tile[]);
   private readonly melds = seats.map(() => [] as Meld[]);
   private readonly river: { seat: Seat; tile: Tile }[] = [];
@@ -35,22 +37,42 @@ export class MahjongHand {
 
   constructor(
     dealer: Seat, random: () => number, canWin: WinCheck, flowers?: FlowerRules,
-    private readonly passedWinMode?: PassedWinMode,
+    private readonly passedWinMode?: PassedWinMode, physicalOpening = false,
   ) {
     this.dealer = dealer;
     this.flowerRules = flowers && { ...flowers };
-    this.wall = new Wall(!!flowers, random);
+    this.opening = physicalOpening ? rollWallBreak(dealer, flowers ? 144 : 136, random) : undefined;
+    this.wall = new Wall(!!flowers, random, this.opening?.start);
     this.canWin = canWin;
-    for (let i = 0; i < 13; i++) {
+    if (physicalOpening) {
+      for (const {seat,count} of openingGroups(dealer)) {
+        for (let i = 0; i < count; i++) this.dealTile(seat);
+      }
+    } else for (let i = 0; i < 13; i++) {
       let seat = dealer;
       for (let j = 0; j < seats.length; j++) {
-        const tile = this.wall.draw()!;
-        (tile >= 34 ? this.flowers : this.hands)[seat].push(tile);
+        this.dealTile(seat);
         seat = nextSeat(seat);
       }
     }
     this.state = { phase: "draw", seat: dealer };
     if (flowers) this.replaceDeal(dealer);
+    else if (this.opening) this.finishOpening();
+  }
+
+  private dealTile(seat: Seat) {
+    const tile = this.wall.draw()!;
+    (tile >= 34 ? this.flowers : this.hands)[seat].push(tile);
+  }
+
+  wallView() {
+    if (!this.opening) return undefined;
+    return {...this.opening, dice: [...this.opening.dice], dealer: this.dealer, total: this.wall.total,
+      front: this.wall.front, back: this.wall.back};
+  }
+
+  private finishOpening() {
+    this.state = this.opening ? {phase:"discard",seat:this.dealer,drawn:"draw"} : {phase:"draw",seat:this.dealer};
   }
 
   // Finish one seat at a time. A declined seven resumes at the same missing tile.
@@ -59,12 +81,12 @@ export class MahjongHand {
     do {
       if (!resume && this.checkFlowers(seat, true)) return;
       resume = false;
-      while (this.hands[seat].length < 13) {
+      while (this.hands[seat].length < (this.opening && seat === this.dealer ? 14 : 13)) {
         if (!this.receive(seat, true, true)) return;
       }
       seat = nextSeat(seat);
     } while (seat !== this.dealer);
-    this.state = { phase: "draw", seat: this.dealer };
+    this.finishOpening();
   }
 
   private checkFlowers(seat: Seat, dealing: boolean) {
