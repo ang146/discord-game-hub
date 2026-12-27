@@ -96,10 +96,11 @@ export class ClaimWindow {
   result(now: number): { seat: Seat; claim: Claim } | null | undefined {
     if (!Number.isFinite(now)) return undefined;
     if (now < this.deadline && this.replies.size < this.offers.size) return undefined;
-    for (const kind of ["win", "kong", "pung", "chow"]) {
+    const priorities: readonly (readonly Claim["kind"][])[] = [["win"], ["pung", "kong"], ["chow"]];
+    for (const tier of priorities) {
       for (const seat of this.offers.keys()) {
         const claim = this.replies.get(seat);
-        if (claim && claim.kind !== "pass" && claim.kind === kind) return { seat, claim: { ...claim } };
+        if (claim && claim.kind !== "pass" && tier.includes(claim.kind)) return { seat, claim: { ...claim } };
       }
     }
     return null;
