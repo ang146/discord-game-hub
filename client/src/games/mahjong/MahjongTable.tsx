@@ -1,4 +1,4 @@
-import { MahjongWall } from "./MahjongWall";
+import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -81,10 +81,11 @@ export function MahjongTable(props: Props) {
     previous.current = game;
     cues.forEach((name, index) => cue?.(name, index * 0.12));
   }, [game, cue]);
-  return <Turn key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
+  const previousWall = useRef<WallMotion | undefined>(undefined);
+  return <Turn previousWall={previousWall} key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
 }
 
-function Turn({ room, userId, busy, send, autoDraw }: Props) {
+function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {previousWall: React.RefObject<WallMotion | undefined>}) {
   const { game, seats, members } = room;
   const { hand, result, progress } = game;
   const t = useMessages();
@@ -156,7 +157,9 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
   return <>
     <div className={styles.board} aria-label={gameTitle}>
       <div className={styles.tabletop} aria-hidden="true"><span className={styles.felt}/></div>
-      {game.wall && <MahjongWall key={game.handNumber} wall={game.wall} viewer={Math.max(0,own)} serverTime={room.serverTime} hk={hk} />}
+      {game.wall && <MahjongWall key={game.handNumber} wall={game.wall} viewer={Math.max(0,own)} serverTime={room.serverTime} hk={hk}
+        previousRef={previousWall} runtimeId={game.runtimeId} handNumber={game.handNumber}
+        revision={game.revision} />}
       <footer className={styles.tableInfo}>
         <span>{t.round(game.handNumber)}</span>
         <span>{stage}</span>

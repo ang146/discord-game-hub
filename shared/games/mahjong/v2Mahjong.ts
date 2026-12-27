@@ -38,6 +38,7 @@ export type MahjongSnapshot = {
     total: number;
     front: number;
     back: number;
+    replacementSeats?: number[];
     readyAt: number | null;
   };
   hand: {

@@ -1,14 +1,7 @@
 import type { Seat } from "./tiles";
 import { clockwiseSide } from "../../../../../shared/games/mahjong/wallGeometry";
 
-export function openingGroups(dealer: Seat) {
-  const order = [0,1,2,3].map(offset => ((dealer + offset) % 4) as Seat);
-  return [
-    ...Array.from({length:3}, () => order.map(seat => ({seat,count:4}))).flat(),
-    ...order.map(seat => ({seat,count:1})),
-    {seat:dealer,count:1},
-  ];
-}
+export { openingPackets } from "../../../../../shared/games/mahjong/opening";
 
 export function rollWallBreak(dealer: Seat, tiles: number, random: () => number) {
   const dice = [random(),random()].map(n => {
