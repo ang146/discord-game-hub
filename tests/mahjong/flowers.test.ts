@@ -19,13 +19,13 @@ function conserved(game: MahjongHand) {
   if (!view.remaining) expect(counts.every(n => n === 4)).toBe(true);
 }
 
-test("initial replacements run from dealer clockwise, finishing chains from the tail", () => {
+test("initial replacement flowers defer until all four seats finish the pass", () => {
   const game = new MahjongHand(3, shuffle({0:34,1:35,4:36,143:37,142:28,141:29,140:30}), () => false, rules);
   const view = game.view(null, 0);
   expect(view).toMatchObject({ phase: "draw", seat: 3, counts: [13,13,13,13], remaining: 88, concealed: [] });
   expect(view.flowers).toEqual([[35],[],[],[34,36,37]]);
-  expect(game.view(3, 0).concealed.slice(-2)).toEqual([28,29]);
-  expect(game.view(0, 0).concealed.at(-1)).toBe(30);
+  expect(game.view(3, 0).concealed.slice(-2)).toEqual([28,30]);
+  expect(game.view(0, 0).concealed.at(-1)).toBe(29);
   view.flowers[3].pop();
   conserved(game);
 });
