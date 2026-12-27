@@ -25,6 +25,7 @@ export function payout(result: Outcome, payment: Payment): bigint[] {
   for (const seat of seats) {
     if (seat === result.winner) continue;
     const units = result.kind === "selfDraw" ? 2n
+      : result.kind === "robKong" ? (seat === result.from ? 6n : 0n)
       : payment.discard === "full" ? (seat === result.from ? 4n : 0n)
       : seat === result.from ? 2n : 1n;
     points[seat] = -units * base;

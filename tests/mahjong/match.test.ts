@@ -124,7 +124,7 @@ test("robbery pays from the declarer and uses the chosen claimant's own score", 
   hand.advance(46000);
   const result = match.settle(hand)!;
   expect(result.outcome).toMatchObject({ kind:"robKong", winner:2, from:1, score:{ intrinsic:3 } });
-  expect(result.deltas).toEqual([0n,-32n,32n,0n]);
+  expect(result.deltas).toEqual([0n,-48n,48n,0n]);
   expect(result.revealedHands[2].tiles.at(-1)).toBe(2);
   expect(result.revealedHands[2].tiles.length).toBe(14);
   expect(result.revealedHands[1].melds[0].tiles).toEqual([2,2,2]);
