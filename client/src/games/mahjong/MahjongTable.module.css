@@ -326,8 +326,8 @@ button.avatar { cursor: pointer; }
   flex-wrap: wrap;
   gap: .28em;
   width: max-content;
-  max-width: min(45vw, 24em);
-  font-size: clamp(13px, 2.45vh, 24px);
+  max-width: min(64vw, 30em);
+  font-size: clamp(16px, 3.1vh, 30px);
 }
 .bottom .rack:has(.actions) { z-index: 2; }
 .actions time { font-variant-numeric: tabular-nums; color: #ffe09a; }
@@ -339,16 +339,16 @@ button.avatar { cursor: pointer; }
   color: #ecfff7;
   background: #123a36;
   border-radius: .55em;
-  padding: .24em .44em;
-  min-height: max(32px, 5.4vh);
+  padding: .28em .48em;
+  min-height: max(40px, 6.5vh);
   font: inherit;
   font-weight: bold;
 }
 .actions .tile { font-size: .99em; }
 @media (max-height: 430px) {
-  .actions { max-width: 46vw; }
-  .actions button { min-height: 29px; }
-  .actions .tile { font-size: .85em; }
+  .actions { max-width: 68vw; }
+  .actions button { min-height: 40px; }
+  .actions .tile { font-size: .95em; }
 }
 .discard {
   border: none;

@@ -60,6 +60,20 @@ function Tile({ id }: { id: number | null }) {
   </span>;
 }
 
+function actionPreviewTiles(action: MahjongAction, hand: MahjongSnapshot["hand"]): number[] {
+  if (action.kind === "chow") return [action.first, action.first+1, action.first+2];
+  if (action.kind === "declareKong") return [action.tile];
+  if (action.kind === "selfDraw") {
+    const tile = hand.drawnTileIndex === null ? undefined : hand.concealed[hand.drawnTileIndex];
+    return tile === undefined ? [] : [tile];
+  }
+  if (action.kind === "pung" || action.kind === "kong" || action.kind === "win") {
+    const tile = hand.robbing?.tile ?? hand.river.at(-1)?.tile;
+    return tile === undefined ? [] : [tile];
+  }
+  return [];
+}
+
 type RiverShape = "normal" | "wide" | "ultra";
 function getRiverShape(): RiverShape {
   if (typeof window === "undefined") return "normal";
@@ -271,13 +285,12 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
               {own === seat && (buttons.length > 0 || failed) && <div className={styles.actions} data-hand-actions>
                 {failed && <span role="alert">{hk ? "操作未完成" : "Action failed"}</span>}
                 {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
-                {buttons.map((action,i) => <button key={i} type="button" disabled={disabled}
+                {buttons.map((action,i) => <button key={i} type="button" data-action-kind={action.kind} disabled={disabled}
                   onClick={() => void play(action, Date.now())}>
                   {action.kind === "declareKong" && action.kongType
                     ? action.kongType === "concealed" ? (hk ? "暗槓" : "Concealed kong") : (hk ? "加槓" : "Added kong")
                     : labels[action.kind]}
-                  {action.kind === "chow" && [0,1,2].map(n => <Tile key={n} id={action.first+n}/>)}
-                  {action.kind === "declareKong" && <Tile id={action.tile}/>}
+                  {actionPreviewTiles(action,hand).map((tile,n) => <Tile key={n} id={tile}/>)}
                 </button>)}
               </div>}
           </div>
