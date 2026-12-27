@@ -119,8 +119,8 @@ Big Two is the first V2 Game Runtime.
 
 ## Mahjong follow-up queue
 
-- Tilted, trapezoidal 2.5D table like the tabletop reference: efficient use of space; reserve centre for discards and the physical wall, move existing obstructive avatars and names into dedicated compact seat areas instead of oversized characters, and show prevailing wind/seat wind/round information along the bottom. Keep the current central indicator until that layout replaces it.
-- Physical wall and deal presentation: visible stacked tiles; dice determine a server-authoritative break in the wall; synchronize animation of each seat taking 4 tiles three times, then each 1 and dealer 2 total (14 dealer, 13 others). Draw replacement flowers/kongs from the tail. Preserve authoritative wall order, privacy, legal rules, and reconnect consistency; animations must not control the game state.
+- Player acceptance pending for the local tilted, trapezoidal 2.5D table: efficient use of space; reserve centre for discards and the physical wall, move existing obstructive avatars and names into dedicated compact seat areas instead of oversized characters, and show prevailing wind/seat wind/round information along the bottom. Keep the current central indicator until that layout replaces it.
+- Player acceptance pending for the local physical wall and deal presentation: visible stacked tiles; dice determine a server-authoritative break in the wall; synchronize animation of each seat taking 4 tiles three times, then each 1 and dealer 2 total (14 dealer, 13 others). Draw replacement flowers/kongs from the tail. Preserve authoritative wall order, privacy, legal rules, and reconnect consistency; animations must not control the game state.
 
 ## Future games
 

@@ -254,3 +254,5 @@ button.avatar { cursor: pointer; }
 /* A single separated draw stays at the far right until a discard or claim. */
 .handTile { display:flex; flex:none; }
 .handTile[data-drawn="true"] { margin-inline-start: .28em; }
+
+.hub[hidden] { display: none; }
