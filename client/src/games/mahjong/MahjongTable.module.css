@@ -11,11 +11,22 @@
 .board::before {
   content: "";
   position: absolute;
-  inset: 10% 6% 18%;
-  border: 1px solid #bedfb534;
-  border-radius: 9vh;
-  box-shadow: inset 0 0 0 5px #052d2c26, 0 0 0 1vh #07353036;
-  background: repeating-linear-gradient(35deg,#aaf8cc04 0 1px,transparent 1px 4px);
+  inset: 7% 10% 17%;
+  transform: perspective(105vh) rotateX(26deg);
+  border: 2px solid #9e8b59;
+  border-radius: 5vh;
+  box-shadow: inset 0 0 0 .75vh #103a32, 0 1.5vh #162e27, 0 2vh 3vh #031b1c;
+  background: radial-gradient(ellipse at 50% 34%, #246e50, #114637 80%);
+}
+.tableInfo {
+  position: absolute;
+  inset: auto 10% .6vh;
+  display: flex;
+  justify-content: center;
+  gap: 1.5em;
+  color: #c9e1d3;
+  font-size: clamp(9px, 1.7vh, 18px);
+  line-height: 1;
 }
 .player, .hub {
   position: absolute;
@@ -69,10 +80,10 @@
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 button.avatar { cursor: pointer; }
 .board [data-speaking="true"] { outline: 3px solid #43d981; }
-.bottom .player { left: 14%; top: 76%; }
-.top .player { left: 50%; top: 16%; }
-.left .player { left: 17%; top: 45%; }
-.right .player { left: 83%; top: 45%; }
+.bottom .player { left: 13%; top: 76%; }
+.top .player { left: 50%; top: 14%; }
+.left .player { left: 12%; top: 44%; }
+.right .player { left: 88%; top: 44%; }
 
 .rack, .river {
   position: absolute;
@@ -95,7 +106,7 @@ button.avatar { cursor: pointer; }
 .bottom .rack {
   --size: min(5.45vw, 10.4vh);
   top: auto;
-  bottom: 1.7vh;
+  bottom: 3.3vh;
   height: auto;
   transform: translateX(-50%);
 }
@@ -155,8 +166,8 @@ button.avatar { cursor: pointer; }
 .hub {
   inset: 48% auto auto 50%;
   flex-direction: column;
-  min-width: 15vh;
-  height: 15vh;
+  min-width: 12vh;
+  height: 11vh;
   padding: 0 1em;
   border-radius: 2.4vh;
   background: linear-gradient(145deg,#123e3a,#081f25);
@@ -164,7 +175,7 @@ button.avatar { cursor: pointer; }
   color: #f5dba0;
   line-height: 1.1;
 }
-.hub strong { font-size: 5.7vh; font-variant-numeric: tabular-nums; color: white; }
+.hub strong { font-size: 4vh; font-variant-numeric: tabular-nums; color: white; }
 .hub .tile { position: absolute; left: 103%; font-size: min(3.1vh,2.1vw); }
 @media (width < 760px), (height < 420px) {
   .player { gap: .35em; padding: .32em .4em; }
@@ -172,7 +183,7 @@ button.avatar { cursor: pointer; }
   .player .avatar { width: 5.7vh; height: 5.7vh; }
   .player b { padding: .12em .22em; }
   .hub { padding: 0 .4em; }
-  .hub strong { font-size: 4.9vh; }
+  .hub strong { font-size: 3.9vh; }
 }
 @media (aspect-ratio <= 3/2) {
   .exposed { --size: 2.15vh; }
@@ -184,7 +195,7 @@ button.avatar { cursor: pointer; }
 .exposed[data-many="true"] { --size: 1.98vh; }
 .bottom .exposed[data-many="true"] { --size: min(2.25vw,3.15vh); }
 @media (height < 360px) {
-  .top .player { top: 16.5%; font-size: 9px; }
+  .top .player { top: 14%; font-size: 9px; }
   .hub { font-size: 9px; min-height: 45px; }
 }
 .guidance { display: none; }
@@ -202,7 +213,7 @@ button.avatar { cursor: pointer; }
 .actions {
   position: absolute;
   right: 6%;
-  bottom: 22%;
+  bottom: 23%;
   z-index: 2;
   display: flex;
   align-items: center;

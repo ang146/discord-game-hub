@@ -154,6 +154,11 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
 
   return <>
     <div className={styles.board} aria-label={gameTitle}>
+      <footer className={styles.tableInfo}>
+        <span>{t.round(game.handNumber)}</span>
+        <span>{stage}</span>
+        {own >= 0 && dealer !== null && <span>{hk ? "座風 " : "Seat wind: "}{(hk ? [...winds] : ["East","South","West","North"])[(own-dealer+4)%4]}</span>}
+      </footer>
       <div className={styles.hub} role="status">
         <span>{stage}</span>
         <strong>{hand.remaining}</strong>
