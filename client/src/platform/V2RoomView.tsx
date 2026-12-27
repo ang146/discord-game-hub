@@ -1,3 +1,5 @@
+import type { MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
+import { MahjongTable } from "../games/mahjong/MahjongTable";
 import { V2Avatar } from "./V2Avatar";
 import { AudioControls } from "./audio/AudioControls";
 import { BOT_LEVELS, type BigTwoAction } from "../../../shared/games/big-two/v2BigTwo";
@@ -16,18 +18,25 @@ import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
   sdk?: OrientationClient & VoiceSource;
-  room: V2RoomSnapshot;
   userId: string;
   isBusy: boolean;
-  onPlay: (action: BigTwoAction) => Promise<void>;
-  onSetBotLevel: (level: BotLevel) => Promise<void>;
   onLeave: () => Promise<void>;
   onTakeSeat: (seatNumber?: number) => Promise<void>;
   onBecomeSpectator: () => Promise<void>;
   onSetReady: (ready: boolean) => Promise<void>;
   onSetSpectatorSharing: (enabled: boolean) => Promise<void>;
   onTransferHost: (newHostUserId: string) => Promise<void>;
-}>;
+}> & ({
+  mahjong: true;
+  room: V2RoomSnapshot<MahjongSnapshot> & { game: MahjongSnapshot };
+  onPlay?: never;
+  onSetBotLevel?: never;
+} | {
+  mahjong?: false;
+  room: V2RoomSnapshot;
+  onPlay: (action: BigTwoAction) => Promise<void>;
+  onSetBotLevel: (level: BotLevel) => Promise<void>;
+});
 
 export function V2RoomView(props: Props) {
   const voice = useRoomVoice(props.sdk);
@@ -41,6 +50,7 @@ export function V2RoomView(props: Props) {
 }
 
 function RoomContent({
+  mahjong,
   voiceStatus,
   sdk,
   room,
@@ -128,8 +138,8 @@ function RoomContent({
     <section className={room.game ? styles.liveRoom : styles.roomView} aria-label={t.room(room.name)}>
       <header className={styles.roomHeading}>
         {room.game ? (
-          <div className={styles.gameHeading}>
-            <div><strong>{t.game.toUpperCase()}</strong><span>{room.name}</span> · {t.round(room.game.round)}</div>
+          <div className={styles.gameHeading} data-mahjong={mahjong}>
+            <div><strong>{mahjong ? room.selectedGame.displayName : t.game.toUpperCase()}</strong><span>{room.name}</span> · {t.round(mahjong ? room.game.handNumber : room.game.round)}</div>
           </div>
         ) : (
           <div className={styles.roomIdentity}>
@@ -166,7 +176,7 @@ function RoomContent({
                 {t.language}
                 <LanguageSelect />
               </label>
-              <label className={styles.fieldLabel}>
+              {!mahjong && <label className={styles.fieldLabel}>
                 {t.difficulty}
                 <select value={isBotLevel(room.preGameConfiguration.botLevel) ? room.preGameConfiguration.botLevel : "easy"}
                   disabled={isBusy || !isHost || room.status !== "WAITING"}
@@ -178,7 +188,7 @@ function RoomContent({
                     <option key={level} value={level}>{t.levels[level]}</option>
                   ))}
                 </select>
-              </label>
+              </label>}
               {isHost && otherMembers.length > 0 && (
                 <div className={styles.hostControls}>
                   <label className={styles.fieldLabel} htmlFor="v2-host-target">
@@ -215,7 +225,7 @@ function RoomContent({
         </div>
       </header>
 
-      {room.game ? (
+      {mahjong ? <MahjongTable room={room} userId={userId} /> : room.game ? (
         <BigTwoViewport sdk={sdk}>
           <V2BigTwo key={[room.game.runtimeId, room.game.round, userId, currentMember?.role, room.game.hand.length].join(":")}
             room={room} game={room.game}
