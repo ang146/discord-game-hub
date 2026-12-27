@@ -147,6 +147,10 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const active = result ? result.winner : hand.robbing?.from ?? (hand.phase === "claims" ? hand.river.at(-1)?.seat : hand.seat);
   const dealer = progress.dealer;
   const winner = result?.winner;
+  const winnerId = winner == null ? undefined : seats[winner]?.userId;
+  const winnerName = members.find(member => member.userId === winnerId)?.displayName ??
+    (winner == null ? "" : (hk ? "電腦 " : "Bot ") + (winner+1));
+  const winMethod = result?.kind === "selfDraw" ? labels.selfDraw : labels.win;
   const status = result ? (winner == null ? (hk ? "流局" : "Drawn") : labels.win + " · " + result.fan + (hk ? " 番" : " fan"))
     : hand.robbing ? (hk ? "搶槓" : "Rob kong") : hand.phase === "claims" ? (hk ? "等候回應" : "Claims")
     : hand.phase === "seven" ? (hk ? "七花" : "7 flowers") : hand.phase === "draw" ? labels.draw : labels.discard;
@@ -166,9 +170,10 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         {own >= 0 && dealer !== null && <span>{hk ? "座風 " : "Seat wind: "}{(hk ? [...winds] : ["East","South","West","North"])[(own-dealer+4)%4]}</span>}
       </footer>
       <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>
-        <span>{stage}</span>
-        <strong>{hand.remaining}</strong>
-        <span>{status}</span>
+        {winner == null && <><span>{stage}</span><strong>{hand.remaining}</strong><span>{status}</span></>}
+        {winner != null && <div className={styles.winnerNotice} data-winner={winner}>
+          <strong>{winnerName}</strong><span>{winMethod} · {result?.fan}{hk ? " 番" : " fan"}</span>
+        </div>}
         {hand.robbing && <Tile id={hand.robbing.tile} />}
       </div>
       {(buttons.length > 0 || failed) && <div className={styles.actions}>
@@ -212,6 +217,11 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         const flowers = reveal?.flowers ?? hand.flowers[seat];
         return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat} data-settled={!!reveal}>
           <div className={styles.player} data-active={active === seat}>
+            {winner === seat && <span className={styles.confetti} data-confetti aria-hidden="true">
+              {Array.from({length:10}, (_, i) => <i key={i} style={{
+                transform: `rotate(${i*36}deg)`, color: ["#ffd166","#fc8a8e","#8cf3cc","#fff1cd"][i%4],
+              }}/>)}
+            </span>}
             <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
             <div><strong>{member.displayName}</strong>
               <span>{member.disconnected ? t.offline : result ? result.deltas[seat] : count + (hk ? " 張" : " tiles")}</span>

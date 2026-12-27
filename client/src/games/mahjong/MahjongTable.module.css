@@ -336,3 +336,45 @@ button.avatar { cursor: pointer; }
 .handTile[data-drawn="true"] { margin-inline-start: .28em; }
 
 .hub[hidden] { display: none; }
+
+.hub:has(.winnerNotice) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.winnerNotice {
+  min-width: max-content;
+  display: grid;
+  gap: .15em;
+  padding: .4em .65em;
+  text-align: center;
+  border-radius: .55em;
+  background: #112d25d9;
+  color: #ffdf90;
+  z-index: 3;
+}
+.hub .winnerNotice strong { font-size: 1em; }
+.confetti {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.confetti i {
+  position: absolute;
+  inset: 50% auto auto 50%;
+}
+.confetti i::after {
+  content: "";
+  display: block;
+  width: .45em;
+  height: .65em;
+  border-radius: 1px;
+  background: currentColor;
+  animation: mahjong-confetti .8s ease-out both;
+}
+@keyframes mahjong-confetti {
+  from { opacity: 1; transform: translateY(-.8em); }
+  to { opacity: 0; transform: translateY(-4em) rotate(110deg); }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none !important; } }
