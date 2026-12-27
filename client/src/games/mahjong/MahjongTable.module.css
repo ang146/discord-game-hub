@@ -287,16 +287,16 @@ button.avatar { cursor: pointer; }
 
 .actions {
   position: absolute;
-  right: 6%;
-  bottom: 23%;
+  right: 6.5%;
+  bottom: max(19%, 18vh);
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: end;
   flex-wrap: wrap;
-  gap: .35em;
-  max-width: 32vw;
-  font-size: clamp(11px, 2vh, 20px);
+  gap: .28em;
+  max-width: min(31vw, 22em);
+  font-size: clamp(13px, 2.45vh, 24px);
 }
 .actions time { font-variant-numeric: tabular-nums; color: #ffe09a; }
 .actions button {
@@ -307,12 +307,17 @@ button.avatar { cursor: pointer; }
   color: #ecfff7;
   background: #123a36;
   border-radius: .55em;
-  padding: .32em .55em;
-  min-height: max(31px, 5vh);
+  padding: .24em .44em;
+  min-height: max(32px, 5.4vh);
   font: inherit;
   font-weight: bold;
 }
-.actions .tile { font-size: 1.25em; }
+.actions .tile { font-size: .99em; }
+@media (max-height: 430px) {
+  .actions { max-width: 41vw; bottom: 18%; }
+  .actions button { min-height: 29px; }
+  .actions .tile { font-size: .85em; }
+}
 .discard {
   border: none;
   background: none;
