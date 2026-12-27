@@ -135,7 +135,7 @@ test("application drives claim deadlines and disposes pending timers", () => {
   act(0,{kind:"draw"});
   act(0,{kind:"discard",tile:33});
   const old = request(1,{kind:"win"});
-  vi.advanceTimersByTime(4999);
+  vi.advanceTimersByTime(5999);
   expect(view(1).hand.phase).toBe("claims");
   vi.advanceTimersByTime(1);
   expect(view(1).hand.phase).toBe("draw");
@@ -164,7 +164,7 @@ test("four actual hands finish one circle, publish exact totals then release the
     act(dealer,{kind:"discard",tile:33});
     const old = request(winner,{kind:"win"});
     app.gameAction(old);
-    if (view(4).hand.phase === "claims") vi.advanceTimersByTime(5000);
+    if (view(4).hand.phase === "claims") vi.advanceTimersByTime(6000);
     const end = view(4);
     expect(end.result?.winner).toBe(winner);
     expect(end.progress.finished).toBe(dealer===3);

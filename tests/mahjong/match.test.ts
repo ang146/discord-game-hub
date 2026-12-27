@@ -42,7 +42,7 @@ test("locked settings, dealer repeat, discard rotation, cumulative totals and st
   second.draw(2);
   second.discard(2,33,0);
   expect(second.respond(3,{ kind:"win" },10)).toBe(true);
-  second.advance(5000);
+  second.advance(6000);
   const next = match.settle(second)!;
   expect(next.outcome).toMatchObject({ kind:"discard", from:2, winner:3, score:{ intrinsic:10 } });
   expect(next.deltas).toEqual([-16n,-16n,-32n,64n]);
@@ -66,7 +66,7 @@ test.each([1,2,4] as const)("%i circles from nonzero dealer, with repeat at fina
       const now = i*8000;
       hand.draw(seat);
       hand.discard(seat,hand.view(seat,now).concealed.at(-1)!,now);
-      hand.advance(now+5000);
+      hand.advance(now+6000);
     }
     const exhausted = match.settle(hand)!;
     expect(exhausted.deltas).toEqual([0n,0n,0n,0n]);
@@ -108,20 +108,20 @@ test("robbery pays from the declarer and uses the chosen claimant's own score", 
   hand.draw(0);
   hand.discard(0,2,0);
   hand.respond(1,{kind:"pung"},1);
-  hand.advance(5000);
+  hand.advance(6000);
   hand.discard(1,hand.view(1,6400).concealed[0],6400);
   hand.advance(12400);
   for (const [i,seat] of ([2,3,0] as const).entries()) {
     const now = 16000+i*8000;
     hand.draw(seat);
     hand.discard(seat,hand.view(seat,now).concealed.at(-1)!,now);
-    hand.advance(now+5000);
+    hand.advance(now+6000);
   }
   hand.draw(1);
   expect(hand.declareKong(1,2,40000)).toBe(true);
   hand.respond(3,{kind:"win"},40004);
   hand.respond(2,{kind:"win"},40008);
-  hand.advance(45000);
+  hand.advance(46000);
   const result = match.settle(hand)!;
   expect(result.outcome).toMatchObject({ kind:"robKong", winner:2, from:1, score:{ intrinsic:3 } });
   expect(result.deltas).toEqual([0n,-32n,32n,0n]);

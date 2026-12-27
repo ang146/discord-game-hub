@@ -79,12 +79,12 @@ test("only an authorized viewer gets buttons for issued actions, with distinct c
   expect(render("observer")).not.toContain("<button");
   room.game.hand.phase = "claims";
 
-  room.game.hand.deadline = 5100;
+  room.game.hand.deadline = 6100;
   room.game.actions = [{kind:"chow",first:3},{kind:"chow",first:4},{kind:"pung"},{kind:"win"},{kind:"pass"}];
   const menu = render("0");
   expect(menu.match(/<button/g)).toHaveLength(5);
-  expect(menu).toContain("5.0s");
-  serverTime = 5100;
+  expect(menu).toContain("6.0s");
+  serverTime = 6100;
   expect(render("0").match(/disabled=""/g)).toHaveLength(5);
 });
 
