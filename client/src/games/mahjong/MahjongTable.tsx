@@ -60,20 +60,27 @@ function Tile({ id }: { id: number | null }) {
   </span>;
 }
 
+type RiverShape = "normal" | "wide" | "ultra";
+function getRiverShape(): RiverShape {
+  if (typeof window === "undefined") return "normal";
+  const aspect = window.innerWidth / window.innerHeight;
+  return aspect >= 2.6 ? "ultra" : aspect >= 2.35 ? "wide" : "normal";
+}
 type RiverEntry = MahjongSnapshot["hand"]["river"][number];
-function DiscardRiver({direction,river,latest}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined}) {
+function DiscardRiver({direction,river,latest,shape}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined;shape:RiverShape}) {
   const vertical = direction === "left" || direction === "right";
-  const perLine = vertical ? 6 : 12;
-  const lines = Math.max(vertical ? 6 : 3, Math.ceil(river.length / perLine));
-  const overflow = river.length > 36;
+  const perLine = shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 5 : shape === "ultra" ? 18 : 17);
+  const baseLines = shape === "normal" ? (vertical ? 6 : 3) : (vertical ? 8 : 2);
+  const lines = Math.max(baseLines, Math.ceil(river.length / perLine));
+  const overflow = river.length > perLine * baseLines;
   const scroll = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!scroll.current || !overflow) return;
     const element = scroll.current;
     element.scrollTop = direction === "top" ? element.scrollHeight : 0;
     element.scrollLeft = direction === "left" ? element.scrollWidth : 0;
-  }, [direction, river.length, overflow]);
-  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow}>
+  }, [direction, river.length, overflow, shape]);
+  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow} data-river-shape={shape}>
     <div className={styles.riverGrid} style={{
       gridTemplateColumns: `repeat(${vertical ? lines : perLine}, 1em)`,
       gridTemplateRows: `repeat(${vertical ? perLine : lines}, 1.24em)`,
@@ -131,6 +138,12 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
     ? game.actions : [];
   const buttons = actions.filter(action => action.kind !== "discard");
   const deadline = actions.length ? hand.deadline : null;
+  const [riverShape,setRiverShape] = useState(getRiverShape);
+  useEffect(() => {
+    const resize = () => setRiverShape(getRiverShape());
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   const [offset] = useState(() => (room.serverTime ?? 0) - Date.now());
   const [now, setNow] = useState(Date.now);
   const [pending, setPending] = useState(false);
@@ -284,7 +297,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
               </div>;
             })}
           </div>
-          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)}/>
+          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)} shape={riverShape}/>
         </section>;
       })}
     </div>

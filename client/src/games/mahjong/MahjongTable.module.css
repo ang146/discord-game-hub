@@ -228,6 +228,8 @@ button.avatar { cursor: pointer; }
   padding: .08em .12em .14em;
   transform: none;
 }
+.river[data-river-shape="wide"] { font-size: min(2.82vh, 1.15vw); }
+.river[data-river-shape="ultra"] { font-size: min(2.92vh, 1.09vw); }
 .riverGrid {
   display: grid;
   flex: none;
