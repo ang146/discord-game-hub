@@ -1,3 +1,5 @@
+import { useCue } from "../../platform/audio/audio";
+import { mahjongCues } from "./mahjongAudio";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { MahjongAction, MahjongRequest, MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { zhHK } from "../../shared/i18n/messages";
@@ -70,6 +72,13 @@ const chinese = {
 
 export function MahjongTable(props: Props) {
   const { game } = props.room;
+  const cue = useCue();
+  const previous = useRef<MahjongSnapshot | undefined>(undefined);
+  useEffect(() => {
+    const cues = mahjongCues(previous.current, game);
+    previous.current = game;
+    cues.forEach((name, index) => cue?.(name, index * 0.12));
+  }, [game, cue]);
   return <Turn key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
 }
 
