@@ -38,6 +38,7 @@ export type WinCheck = (seat: Seat, concealed: readonly Tile[], melds: readonly 
 export class MahjongHand {
   private readonly wall: Wall;
   private readonly replacementSeats: Seat[] = [];
+  private dealReplacement?: {seat:Seat; quotas:number[]; checked:Set<Seat>};
   private readonly opening?: ReturnType<typeof rollWallBreak>;
   private readonly hands = seats.map(() => [] as Tile[]);
   private readonly melds = seats.map(() => [] as Meld[]);
@@ -72,7 +73,7 @@ export class MahjongHand {
       }
     }
     this.state = { phase: "draw", seat: dealer };
-    if (flowers) this.replaceDeal(dealer);
+    if (flowers) this.replaceDeal();
     else if (this.opening) this.finishOpening();
   }
 
@@ -91,18 +92,39 @@ export class MahjongHand {
     this.state = this.opening ? {phase:"discard",seat:this.dealer,drawn:"draw"} : {phase:"draw",seat:this.dealer};
   }
 
-  // Finish one seat at a time. A declined seven resumes at the same missing tile.
-  private replaceDeal(start: Seat, resume = false) {
-    let seat = start;
-    do {
-      if (!resume && this.checkFlowers(seat, true)) return;
-      resume = false;
-      while (this.hands[seat].length < (this.opening && seat === this.dealer ? 14 : 13)) {
-        if (!this.receive(seat, true, true)) return;
+  // Each seat replaces only the flowers known at the start of this pass.
+  // New flowers defer to the following East-to-North pass. Preserve the
+  // exact cursor and quota across an optional seven-flower decision.
+  private replaceDeal() {
+    const deficits = () => seats.map(seat =>
+      (this.opening && seat===this.dealer ? 14 : 13)-this.hands[seat].length);
+    const progress = this.dealReplacement ??= {seat:this.dealer,quotas:deficits(),checked:new Set<Seat>()};
+    while (true) {
+      const seat = progress.seat;
+      if (!progress.checked.has(seat)) {
+        progress.checked.add(seat);
+        if (this.checkFlowers(seat,true)) return;
       }
-      seat = nextSeat(seat);
-    } while (seat !== this.dealer);
-    this.finishOpening();
+      while (progress.quotas[seat]>0) {
+        const tile = this.wall.draw(true);
+        if(tile===undefined){this.state={phase:"exhausted"};return;}
+        progress.quotas[seat]--;
+        this.replacementSeats.push(seat);
+        if(tile>=34){
+          this.flowers[seat].push(tile);
+          if(this.checkFlowers(seat,true)) return;
+        } else this.hands[seat].push(tile);
+      }
+      progress.seat=nextSeat(seat);
+      if(progress.seat===this.dealer){
+        progress.quotas=deficits();
+        if(progress.quotas.every(n=>n===0)){
+          this.dealReplacement=undefined;
+          this.finishOpening();
+          return;
+        }
+      }
+    }
   }
 
   private checkFlowers(seat: Seat, dealing: boolean) {
@@ -123,7 +145,7 @@ export class MahjongHand {
     const state = this.state;
     if (state.phase !== "seven" || state.seat !== seat) return false;
     if (win) this.winFlowers(seat, state.score);
-    else if (state.dealing) this.replaceDeal(seat, true);
+    else if (state.dealing) this.replaceDeal();
     else this.takeTile(seat, true);
     return true;
   }
