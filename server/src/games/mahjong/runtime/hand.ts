@@ -2,12 +2,26 @@ import { openingPackets, rollWallBreak } from "../rules/opening";
 import type { MahjongAction, MahjongRevealedHand } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { ClaimWindow, type Claim, type Claimant } from "../rules/claims";
 import { evaluateFlowers, type FlowerRules, type Score, type Win } from "../rules/scoring";
-import { nextSeat, seats, Wall, type Seat, type Tile } from "../rules/tiles";
+import { canStartSequence, nextSeat, seats, Wall, type Seat, type Tile } from "../rules/tiles";
 
 type Meld = { kind: "chow" | "pung" | "kong"; from: Seat; tiles: Tile[]; concealed?: boolean; added?: boolean };
+function callTiles(claim: Claim, tile: Tile): Tile[] {
+  return claim.kind === "chow" ? [claim.first, claim.first+1, claim.first+2] : Array<Tile>(claim.kind === "kong" ? 4 : 3).fill(tile);
+}
+
+function forbiddenAfterCall(claim: Claim, tile: Tile): Tile[] {
+  if (claim.kind === "pung") return [tile];
+  if (claim.kind !== "chow") return [];
+  const own = callTiles(claim,tile).filter(t => t !== tile);
+  return Array.from({length:27},(_,candidate)=>candidate).filter(candidate=>{
+    const [a,b,c] = [...own,candidate].sort((x,y)=>x-y);
+    return canStartSequence(a) && b===a+1 && c===a+2;
+  });
+}
+
 type HandState =
   | { phase: "draw"; seat: Seat }
-  | { phase: "discard"; seat: Seat; drawn: "draw" | "kongDraw" | "doubleKongDraw" | null }
+  | { phase: "discard"; seat: Seat; drawn: "draw" | "kongDraw" | "doubleKongDraw" | null; forbidden?: readonly Tile[] }
   | { phase: "claims"; from: Seat; tile: Tile; window: ClaimWindow; upgrade?: { index: number; chained: boolean } }
   | { phase: "seven"; seat: Seat; dealing: boolean; score: Score }
   | { phase: "win"; seat: Seat; from: Seat; tile: Tile; flowerScore?: Score; robbed?: boolean }
@@ -209,7 +223,7 @@ export class MahjongHand {
     if (state.phase !== "discard") return [];
     const actions: MahjongAction[] = [];
     for (const tile of new Set(this.hands[seat])) {
-      actions.push({ kind: "discard", tile });
+      if (!state.forbidden?.includes(tile)) actions.push({ kind: "discard", tile });
       const kong = state.drawn && this.wall.remaining ? this.kongType(seat, tile) : null;
       if (kong !== null) actions.push({ kind: "declareKong", tile, kongType: kong === "concealed" ? "concealed" : "added" });
     }
@@ -296,11 +310,17 @@ export class MahjongHand {
   discard(seat: Seat, tile: Tile, now: number): boolean {
     if (this.state.phase !== "discard" || seat !== this.state.seat) return false;
     const index = this.hands[seat].indexOf(tile);
-    if (index < 0) return false;
+    if (index < 0 || this.state.forbidden?.includes(tile)) return false;
     const hands = this.hands.map((concealed, id): Claimant => ({
       concealed, canWin: id !== seat && this.canClaimWin(seats[id], tile, seat, "discard"),
     }));
-    const window = ClaimWindow.open(seat, tile, { 0: hands[0], 1: hands[1], 2: hands[2], 3: hands[3] }, this.wall.remaining > 0, now, { winOnly: this.wall.remaining === 0 });
+    const window = ClaimWindow.open(seat, tile, { 0: hands[0], 1: hands[1], 2: hands[2], 3: hands[3] }, this.wall.remaining > 0, now, { winOnly: this.wall.remaining === 0, allowCall: (other,claim) => {
+      if (claim.kind !== "chow" && claim.kind !== "pung") return true;
+      const own = callTiles(claim,tile); own.splice(own.indexOf(tile),1);
+      const remaining = [...this.hands[other]];
+      for (const t of own) remaining.splice(remaining.indexOf(t),1);
+      return remaining.some(t=>!forbiddenAfterCall(claim,tile).includes(t));
+    } });
     this.hands[seat].splice(index, 1);
     this.river.push({ seat, tile });
     this.state = window ? { phase: "claims", from: seat, tile, window } : this.afterDiscard(seat);
@@ -337,8 +357,7 @@ export class MahjongHand {
       return;
     }
 
-    const tiles = claim.kind === "chow" ? [claim.first, claim.first + 1, claim.first + 2]
-      : Array<Tile>(claim.kind === "kong" ? 4 : 3).fill(tile);
+    const tiles = callTiles(claim,tile);
     const own = [...tiles];
     own.splice(own.indexOf(tile), 1);
     const hand = this.hands[seat];
@@ -346,6 +365,6 @@ export class MahjongHand {
     this.river.pop();
     this.melds[seat].push({ kind: claim.kind, from, tiles });
     if (claim.kind === "kong") this.takeTile(seat, true, "kongDraw");
-    else this.state = { phase: "discard", seat, drawn: null };
+    else this.state = { phase: "discard", seat, drawn: null, forbidden: forbiddenAfterCall(claim,tile) };
   }
 }

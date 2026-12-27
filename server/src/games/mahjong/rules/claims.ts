@@ -45,13 +45,13 @@ export class ClaimWindow {
 
   static open(
     discarder: Seat, discard: Tile, hands: Readonly<Record<Seat, Claimant>>,
-    replacementAvailable: boolean, now: number, rules: { winOnly?: boolean } = {},
+    replacementAvailable: boolean, now: number, rules: { winOnly?: boolean; allowCall?: (seat: Seat, claim: Claim) => boolean } = {},
   ): ClaimWindow | null {
     const window = new ClaimWindow(now);
     let seat = nextSeat(discarder);
     while (seat !== discarder) {
       const options = discardOptions(discarder, seat, discard, hands[seat], replacementAvailable)
-        .filter(option => !rules.winOnly || option.kind === "win");
+        .filter(option => (!rules.winOnly || option.kind === "win") && (rules.allowCall?.(seat, option) ?? true));
       if (options.length) window.offers.set(seat, options);
       seat = nextSeat(seat);
     }

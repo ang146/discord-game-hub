@@ -146,3 +146,20 @@ test("duplicate draw is identified by slot, not by identical tile value", () => 
   expect(game.view(0,0).drawnTileIndex).toBeNull();
   expect(game.view(0,0).concealed.filter(t=>t===7)).toHaveLength(draw.concealed.filter(t=>t===7).length-1);
 });
+
+test("chow cannot discard either tile completing the consumed sequence",()=>{
+  const game=new MahjongHand(0,shuffle({0:2,1:3,5:4,9:5,13:2,17:27},false),()=>false);
+  game.draw(0); expect(game.discard(0,2,0)).toBe(true);
+  expect(game.respond(1,{kind:"chow",first:2},1)).toBe(true); game.advance(6000);
+  expect(game.legalActions(1,6000)).not.toContainEqual({kind:"discard",tile:2});
+  expect(game.legalActions(1,6000)).not.toContainEqual({kind:"discard",tile:5});
+  expect(game.discard(1,5,6000)).toBe(false); expect(game.discard(1,2,6000)).toBe(false);
+  expect(game.discard(1,27,6000)).toBe(true);
+});
+test("pung cannot immediately discard the same tile",()=>{
+  const game=new MahjongHand(0,shuffle({0:2,1:2,5:2,9:2,13:27},false),()=>false);
+  game.draw(0); expect(game.discard(0,2,0)).toBe(true);
+  expect(game.respond(1,{kind:"pung"},1)).toBe(true); game.advance(6000);
+  expect(game.legalActions(1,6000)).not.toContainEqual({kind:"discard",tile:2});
+  expect(game.discard(1,2,6000)).toBe(false); expect(game.discard(1,27,6000)).toBe(true);
+});
