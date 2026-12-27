@@ -62,6 +62,8 @@ test("claims, score strings and results render without private response options"
   expect(render()).toBe(pending);
   room.game.result = {kind:"discard",winner:1,from:0,deltas:["-8","16","-4","-4"],fan:2,revealedHands:[]};
   expect(render()).toContain("Win · 2 fan");
+  expect(render()).toContain('data-winner="1"');
+  expect(render().match(/data-confetti/g)).toHaveLength(1);
   expect(render()).toContain("Result");
 });
 
