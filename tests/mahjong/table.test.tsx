@@ -201,4 +201,10 @@ test("Mahjong bot seats reuse the existing Big Two avatar without replacing huma
   expect(markup).toContain('<img src="/human-avatar.png"');
   expect(markup).toContain('data-avatar="0"');
   expect(markup.match(/data-avatar=/g)).toHaveLength(1);
+  for (const name of ["Bot Bob","Bot Carol","Bot Dave"]) expect(markup).toContain(name);
+  room.game.hand.seat = 2;
+  room.game.hand.phase = "discard";
+  expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).toContain("Bot Carol · Discard");
+  room.game.result = {kind:"selfDraw",winner:3,from:null,fan:1,deltas:["-1","-1","-1","3"],revealedHands:[]};
+  expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).toMatch(/data-winner="3"><strong>Bot Dave<\/strong>/);
 });
