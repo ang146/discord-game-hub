@@ -21,6 +21,7 @@ export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
 
 export const bigTwoRegistration: GameRegistration<BigTwoSnapshot> = {
   definition: BIG_TWO_GAME_DEFINITION,
+  defaultConfiguration: { botLevel: "easy" },
   configurationError({ botsEnabled, botLevel }) {
     if (botsEnabled !== undefined || (botLevel !== undefined && !isBotLevel(botLevel))) {
       return "Invalid bot setting";

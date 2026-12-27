@@ -14,7 +14,7 @@ const people = ["east","south","west","north","viewer"].map(userId => ({
 const [host, second,,, viewer] = people;
 
 function fixture(random: () => number) {
-  const registration = mahjongTestRegistration(random, 200);
+  const registration = mahjongTestRegistration(random, 200, undefined, true);
   if (!registration.create) throw new Error("Missing runtime factory");
   const create = vi.fn(registration.create);
   const app = new PlatformApplication([{ ...registration, create }]);
@@ -170,7 +170,7 @@ test.each([1,2,3])("%i human seats and fixed vacant bots complete a circle witho
     const index = actions.findIndex(a=>a.kind==="win" || a.kind==="draw" ||
       (a.kind==="discard" && a.tile===33));
     return {runtimeId,revision,handNumber,seat,index:index<0 ? actions.findIndex(a=>a.kind==="pass") : index};
-  }})]);
+  }},true)]);
   app.createRoom({...host,roomName:"mixed"});
   for(const p of people.slice(1,count)) app.joinRoom(p);
   app.joinRoom({...viewer,preference:"SPECTATE"});
@@ -207,4 +207,31 @@ test.each([1,2,3])("%i human seats and fixed vacant bots complete a circle witho
   expect(app.getRoom(host).status).toBe("WAITING");
   app.dispose();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+
+test("house room defaults are authoritative, no setup required, host-only switches reset readiness", () => {
+  const mahjong = mahjongTestRegistration(()=>0.999,200);
+  const app = new PlatformApplication([mahjong, { definition:{gameId:"other",displayName:"Other",minHumanPlayers:1,maxPlayers:4} }]);
+  app.createRoom({...host,roomName:"Defaults",gameId:"mahjong"});
+  app.joinRoom(second);
+  const config = app.getRoom(host).preGameConfiguration;
+  expect(config).toMatchObject({circles:1,flowers:{sevenBypassesMinimum:true},scoring:{minimum:0,cap:8,profile:"house",pairs:"distinctPairs",smallWinds:"fixed10",fourConcealed:true,fullFlowerSet:2},payment:{ladder:"half",discard:"half"},passedWin:"sameTile"});
+  expect(config).not.toHaveProperty("initialDealer");
+  expect(app.sync(host).games.map(game=>game.gameId)).toEqual(["mahjong","other"]);
+  expect(()=>app.updatePreGameConfig({...host,configuration:{...config,initialDealer:0}})).toThrow();
+  expect(()=>app.updatePreGameConfig({...second,configuration:config})).toThrow();
+  expect(()=>app.changeSelectedGame({...second,gameId:"other"})).toThrow();
+  app.setReady({...host,ready:true});
+  app.changeSelectedGame({...host,gameId:"other"});
+  expect(app.getRoom(host).readyUserIds).toEqual([]);
+  expect(app.getRoom(host).preGameConfiguration).toEqual({});
+  app.changeSelectedGame({...host,gameId:"mahjong"});
+  expect(app.getRoom(host).preGameConfiguration).toEqual(config);
+  for(const user of people.slice(2,4))app.joinRoom(user);
+  for(const user of people.slice(0,4))app.setReady({...user,ready:true});
+  vi.advanceTimersByTime(5000);
+  expect(app.getRoom(host).game?.progress.dealer).toBe(3);
+  expect(()=>app.changeSelectedGame({...host,gameId:"other"})).toThrow();
+  app.dispose();
 });

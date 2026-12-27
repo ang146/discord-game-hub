@@ -64,7 +64,6 @@ test.each([
   ["字一色", 10, 10, [27,27,27,28,28,28,31,31,31,32,32,32,33,33]],
   ["大四喜", 13, 15, [27,27,27,28,28,28,29,29,29,30,30,30,31,31]],
   ["十三么", 13, 13, [0,8,9,17,18,26,27,28,29,30,31,32,33,0]],
-  ["清么九", 13, 13, [0,0,0,8,8,8,9,9,9,17,17,17,26,26]],
   ["九子連環", 13, 15, [9,9,9,10,11,12,13,14,15,16,17,17,17,11]],
 ] as const)("%s takes only the highest fixed award", (name, research, house, tiles) => {
   for (const profile of ["research","house"] as const) {
@@ -99,6 +98,9 @@ test("context bonuses distinguish an absent flower set, no flowers, matching gro
   expect(score(flat, { source: "robKong" })?.awards.map(a => a.name)).toEqual(["搶槓","平糊"]);
   expect(score(flat, { last: true })?.awards.map(a => a.name)).toEqual(["河底撈魚","平糊"]);
   expect(score(chicken, { source: "doubleKongDraw" })?.intrinsic).toBe(5);
+  expect(score(chicken, { source: "doubleKongDraw" }, { profile:"house" })?.intrinsic).toBe(6);
+  expect(score(chicken, { source: "kongDraw" }, { profile:"house" })?.intrinsic).toBe(2);
+  expect(score(chicken, { source: "draw", last:true }, {profile:"house"})?.intrinsic).toBe(2);
 });
 
 test("the existing server eligibility hook rejects an incomplete opening hand", () => {
@@ -118,4 +120,19 @@ test("a scored dealer draw through the hand kernel requires an actual winning de
   expect(game.draw(0)).toBe(true);
   expect(game.selfDrawWin(0)).toBe(true);
   expect(game.view(null, 0).phase).toBe("win");
+});
+
+test("confirmed house scoring fixes four concealed pungs at 10, capped separately", () => {
+  const hand = [1,1,1, 9,9,9, 21,21,21, 22,22,22, 6,6];
+  expect(score(hand,{source:"draw",flowers:[34]},{profile:"house",fourConcealed:true,cap:8}))
+    .toMatchObject({intrinsic:10,payable:8,fixed:true,awards:[{name:"四暗刻",fan:10}]});
+  const lastSet = [...hand.slice(1),1];
+  expect(score(lastSet,{}, {profile:"house",fourConcealed:true})?.intrinsic).toBe(3);
+  const melds = [1,10,20,31].map(t=>({kind:"kong" as const,tiles:Array(4).fill(t)}));
+  expect(score([27,27],{melds},{profile:"house",cap:8})).toMatchObject({intrinsic:12,payable:8,fixed:true});
+});
+test("terminal-only category is research-only, not an extra house fan", () => {
+  const hand = [0,0,0,8,8,8,9,9,9,17,17,17,26,26];
+  expect(score(hand)?.intrinsic).toBe(13);
+  expect(score(hand,{},{profile:"house"})?.intrinsic).toBe(3);
 });

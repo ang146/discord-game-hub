@@ -30,21 +30,42 @@ function valid(settings: unknown): settings is MatchSettings {
     (scoring.fullFlowerSet === undefined || scoring.fullFlowerSet === 1 || scoring.fullFlowerSet === 2);
 }
 
+export const HOUSE_ROOM_DEFAULTS = {
+  circles: 1, flowers: { sevenBypassesMinimum: true }, passedWin: "sameTile",
+  scoring: { minimum: 0, cap: 8, profile: "house", pairs: "distinctPairs", smallWinds: "fixed10", fourConcealed: true, fullFlowerSet: 2 },
+  payment: { ladder: "half", discard: "half" },
+} as const;
+
+function validRoomSettings(value: unknown): boolean {
+  if (!record(value, ["circles", "flowers", "passedWin", "scoring", "payment"])) return false;
+  if (!valid({ ...value, initialDealer: 0 })) return false;
+  const s = value as unknown as Omit<MatchSettings, "initialDealer">;
+  return [8,13,18,"unlimited"].some(cap => s.scoring.cap === cap) &&
+    s.passedWin === "sameTile" && s.scoring.profile === "house" &&
+    s.scoring.pairs === "distinctPairs" && s.scoring.smallWinds === "fixed10" &&
+    s.scoring.fourConcealed === true && s.scoring.fullFlowerSet === 2 &&
+    (s.flowers === false || s.flowers.sevenBypassesMinimum === true);
+}
+
 const gameId = MAHJONG_GAME_ID;
 type Settlement = NonNullable<ReturnType<MahjongMatch["settle"]>>;
 type View = ReturnType<MahjongGame["snapshot"]>;
 
 // Internal fixture only. The caller supplies the clock interval and shuffle, never a Room client.
-export function mahjongTestRegistration(random: () => number, intervalMs: number, bots?: { strategy: MahjongStrategy; delayMs: number }): GameRegistration<View> {
+export function mahjongTestRegistration(random: () => number, intervalMs: number, bots?: { strategy: MahjongStrategy; delayMs: number }, legacyTestSettings = false): GameRegistration<View> {
   if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) throw new RangeError("Invalid hand interval");
   if (bots && (!Number.isSafeInteger(bots.delayMs) || bots.delayMs < 1 || bots.delayMs >= 1500)) throw new RangeError("Invalid bot delay");
   const minHumanPlayers = bots ? 1 : 4;
   return {
     definition: { gameId, displayName: "Hong Kong Mahjong", minHumanPlayers, maxPlayers: 4 },
-    requiresConfiguration: true,
-    configurationError: settings => valid(settings) ? undefined : "Invalid Mahjong settings",
+    requiresConfiguration: legacyTestSettings,
+    ...(!legacyTestSettings && { defaultConfiguration: HOUSE_ROOM_DEFAULTS }),
+    configurationError: settings => (legacyTestSettings ? valid(settings) : validRoomSettings(settings)) ? undefined : "Invalid Mahjong settings",
     create(room) {
-      const settings = room.preGameConfiguration;
+      const configuration = room.preGameConfiguration;
+      const settings = legacyTestSettings ? configuration : {
+        ...configuration, initialDealer: seats[Math.floor(random() * seats.length)],
+      };
       if (!valid(settings) || room.seatedMembers.length < minHumanPlayers) throw new Error("Invalid Mahjong start");
       return new MahjongGame(room, settings, random, intervalMs, bots);
     },

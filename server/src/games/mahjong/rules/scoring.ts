@@ -80,7 +80,7 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
     special.push({ name: win.opening, fan: values.opening });
   }
   if (!suits.size) special.push({ name: "字一色", fan: 10 });
-  else if (ends && !honours) special.push({ name: "清么九", fan: 13 });
+  else if (ends && !honours && rules.profile === "research") special.push({ name: "清么九", fan: 13 });
   if (suits.size === 1) {
     common.push(honours ? { name: "混一色", fan: 3 } : { name: "清一色", fan: 7 });
     const start = Math.floor(tile / 9) * 9;
@@ -99,7 +99,10 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
     if (groups && rules.fullFlowerSet) common.push({ name: "一台花", fan: rules.fullFlowerSet * groups });
     if (matching > groups) common.push({ name: "靚花", fan: (matching-groups) * bonusFan.matchingFlower });
   }
-  if (source === "doubleKongDraw") common.push({ name: "槓上槓自摸", fan: 5 });
+  if (source === "doubleKongDraw") {
+    common.push({ name: "槓上槓自摸", fan: 5 });
+    if (rules.profile === "house") common.push({name:"自摸",fan:1});
+  }
   else if (self) {
     common.push({ name: "自摸", fan: 1 });
     if (source === "kongDraw") common.push({ name: "槓上自摸", fan: 1 });
@@ -119,8 +122,9 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
       if (!sets.length) ordinary.push({ name: "平糊", fan: 1 });
       if (sets.length === 4) {
         const concealedFour = rules.fourConcealed && !melds.length && (self || shape.pair === tile);
-        ordinary.push(concealedFour ? { name: "坎坎糊", fan: 8 } : { name: "對對糊", fan: 3 });
-        if (ends && honours && suits.size) ordinary.push({ name: "混么九", fan: 1 });
+        if (concealedFour && rules.profile === "house") limits.push({ name: "四暗刻", fan: 10 });
+        else ordinary.push(concealedFour ? { name: "坎坎糊", fan: 8 } : { name: "對對糊", fan: 3 });
+        if (ends && honours && suits.size && rules.profile === "research") ordinary.push({ name: "混么九", fan: 1 });
       }
       const dragons = sets.filter(t => t >= 31);
       if (dragons.length === 3) ordinary.push({ name: "大三元", fan: 8 });
