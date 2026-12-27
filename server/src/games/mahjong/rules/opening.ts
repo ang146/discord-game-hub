@@ -1,4 +1,5 @@
 import type { Seat } from "./tiles";
+import { clockwiseSide } from "../../../../../shared/games/mahjong/wallGeometry";
 
 export function openingGroups(dealer: Seat) {
   const order = [0,1,2,3].map(offset => ((dealer + offset) % 4) as Seat);
@@ -17,5 +18,5 @@ export function rollWallBreak(dealer: Seat, tiles: number, random: () => number)
   const sum = dice[0] + dice[1];
   const side = (dealer + sum - 1) % 4;
   const stacks = tiles / 8;
-  return {dice, start: (side * stacks + stacks - sum) * 2};
+  return {dice,start:(clockwiseSide(side)*stacks+sum)*2};
 }

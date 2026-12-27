@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import styles from "./MahjongWall.module.css";
+import { physicalWallStackIndex } from "../../../../shared/games/mahjong/wallGeometry";
 
 type Wall = NonNullable<MahjongSnapshot["wall"]>;
 const directions = ["bottom","right","top","left"];
@@ -32,7 +33,7 @@ export function MahjongWall({wall, viewer, serverTime, hk}: {
       const direction = directions[(seat-viewer+4)%4];
       return <div key={seat} className={styles[direction]} data-wall-side={direction}>
         {Array.from({length:stacks},(_,index)=>{
-          const distance = (2*(seat*stacks+index)-wall.start+wall.total)%wall.total;
+          const distance = (((physicalWallStackIndex(seat, direction, index, stacks) * 2 - wall.start + wall.total) % wall.total) + wall.total) % wall.total;
           const height = [distance,distance+1].filter(n=>n>=front && n<wall.total-back).length;
           return <span key={index} data-height={height} data-break={distance===0} />;
         })}
