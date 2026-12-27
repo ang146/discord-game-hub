@@ -73,15 +73,23 @@ Half discard charges the discarder two units and the other losers one each. Full
 
 `MahjongMatch` copies the starting dealer, 1 / 2 / 4 circles, scoring, payment, flowers and passed-win settings at creation. Start each hand explicitly and use the completed hand instance to settle once. Foreign, unfinished and previously settled hands cannot change scores. Only the selected winner's server score counts. The hand kernel identifies the dealer's opening self-draw and first discard before calls. No 人糊 timing is inferred.
 
-The initial seat is the reference for each circle. The dealer repeats on their own win. All other wins and exhausted draws pass the deal. On the last dealer's pass, advance the circle wind or finish the match. Point changes and running totals are server-only integers (`bigint`). A later socket adapter will need a lossless wire representation. No persistence, liability, automatic restart or lobby registration.
+The initial seat is the reference for each circle. The dealer repeats on their own win. All other wins and exhausted draws pass the deal. On the last dealer's pass, advance the circle wind or finish the match. Point changes and running totals are server-only integers (`bigint`). The test transport encodes totals and deltas as decimal strings. No persistence, liability, automatic restart or lobby registration.
 
 ## Phase 08a · Internal Room adapter
 
 Only tests compose `mahjongTestRegistration`. It requires four seated humans and an explicit complete configuration. The registration opts into requiring settings before ready. Host updates use the existing validator. Registrations with defaults retain their existing behaviour. The runtime copies settings at creation and reads authoritative seats from Room. No bot, production registration, socket event or UI.
 
-Each command carries runtime ID, hand number, revision and action. The server supplies identity and time. Partial claim replies keep the window revision stable so other seats can still reply. The kernel rejects duplicate replies. Only the owner receives concealed tiles and claim options. Spectator sharing is deferred. Public results omit concealed decompositions and expose virtual totals and deltas as decimal strings.
+Each command carries runtime ID, hand number, revision and action. The server supplies identity and time. Partial claim replies keep the window revision stable so other seats can still reply. The kernel rejects duplicate replies. Only the owner receives their private draw and claim options. See phase 09 for separate spectator sharing. Public results omit concealed decompositions and expose virtual totals and deltas as decimal strings.
 
 Test fixtures inject the shuffle and result interval. Application deadlines resolve claims, advance to the next hand and return the Room to waiting after the interval. Seats remain locked between hands. Losing a seated member ends this four-human fixture, while a temporary disconnect retains the seat. This does not decide production takeover, interval, auto-draw or final result UX. Phase 07 bot work remains deferred.
+
+## Phase 09 · Authenticated test transport
+
+Only the loopback test opts into the Mahjong socket handler and four-human registration. Production still registers Big Two alone. The dedicated client and shared contract use `v2:mahjong:action`. The event determines game ID. The authenticated connection determines guild and actor. Exact request fields are room ID, runtime ID, hand number, revision and action. The server checks current membership, turn and legal options. A pending claim accepts one reply per eligible seat without exposing the choice to others.
+
+Spectator sharing defaults off. At each projection the runtime checks the current spectator role and each current seat owner's platform preference. Only consenting concealed hands appear in the separate shared list, never private options, concealed kong faces, wall order or claim replies. Sharing ends at settlement. Revocation refreshes connected viewers. A reconnect receives the current projection.
+
+The existing guild-scoped 60-second reservation starts after the last connection closes. Reconnecting preserves the seat, hand and current turn. Live claim deadlines continue. Explicit seated leave or expiry ends this internal four-human runtime. Bot takeover, mixed rosters, UI and live Discord acceptance remain pending.
 
 ## Delivery boundaries
 
@@ -110,7 +118,7 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | 07 | `feat/mahjong-bot` | Bot takes legal actions, evaluates own hand/public information only; discard, calls, win policy, full-match simulation and latency evidence. No unlicensed model weights. |
 | 08a | Internal Room runtime | Four-human test registration and application-boundary tests. No production composition. |
 | 08b | `feat/mahjong-room-runtime` | Register game in modular platform after core ready, game definition, host pregame rule selection, bots fill seats, match/hand lifecycle; test runtime and room boundaries. |
-| 09 | `feat/mahjong-realtime-privacy` | Typed socket commands and private snapshots, reconnect/takeover/spectator permissions, stale-action rejection, multi-client tests. |
+| 09 | `feat/mahjong-realtime-privacy` | Internal authenticated socket route, reconnect and per-recipient privacy verified on loopback. No production enablement. |
 | 10 | `feat/mahjong-table-ui` | Render four-player board, hand, wall counts, discarded tiles, melds, flowers; desktop/mobile landscape readable. Shared platform avatar and controls retained. |
 | 11 | `feat/mahjong-actions-and-settings` | Draw/discard/chow/pung/kong/win/pass choices and 1.5s indicators; personal auto/manual draw, locale, audio/voice/global interaction reuse, config and result views. Split if needed into separately reviewable branches. |
 | 12 | `test/mahjong-acceptance` | Test authentic Discord sessions (2-3 humans + bots, reconnect, spectator privacy, scoring and match completion), mobile layout, bot latency and Big Two regression; surface remaining issues and acceptance. |

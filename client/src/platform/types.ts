@@ -23,7 +23,7 @@ export type V2RoomSeatSnapshot = Readonly<{
   userId: string | null;
 }>;
 
-export type V2RoomSnapshot = Readonly<{
+export type V2RoomSnapshot<View = BigTwoSnapshot> = Readonly<{
   spectatorSharing?: boolean;
   roomId: string;
   name: string;
@@ -40,7 +40,7 @@ export type V2RoomSnapshot = Readonly<{
   activeGameGameId: string | null;
   startsAt?: number | null;
   serverTime?: number;
-  game?: BigTwoSnapshot;
+  game?: View;
 }>;
 
 export type V2RoomSummarySnapshot = Readonly<{
@@ -62,9 +62,9 @@ export type V2LobbySnapshot = Readonly<{
   rooms: readonly V2RoomSummarySnapshot[];
 }>;
 
-export type V2LeaveRoomResult = Readonly<{
+export type V2LeaveRoomResult<View = BigTwoSnapshot> = Readonly<{
   roomRemoved: boolean;
-  room: V2RoomSnapshot | null;
+  room: V2RoomSnapshot<View> | null;
 }>;
 
 export type V2TransportErrorCode =
