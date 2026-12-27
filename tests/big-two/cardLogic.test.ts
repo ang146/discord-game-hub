@@ -121,6 +121,15 @@ describe("combination comparison", () => {
     expect(compareCombo(parsed(cards("7♠", "8♠", "9♠", "10♠", "J♠")), parsed(cards("6♥", "7♥", "8♥", "9♥", "10♥")))).toBeGreaterThan(0);
   });
 
+  test("flush compares highest rank before suit, then suit when ranks tie", () => {
+    const flush=(rank:Rank,suit:Suit)=>parsed(["3","5","8","J",rank].map(r=>({rank:r as Rank,suit})));
+    const diamond= "♦" as Suit, club="♣" as Suit, heart="♥" as Suit, spade="♠" as Suit;
+    expect(compareCombo(flush("A",diamond),flush("K",spade))).toBeGreaterThan(0);
+    expect(compareCombo(flush("A",heart),flush("A",club))).toBeGreaterThan(0);
+    expect(compareCombo(flush("A",spade),flush("A",heart))).toBeGreaterThan(0);
+    expect(compareCombo(flush("K",spade),flush("A",diamond))).toBeLessThan(0);
+  });
+
   test("characterizes the current house-rule flush comparison as highest-card-only", () => {
     const first = parsed(cards("3♥", "5♥", "8♥", "J♥", "A♥"));
     const second = parsed(cards("4♥", "6♥", "9♥", "Q♥", "A♥"));
