@@ -4,6 +4,7 @@ import { MahjongSettings } from "../../client/src/games/mahjong/MahjongSettings"
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import { displayHand } from "../../client/src/games/mahjong/handDisplay";
 import { MahjongTable } from "../../client/src/games/mahjong/MahjongTable";
 import { SpeakingUsers } from "../../client/src/platform/useVoiceState";
 import { EggTargets } from "../../client/src/platform/eggThrows";
@@ -105,4 +106,22 @@ test("HK action names and tile labels follow the platform locale", () => {
       <MahjongTable room={room} userId="0" send={async()=>{}}/>
     </LocaleContext.Provider>);
   for (const label of ["香港麻雀","東莊","東圈","打牌","自摸","一萬"]) expect(view).toContain(label);
+});
+
+test("sort characters, bamboo, dots, honours ascending, then exactly one drawn duplicate", () => {
+  const tiles = [33,17,26,27,9,0,18,4,31,28,32,30,29,0];
+  const display = displayHand(tiles, 13);
+  expect(display.map(x=>x.tile)).toEqual([0,4,18,26,9,17,27,28,29,30,31,32,33,0]);
+  expect(display.filter(x=>x.drawn)).toEqual([{tile:0,drawn:true}]);
+  expect(displayHand(tiles.slice(1),null).map(x=>x.tile)).toEqual([0,0,4,18,26,9,17,27,28,29,30,31,32]);
+  expect(tiles[0]).toBe(33);
+  const room = tableRoom();
+  room.game.hand.concealed = tiles;
+  room.game.hand.drawnTileIndex = 13;
+  room.game.actions = [{kind:"discard",tile:0}];
+  const markup = renderToStaticMarkup(<MahjongTable room={room} userId="0" send={async()=>{}}/>);
+  const bottom = markup.split('data-position="bottom"')[1].split('</section>')[0];
+  expect([...bottom.matchAll(/data-drawn="(true|false)" data-tile="(\d+)"/g)].map(m=>[m[1],Number(m[2])]))
+    .toEqual(display.map(item=>[String(item.drawn),item.tile]));
+  expect(bottom.match(/<button[^>]+class="[^"]*discard/g)).toHaveLength(2);
 });

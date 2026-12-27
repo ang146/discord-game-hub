@@ -116,6 +116,14 @@ export class MahjongHand {
 
   view(viewer: Seat | null, now: number) {
     const state = this.state;
+    // Every actual draw is appended by receive(). Claims without a replacement
+    // have drawn=null; a pending added kong still reserves its original draw.
+    // Index (rather than tile value) distinguishes duplicate physical tiles.
+    const hasDraw = viewer !== null && (
+      (state.phase === "discard" && state.seat === viewer && state.drawn !== null) ||
+      (state.phase === "claims" && state.from === viewer && !!state.upgrade) ||
+      (state.phase === "win" && state.seat === viewer && state.from === viewer && !state.flowerScore)
+    );
     return {
       phase: state.phase,
       seat: "seat" in state ? state.seat : null,
@@ -130,6 +138,7 @@ export class MahjongHand {
       robbing: state.phase === "claims" && state.upgrade ? { from: state.from, tile: state.tile } : null,
       robbed: state.phase === "win" && state.robbed ? { from: state.from, tile: state.tile } : null,
       concealed: viewer === null ? [] : [...this.hands[viewer]],
+      drawnTileIndex: viewer !== null && hasDraw ? this.hands[viewer].length - 1 : null,
       deadline: this.deadline,
       options: state.phase === "claims" && viewer !== null ? state.window.options(viewer, now) : [],
     };

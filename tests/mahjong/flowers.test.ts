@@ -39,6 +39,8 @@ test("ordinary front draw replaces multiple flowers and passes dealer-relative f
     }, rules);
   game.draw(2);
   expect(game.view(2, 0).concealed.at(-1)).toBe(23);
+  expect(game.view(2, 0).drawnTileIndex).toBe(13);
+  expect(game.view(3, 0).drawnTileIndex).toBeNull();
   expect(game.selfDrawWin(2)).toBe(false);
   expect(game.discard(2, 34, 0)).toBe(false);
   game.discard(2, 23, 0);

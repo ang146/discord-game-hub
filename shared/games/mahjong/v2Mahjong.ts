@@ -35,6 +35,8 @@ export type MahjongSnapshot = {
     robbing: KongTile | null;
     robbed: KongTile | null;
     concealed: number[];
+    // Private index in concealed, not a tile ID; null when no separate draw.
+    drawnTileIndex: number | null;
     deadline: number | null;
     options: Claim[];
   };
