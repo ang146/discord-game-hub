@@ -176,3 +176,5 @@ Branch each independent gameplay task from `mahjong-dev`, test, commit, and merg
 
 ### Physical draw direction
 The gameplay turn order remains +1 (counterclockwise). The physical wall uses clockwise canonical side index (4-seat)%4. Dice select logical seat (dealer+sum-1)%4 and the break starts after counting sum two-tile stacks clockwise from that owner's right edge. The Wall's rotated front advances clockwise and replacements consume the opposite tail; both 136/144 tile sizes preserve ownership and count. The renderer shares canonical stack index geometry, reversing bottom and left DOM order only for viewer-relative orientation. The same canonical geometry locates each flight origin.
+
+When a physical table continues to another hand, the server keeps the settled hand through a 650 ms collection phase. Clients fade and shrink the previous tiles using the shared deadline. The next wall and dice appear only after collection finishes. Reduced-motion mode hides the previous tiles at collection start.

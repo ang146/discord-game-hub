@@ -2,7 +2,7 @@ import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { MahjongAction, MahjongRequest, MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_COLLECTION_MS, type MahjongAction, type MahjongRequest, type MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { zhHK } from "../../shared/i18n/messages";
 import { V2Avatar } from "../../platform/V2Avatar";
 import type { V2RoomSnapshot } from "../../platform/types";
@@ -102,7 +102,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
     ? game.actions : [];
   const buttons = actions.filter(action => action.kind !== "discard");
   const deadline = actions.length ? hand.deadline : null;
-  const [offset] = useState(() => (room.serverTime ?? Date.now()) - Date.now());
+  const [offset] = useState(() => (room.serverTime ?? 0) - Date.now());
   const [now, setNow] = useState(Date.now);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -151,7 +151,12 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const winnerName = members.find(member => member.userId === winnerId)?.displayName ??
     (winner == null ? "" : (hk ? "電腦 " : "Bot ") + (winner+1));
   const winMethod = result?.kind === "selfDraw" ? labels.selfDraw : labels.win;
-  const status = result ? (winner == null ? (hk ? "流局" : "Drawn") : labels.win + " · " + result.fan + (hk ? " 番" : " fan"))
+  const collectingUntil = game.collectingUntil;
+  const collecting = collectingUntil != null;
+  const collectElapsed = collectingUntil != null && room.serverTime != null
+    ? Math.max(0, MAHJONG_COLLECTION_MS - (collectingUntil - room.serverTime))
+    : 0;
+  const status = collecting ? (hk ? "收牌" : "Clearing tiles") : result ? (winner == null ? (hk ? "流局" : "Drawn") : labels.win + " · " + result.fan + (hk ? " 番" : " fan"))
     : hand.robbing ? (hk ? "搶槓" : "Rob kong") : hand.phase === "claims" ? (hk ? "等候回應" : "Claims")
     : hand.phase === "seven" ? (hk ? "七花" : "7 flowers") : hand.phase === "draw" ? labels.draw : labels.discard;
   const wind = progress.roundWind ?? 0;
@@ -159,7 +164,8 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
     : hk ? winds[wind] + "圈" : ["East","South","West","North"][wind] + " round";
 
   return <>
-    <div className={styles.board} aria-label={gameTitle}>
+    <div className={styles.board} aria-label={gameTitle} data-collecting={collecting}
+      style={collecting ? {"--collect-offset": `-${collectElapsed}ms`} as React.CSSProperties : undefined}>
       <div className={styles.tabletop} aria-hidden="true"><span className={styles.felt}/></div>
       {game.wall && <MahjongWall key={game.handNumber} wall={game.wall} viewer={Math.max(0,own)} serverTime={room.serverTime} hk={hk}
         previousRef={previousWall} runtimeId={game.runtimeId} handNumber={game.handNumber}
@@ -170,8 +176,8 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         {own >= 0 && dealer !== null && <span>{hk ? "座風 " : "Seat wind: "}{(hk ? [...winds] : ["East","South","West","North"])[(own-dealer+4)%4]}</span>}
       </footer>
       <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>
-        {winner == null && <><span>{stage}</span><strong>{hand.remaining}</strong><span>{status}</span></>}
-        {winner != null && <div className={styles.winnerNotice} data-winner={winner}>
+        {(collecting || winner == null) && <><span>{stage}</span><strong>{hand.remaining}</strong><span>{status}</span></>}
+        {!collecting && winner != null && <div className={styles.winnerNotice} data-winner={winner}>
           <strong>{winnerName}</strong><span>{winMethod} · {result?.fan}{hk ? " 番" : " fan"}</span>
         </div>}
         {hand.robbing && <Tile id={hand.robbing.tile} />}
@@ -217,7 +223,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         const flowers = reveal?.flowers ?? hand.flowers[seat];
         return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat} data-settled={!!reveal}>
           <div className={styles.player} data-active={active === seat}>
-            {winner === seat && <span className={styles.confetti} data-confetti aria-hidden="true">
+            {!collecting && winner === seat && <span className={styles.confetti} data-confetti aria-hidden="true">
               {Array.from({length:10}, (_, i) => <i key={i} style={{
                 transform: `rotate(${i*36}deg)`, color: ["#ffd166","#fc8a8e","#8cf3cc","#fff1cd"][i%4],
               }}/>)}

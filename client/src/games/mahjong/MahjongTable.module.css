@@ -378,3 +378,15 @@ button.avatar { cursor: pointer; }
   to { opacity: 0; transform: translateY(-4em) rotate(110deg); }
 }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none !important; } }
+
+.board[data-collecting="true"] :is(.rack, .exposed, .river, [data-wall-side]) {
+  animation: mahjong-collect 650ms ease-in both;
+  animation-delay: var(--collect-offset, 0ms);
+}
+@keyframes mahjong-collect {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: .64; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board[data-collecting="true"] :is(.rack, .exposed, .river, [data-wall-side]) { animation: none; visibility: hidden; }
+}
