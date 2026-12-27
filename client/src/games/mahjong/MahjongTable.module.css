@@ -322,14 +322,14 @@ button.avatar { cursor: pointer; }
   .hub { font-size: 9px; }
 }
 .guidance { display: none; }
-@media (aspect-ratio < 4/3), (width < 480px), (height < 280px) {
+@media (aspect-ratio < 1/1), (width < 480px), (height < 280px) {
   .board { display: none; }
   .guidance { position: absolute; inset: 25% 5%; display: grid; place-content: center; text-align: center; }
 }
-@media (orientation: portrait) {
+@media (aspect-ratio < 1/1) {
   .guidance strong { display: none; }
 }
-@media (orientation: landscape) {
+@media (aspect-ratio >= 1/1) {
   .guidance b { display: none; }
 }
 

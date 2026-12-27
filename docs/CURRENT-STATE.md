@@ -6,7 +6,7 @@ Date 2026-12-26. Dev feature baseline `bd2f9ab`. 339 tests passing. Commands `np
 
 ## Implemented
 
-Big Two remains the default registered game; Hong Kong Mahjong is registered when enabled in the development Activity. Tech stack: Node/TypeScript, React and Socket.IO, with in-memory state. Architecture: server-authoritative guild Lobby -> Room -> Game Runtime. The Room owns the host, seats, spectators, ready state and five-second pre-game countdown. Reconnect reservations last 60 seconds. Spectator hand sharing is per-player, opt-in and private by default. UI supports local en/zh-HK, mobile landscape, minimum desktop 4:3, shared avatars, audio controls, and baseline egg throw.
+Big Two remains the default registered game; Hong Kong Mahjong is registered when enabled in the development Activity. Tech stack: Node/TypeScript, React and Socket.IO, with in-memory state. Architecture: server-authoritative guild Lobby -> Room -> Game Runtime. The Room owns the host, seats, spectators, ready state and five-second pre-game countdown. Reconnect reservations last 60 seconds. Spectator hand sharing is per-player, opt-in and private by default. UI supports local en/zh-HK, mobile landscape, minimum desktop 1:1, shared avatars, audio controls, and baseline egg throw.
 
 ## Remaining work
 
