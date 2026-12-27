@@ -106,6 +106,15 @@ describe("V2 Room shell", () => {
     expect(html).not.toContain("Take Seat");
   });
 
+  test("renders the Mahjong emoji only for Mahjong rooms", () => {
+    const room = createRoom();
+    for (const t of [en, zhHK]) {
+      expect(renderRoom(room, "host", t)).toContain(">♠</span>");
+      const mahjong = { ...room, selectedGame: { ...room.selectedGame, gameId: "mahjong" } };
+      expect(renderRoom(mahjong, "host", t)).toContain(">🀄</span>");
+    }
+  });
+
   test("the shared table only displays an active server countdown", () => {
     for (const t of [en, zhHK]) {
       const room = createRoom();
