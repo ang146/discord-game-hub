@@ -6,7 +6,7 @@ import { V2Avatar } from "./V2Avatar";
 import { AudioControls } from "./audio/AudioControls";
 import { BOT_LEVELS, type BigTwoAction } from "../../../shared/games/big-two/v2BigTwo";
 import { isBotLevel, type BotLevel } from "../../../shared/platform/types";
-import { Countdown, V2BigTwo } from "../games/big-two/V2BigTwo";
+import { V2BigTwo } from "../games/big-two/V2BigTwo";
 import { BigTwoViewport } from "../games/big-two/BigTwoViewport";
 import type { OrientationClient } from "../games/big-two/bigTwoOrientation";
 import { SpeakingUsers, useRoomVoice, type VoiceSource } from "./useVoiceState";
@@ -291,11 +291,6 @@ function RoomContent({
           <aside className={styles.roomSidePanel}>
             {spectators}
 
-            <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
-              {room.startsAt ? (
-                <>{t.starting} <Countdown key={room.serverTime} deadline={room.startsAt} serverTime={room.serverTime} /></>
-              ) : t.waitingReady}
-            </div>
             {!currentMember && (
               <p className={styles.mutedText}>{t.missingMember}</p>
             )}

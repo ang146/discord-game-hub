@@ -64,20 +64,21 @@ function createRoom(spectatorUserId?: string): V2RoomSnapshot {
 }
 
 function renderRoom(room: V2RoomSnapshot, userId: string, t = en, sdk?: DiscordSDKMock): string {
-  const view = createElement(V2RoomView, {
+  const common = {
     sdk,
-    room,
     userId,
     isBusy: false,
-    onPlay: vi.fn(async () => undefined),
-    onSetBotLevel: vi.fn(async () => undefined),
     onLeave: vi.fn(async () => undefined),
     onTakeSeat: vi.fn(async () => undefined),
     onBecomeSpectator: vi.fn(async () => undefined),
     onSetReady: vi.fn(async () => undefined),
     onSetSpectatorSharing: vi.fn(async () => undefined),
     onTransferHost: vi.fn(async () => undefined),
-  });
+  };
+  const view = room.selectedGame.gameId === "mahjong"
+    ? createElement(V2RoomView, { ...common, room: { ...room, game: undefined }, mahjong: true,
+        mahjongClient: { mahjong: vi.fn(), updatePreGameConfig: vi.fn() } })
+    : createElement(V2RoomView, { ...common, room, onPlay: vi.fn(), onSetBotLevel: vi.fn() });
   return renderToStaticMarkup(createElement(LocaleContext.Provider,
     { value: { t, preference: "auto", change: vi.fn() } }, view));
 }
@@ -103,6 +104,21 @@ describe("V2 Room shell", () => {
     expect(html).toContain("遊戲規則");
     expect(html).toContain("5 秒");
     expect(html).not.toContain("Take Seat");
+  });
+
+  test("the shared table only displays an active server countdown", () => {
+    for (const t of [en, zhHK]) {
+      const room = createRoom();
+      for (const gameId of ["big-two", "mahjong"]) {
+        const preview = { ...room, selectedGame: { ...room.selectedGame, gameId } };
+        const started = renderRoom({ ...preview, startsAt: 6000, serverTime: 1000 }, "host", t);
+        expect(started).toContain(t.seconds(5));
+        expect(started).not.toContain(t.waitingReady);
+        const cancelled = renderRoom({ ...preview, startsAt: undefined }, "host", t);
+        expect(cancelled).not.toContain(t.seconds(5));
+        expect(cancelled).not.toContain(t.waitingReady);
+      }
+    }
   });
 
   test("room settings and game rules live outside personal preferences", () => {

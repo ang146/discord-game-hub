@@ -1,5 +1,5 @@
 import { V2Avatar } from "./V2Avatar";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
 import { useMessages } from "../shared/i18n/locale";
 import styles from "./V2Platform.module.css";
@@ -15,12 +15,27 @@ type Props = Readonly<{
 
 const SEAT_POSITIONS = ["seatSouth", "seatWest", "seatNorth", "seatEast"] as const;
 
+function RoomStartCountdown({ deadline, serverTime }: { deadline: number; serverTime?: number }) {
+  const t = useMessages();
+  const [started] = useState(Date.now);
+  const [now, setNow] = useState(started);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 50);
+    return () => window.clearInterval(timer);
+  }, []);
+  const seconds = Math.ceil((deadline - (serverTime ?? started) - (now - started)) / 1000);
+  return seconds > 0 && <div className={styles.roomStartCountdown} role="status">
+    <span key={seconds}>{t.seconds(seconds)}</span>
+  </div>;
+}
+
 export function V2RoomPreview({ title, room, currentUserId, currentSeatActions, onChooseSeat, isBusy }: Props) {
   const t = useMessages();
   return (
     <section className={styles.previewSection} aria-label={t.tableSeats}>
       <div className={styles.tableGlow} />
       <div className={styles.tableSurface}>
+        {room.startsAt != null && <RoomStartCountdown key={room.startsAt} deadline={room.startsAt} serverTime={room.serverTime} />}
         <span className={styles.tableSuit} aria-hidden="true">{title ? "中" : "♠"}</span>
         <strong>{title ?? t.game}</strong>
         <small>{t.waitingTable(room.selectedGame.maxPlayers)}</small>
