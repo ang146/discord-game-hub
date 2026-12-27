@@ -12,8 +12,11 @@
   --felt-bottom: 84;
   --felt-near: 3.5;
   --felt-far: 15;
-  --river-side-width: 12.2vw;
-  --river-hub-height: 8.5vh;
+  --river-left-end: 44.5%;
+  --river-right-start: 55.5%;
+  --river-top-end: 43%;
+  --river-bottom-start: 57%;
+  --river-gap: clamp(4px, .65vh, 7px);
   /* One edge angle for the felt, hands, exposed tiles and wall. */
   --edge-angle: atan2(calc((var(--felt-far) - var(--felt-near)) * 1cqw), calc((var(--felt-bottom) - var(--felt-top)) * 1cqh));
 }
@@ -219,6 +222,7 @@ button.avatar { cursor: pointer; }
 }
 
 .river {
+  box-sizing: border-box;
   font-size: min(2.6vh, 1.6vw);
   outline: 1px solid rgba(232, 205, 153, .48);
   border-radius: .25em;
@@ -239,10 +243,10 @@ button.avatar { cursor: pointer; }
   height: max-content;
   gap: .26em .13em;
 }
-.top .river { left: 46%; top: 31.5%; width: 22.7%; height: 11.5%; }
-.bottom .river { left: 31.5%; top: 57%; width: 22.5%; height: 11.8%; }
-.left .river { left: 31.5%; top: 31.5%; width: 13%; height: 23.5%; }
-.right .river { left: 55.5%; top: 43%; width: 13.2%; height: 25.8%; }
+.top .river { left: 46%; top: 31.5%; width: 22.7%; height: calc(var(--river-top-end) - 31.5%); }
+.bottom .river { left: 31.5%; top: var(--river-bottom-start); width: 22.5%; height: 11.8%; }
+.left .river { left: 31.5%; top: 31.5%; width: calc(var(--river-left-end) - 31.5%); height: 23.5%; }
+.right .river { left: var(--river-right-start); top: calc(var(--river-top-end) + var(--river-gap)); width: 13.2%; height: calc(68.8% - var(--river-top-end) - var(--river-gap)); }
 .river[data-river-overflow="true"] { overflow-y: auto; }
 .river .tile {
   height: 1.24em;
@@ -251,11 +255,16 @@ button.avatar { cursor: pointer; }
 }
 .river [data-latest="true"] .tile { outline: .10em solid #ffce60; }
 .hub {
-  inset: 50% auto auto 50%;
+  /* The hub occupies the fixed central opening, independently of turn text. */
+  inset: calc(var(--river-top-end) + var(--river-gap))
+    calc(100% - var(--river-right-start) + var(--river-gap))
+    calc(100% - var(--river-bottom-start) + var(--river-gap))
+    calc(var(--river-left-end) + var(--river-gap));
+  box-sizing: border-box;
+  transform: none;
   flex-direction: column;
   min-width: 0;
-  max-width: 11vw;
-  height: 8.5vh;
+  min-height: 0;
   padding: 0 .45em;
   border-radius: 1.8vh;
   text-align: center;
@@ -266,7 +275,14 @@ button.avatar { cursor: pointer; }
 }
 .turnStatus { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub strong { font-size: 3.4vh; font-variant-numeric: tabular-nums; color: white; }
-.hub .tile { position: absolute; left: 103%; font-size: min(3.1vh,2.1vw); }
+.hub:has(> .tile) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: repeat(3, min-content);
+  align-content: center;
+  column-gap: .15em;
+}
+.hub .tile { grid-column: 2; grid-row: 1 / 4; font-size: min(3.1vh,2.1vw); }
 @media (width < 760px), (height < 420px) {
   .player { gap: .35em; padding: .32em .4em; }
   .player strong, .player div span { max-width: 6.5vw; }
@@ -283,13 +299,9 @@ button.avatar { cursor: pointer; }
 }
 
 .bottom .exposed[data-many="true"] { --size: min(2.25vw,2.9vh); }
-@media (min-width: 1000px) {
-  .board { --river-side-width: 14.5vw; }
-}
 @media (height < 360px) {
-  .board { --river-hub-height: max(8.5vh, 45px); }
   .top .player { font-size: 9px; }
-  .hub { font-size: 9px; min-height: 45px; }
+  .hub { font-size: 9px; }
 }
 .guidance { display: none; }
 @media (aspect-ratio < 4/3), (width < 480px), (height < 280px) {
@@ -363,7 +375,9 @@ button.avatar { cursor: pointer; }
   box-shadow: none;
 }
 .winnerNotice {
-  min-width: max-content;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   display: grid;
   gap: .15em;
   padding: .4em .65em;
@@ -374,6 +388,7 @@ button.avatar { cursor: pointer; }
   z-index: 3;
 }
 .hub .winnerNotice strong { font-size: 1em; }
+.winnerNotice strong, .winnerNotice span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .confetti {
   pointer-events: none;
   position: absolute;
