@@ -1,3 +1,4 @@
+import { botSeatName } from "../../../../shared/platform/botSeatNames";
 import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
@@ -175,9 +176,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const active = result ? result.winner : hand.robbing?.from ?? (hand.phase === "claims" ? hand.river.at(-1)?.seat : hand.seat);
   const dealer = progress.dealer;
   const winner = result?.winner;
-  const winnerId = winner == null ? undefined : seats[winner]?.userId;
-  const winnerName = members.find(member => member.userId === winnerId)?.displayName ??
-    (winner == null ? "" : (hk ? "電腦 " : "Bot ") + (winner+1));
+  const seatName = (seat: number) => members.find(member => member.userId === seats[seat]?.userId)?.displayName ??
+    (game.botSeats?.includes(seat) ? botSeatName(seat) : (hk ? "座位 " : "Seat ") + (seat + 1));
+  const winnerName = winner == null ? "" : seatName(winner);
   const winMethod = result?.kind === "selfDraw" ? labels.selfDraw : labels.win;
   const collectingUntil = game.collectingUntil;
   const collecting = collectingUntil != null;
@@ -188,9 +189,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
     : hand.robbing ? (hk ? "搶槓" : "Rob kong") : hand.phase === "claims" ? (hk ? "等候回應" : "Claims")
     : hand.phase === "seven" ? (hk ? "七花" : "7 flowers") : hand.phase === "draw" ? labels.draw : labels.discard;
   const turnSeat = !result && !collecting && hand.phase === "discard" ? hand.seat : null;
-  const turnId = turnSeat == null ? undefined : seats[turnSeat]?.userId;
-  const turnName = turnSeat == null ? null : members.find(member => member.userId === turnId)?.displayName ??
-    ((game.botSeats?.includes(turnSeat) ? (hk ? "電腦 " : "Bot ") : (hk ? "座位 " : "Seat ")) + (turnSeat + 1));
+  const turnName = turnSeat == null ? null : seatName(turnSeat);
   const wind = progress.roundWind ?? 0;
   const stage = progress.finished ? (hk ? "完場" : "Final") : result ? (hk ? "結算" : "Result")
     : hk ? winds[wind] + "圈" : ["East","South","West","North"][wind] + " round";
@@ -216,7 +215,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
       </div>
       {seats.map(({ userId: id }, seat) => {
         const member = members.find(m => m.userId === id) ?? (game.botSeats?.includes(seat)
-            ? {displayName:(hk ? "電腦 " : "Bot ") + (seat+1),userId:undefined,avatarUrl:"/bot.png",disconnected:false}
+            ? {displayName:botSeatName(seat),userId:undefined,avatarUrl:"/bot.png",disconnected:false}
             : undefined);
         if (!member) return null;
         const direction = directions[(seat-Math.max(0,own)+4)%4];
