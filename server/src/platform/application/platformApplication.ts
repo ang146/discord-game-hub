@@ -66,6 +66,7 @@ export type GameRoom = Pick<Room,
 export type GameRegistration<View> = Readonly<{
   definition: GameDefinition;
   requiresConfiguration?: boolean;
+  defaultConfiguration?: JsonObject;
   configurationError?: (configuration: JsonObject) => string | undefined;
   create?: (room: GameRoom) => GameRuntime<View>;
 }>;
@@ -102,7 +103,7 @@ export class PlatformApplication<View = unknown> {
   sync({ guildId, userId }: { guildId: string; userId: string }) {
     const lobby = this.lobbiesByGuildId.get(guildId);
     const room = lobby && this.findMemberRoom(lobby, userId);
-    return { lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers) : null };
+    return { games: [...this.gamesById.values()].map(game => game.definition), lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers) : null };
   }
 
   setSpectatorSharing(command: RoomMemberCommand & { enabled: boolean }): RoomSnapshot<View> {
@@ -208,13 +209,15 @@ export class PlatformApplication<View = unknown> {
       );
     }
 
-    const selectedGame = this.resolveGame(command.gameId ?? this.defaultGameId).definition;
+    const registration = this.resolveGame(command.gameId ?? this.defaultGameId);
+    const selectedGame = registration.definition;
     const room = lobby.createRoom({
       roomId: command.roomId,
       name: command.roomName,
       creator: toMemberIdentity(command),
       selectedGame,
     });
+    if (registration.defaultConfiguration) room.updatePreGameConfiguration(command.userId, cloneJsonObject(registration.defaultConfiguration));
     return this.changed(command.guildId, room, command.userId);
   }
 
@@ -332,9 +335,9 @@ export class PlatformApplication<View = unknown> {
     const room = this.requireRoom(command.guildId, command.roomId);
     this.requireHost(room, command.userId);
     if (room.activeGame) throw new PlatformApplicationError("INVALID_OPERATION", "Game in progress");
-    const game = this.resolveGame(command.gameId).definition;
-
-    room.selectGame(command.userId, game);
+    const registration = this.resolveGame(command.gameId);
+    room.selectGame(command.userId, registration.definition);
+    if (registration.defaultConfiguration) room.updatePreGameConfiguration(command.userId, cloneJsonObject(registration.defaultConfiguration));
     return this.changed(command.guildId, room, command.userId);
   }
 

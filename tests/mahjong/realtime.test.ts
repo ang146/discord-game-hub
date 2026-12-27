@@ -30,7 +30,7 @@ async function fixture() {
   const sessions = new V2SessionStore();
   const random = shuffle(fixed,false);
   let left = 135;
-  const app = new PlatformApplication([mahjongTestRegistration(() => left-- > 0 ? random() : 0.999, 1000)]);
+  const app = new PlatformApplication([mahjongTestRegistration(() => left-- > 0 ? random() : 0.999, 1000, undefined, true)]);
   const presence = new PlayerPresenceManager(60_000, (id,state) => app.presenceChanged(id,state));
   registerV2SocketSessionAuthentication(server,sessions);
   registerV2SocketAdapter(server,app,{ presence, resolveTrustedContext:resolveV2SocketContext, enableMahjong:true });
@@ -156,7 +156,7 @@ test("private Mahjong over authenticated loopback sockets, reconnect, parallel c
 
 test("60-second reservation resets on reconnect and expiry ends the four-human fixture", () => {
   vi.useFakeTimers();
-  const app = new PlatformApplication([mahjongTestRegistration(() => 0.999,1000)]);
+  const app = new PlatformApplication([mahjongTestRegistration(() => 0.999,1000, undefined, true)]);
   const presence = new PlayerPresenceManager(60_000,(id,state) => app.presenceChanged(id,state));
   try {
     const players = ["a","b","c","d"].map(userId => ({
