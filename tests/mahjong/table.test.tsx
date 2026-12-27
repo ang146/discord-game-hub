@@ -85,14 +85,16 @@ test("only an authorized viewer gets buttons for issued actions, with distinct c
   expect(render("0").match(/disabled=""/g)).toHaveLength(5);
 });
 
-test("internal host must choose settings explicitly and active tables cannot submit", () => {
+test("room defaults are visible as radio groups, nonhost cannot submit", () => {
   const render = (disabled:boolean) => renderToStaticMarkup(
-    <MahjongSettings config={{initialDealer:2}} save={async()=>{}} disabled={disabled}/>);
+    <MahjongSettings config={{}} save={async()=>{}} disabled={disabled} cancel={()=>{}}/>);
   expect(render(false)).toContain("Save settings");
-  expect(render(false)).toContain('value="2" selected=""');
-  expect(render(false)).toContain('name="scoring.minimum" required=""');
-  expect(render(true)).not.toContain("<button");
-  expect(render(true).match(/disabled=""/g)).toHaveLength(13);
+  expect(render(false)).toContain('name="Minimum fan" checked=""');
+  expect(render(false)).toContain('name="Fan cap" checked=""');
+  expect(render(false)).not.toContain("First dealer");
+  expect(render(false)).not.toContain("Fan profile");
+  expect(render(true)).not.toContain("Save settings");
+  expect(render(true).match(/disabled=""/g)).toHaveLength(6);
 });
 
 test("HK action names and tile labels follow the platform locale", () => {

@@ -32,6 +32,7 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
   useEffect(() => () => player.stopEffects(), [player, ready, platform.room?.roomId]);
   const t = useMessages();
   const [draft, setRoomName] = useState<string>();
+  const [gameId,setGameId] = useState("big-two");
   const roomName = draft ?? getDefaultV2RoomName(displayName, t);
 
   function createRoom() {
@@ -40,6 +41,7 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
     void platform.createRoom({
       roomId: crypto.randomUUID(),
       roomName: trimmedName,
+      gameId,
     });
   }
 
@@ -67,6 +69,8 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
                 sdk={sdk}
                 key={platform.connectionState}
                 room={platform.room}
+                games={platform.games}
+                onChangeGame={platform.changeSelectedGame}
                 userId={userId}
                 isBusy={platform.isBusy || platform.connectionState !== "READY"}
                 onPlay={platform.play}
@@ -80,6 +84,9 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
               />
             ) : (
               <V2LobbyView
+                games={platform.games}
+                gameId={gameId}
+                onGameChange={setGameId}
                 people={eggTargets.people}
                 lobby={platform.lobby}
                 connectionState={platform.connectionState}
