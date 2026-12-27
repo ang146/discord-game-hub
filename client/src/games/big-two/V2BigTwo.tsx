@@ -1,3 +1,4 @@
+import { WinnerConfetti, type WinnerDirection } from "../../platform/WinnerConfetti";
 import { V2Avatar } from "../../platform/V2Avatar";
 import { useCue } from "../../platform/audio/audio";
 import { useEffect, useState } from "react";
@@ -36,6 +37,7 @@ function key(card: PlayingCard) {
 }
 
 const positions = [styles.bottom, styles.right, styles.top, styles.left];
+const directions: readonly WinnerDirection[] = ["bottom", "right", "top", "left"];
 
 function signed(value: number) {
   return value > 0 ? "+" + value : String(value);
@@ -128,8 +130,10 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
               </div>
             )}
             <div className={styles.player} aria-current={player.userId === game.currentTurn}>
-              <V2Avatar userId={player.type === "human" ? player.userId : undefined}
-                className={styles.avatar} displayName={player.displayName} src={avatar} />
+              <WinnerConfetti active={revealing && count===0} direction={directions[position]} celebrationKey={game.round}>
+                <V2Avatar userId={player.type === "human" ? player.userId : undefined}
+                  className={styles.avatar} displayName={player.displayName} src={avatar} />
+              </WinnerConfetti>
               <div>
                 <strong title={player.displayName}>{index === self ? t.you : player.displayName}</strong>
                 <span>{t.cards(count)}</span>

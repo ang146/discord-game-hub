@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MahjongTable } from "../../client/src/games/mahjong/MahjongTable";
-import { MAHJONG_COLLECTION_MS } from "../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS } from "../../shared/games/mahjong/v2Mahjong";
 import { MAHJONG_OPENING_MS } from "../../shared/games/mahjong/opening";
 import { rollWallBreak } from "../../server/src/games/mahjong/rules/opening";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -291,7 +291,14 @@ test("physical tables keep the finished hand during collection before opening th
     const settled = app.getRoom(viewer).game!;
     expect(settled.result?.winner).toBe(1);
     expect(settled.collectingUntil).toBeUndefined();
-    vi.advanceTimersByTime(settled.nextAt! - Date.now());
+    expect(settled.nextAt).toBe(Date.now()+200+MAHJONG_REVEAL_HOLD_MS);
+    vi.advanceTimersByTime(200);
+    const held=app.getRoom(viewer).game!;
+    expect(held.result).toEqual(settled.result);
+    expect(held.collectingUntil).toBeUndefined();
+    vi.advanceTimersByTime(MAHJONG_REVEAL_HOLD_MS-1);
+    expect(app.getRoom(viewer).game?.collectingUntil).toBeUndefined();
+    vi.advanceTimersByTime(1);
     const collecting = app.getRoom(viewer).game!;
     expect(collecting.collectingUntil).toBe(Date.now() + MAHJONG_COLLECTION_MS);
     expect(app.getRoom(host).game?.collectingUntil).toBe(collecting.collectingUntil);

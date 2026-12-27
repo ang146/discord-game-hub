@@ -252,6 +252,7 @@ test("only the active player gets play controls and spectators can choose consen
     expect(other).not.toContain(">Pass</button>");
     const reveal: V2RoomSnapshot = { ...room, game: {
       ...game, phase: "WINNING_PLAY", winner: "Alice", currentTurn: "alice", lastPlayedBy: "Alice",
+      playerCardCounts: game.playerCardCounts.map(row=>({...row,count:row.userId==="alice"?0:row.count})),
       firstTurn: false, freeTurn: false, centerPile: [{ userId: "alice", cards: [
         { rank: "K", suit: "♥" }, { rank: "K", suit: "♠" },
       ] }],
@@ -259,6 +260,8 @@ test("only the active player gets play controls and spectators can choose consen
     for (const id of ["alice", "bob", "viewer"]) {
       const html = renderRoom(reveal, id);
       expect(html).toContain("Alice wins");
+      expect(html.match(/data-confetti/g)).toHaveLength(1);
+      expect(html.match(/data-particle=/g)).toHaveLength(32);
       expect(html).toContain("Pair");
       expect(html).toContain('aria-label="Last play"');
       expect(html).not.toMatch(/>Play<|>Pass<|>Auto Select<|Ready for next round|Round scores|View shared hand|Your hand/);

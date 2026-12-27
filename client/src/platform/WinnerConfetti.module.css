@@ -1,0 +1,48 @@
+.anchor { position: relative; display: inline-flex; flex: none; }
+.anchor[data-winner-direction="bottom"] { --burst-direction: 0deg; }
+.anchor[data-winner-direction="top"] { --burst-direction: 180deg; }
+.anchor[data-winner-direction="left"] { --burst-direction: 90deg; }
+.anchor[data-winner-direction="right"] { --burst-direction: -90deg; }
+/* Fire a fan of confetti from the winning avatar towards the table. */
+.anchor .confetti {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  overflow: visible;
+  font-size: inherit;
+  z-index: 5;
+  --burst-reach: min(32vh, 23vw);
+  --particle-size: clamp(5px, 1.15vh, 12px);
+}
+.confetti i {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: rotate(calc(var(--burst-direction) + var(--burst-spread)));
+}
+.confetti i::after {
+  content: "";
+  display: block;
+  width: var(--particle-size);
+  height: calc(var(--particle-size) * 1.45);
+  border-radius: 1px;
+  background: currentColor;
+  animation: winner-confetti 1.55s var(--burst-delay) cubic-bezier(.14,.66,.32,1) both;
+}
+.confetti [data-particle="dot"]::after {
+  height: var(--particle-size);
+  border-radius: 50%;
+}
+.confetti [data-particle="star"]::after {
+  height: var(--particle-size);
+  width: calc(var(--particle-size) * 1.6);
+  clip-path: polygon(50% 0%,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0% 50%,36% 36%);
+}
+@keyframes winner-confetti {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+  5% { opacity: 1; }
+  67% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, calc(-1 * var(--burst-reach) * var(--burst-distance))) rotate(var(--burst-spin)) scale(.85); }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none !important; } }
+

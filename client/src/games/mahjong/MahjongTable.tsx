@@ -2,9 +2,10 @@ import { botSeatName } from "../../../../shared/platform/botSeatNames";
 import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { MAHJONG_COLLECTION_MS, type MahjongAction, type MahjongRequest, type MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { zhHK } from "../../shared/i18n/messages";
+import { WinnerConfetti, type WinnerDirection } from "../../platform/WinnerConfetti";
 import { V2Avatar } from "../../platform/V2Avatar";
 import type { V2RoomSnapshot } from "../../platform/types";
 import { useMessages } from "../../shared/i18n/locale";
@@ -12,7 +13,7 @@ import styles from "./MahjongTable.module.css";
 import { displayHand } from "./handDisplay";
 
 const winds = "東南西北";
-const directions = ["bottom", "right", "top", "left"];
+const directions: readonly WinnerDirection[] = ["bottom", "right", "top", "left"];
 const numbers = "一二三四五六七八九";
 const special = "東南西北中發白春夏秋冬梅蘭竹菊";
 const ink = ["#152f47", "#b3262e", "#08704d"];
@@ -257,25 +258,16 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         const flowers = reveal?.flowers ?? hand.flowers[seat];
         return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat} data-settled={!!reveal}>
           <div className={styles.player} data-active={active === seat}>
-            <div className={styles.avatarBurst}>
+            <WinnerConfetti active={!collecting && winner===seat} direction={direction} celebrationKey={game.handNumber}>
               <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
-              {!collecting && winner === seat && <span key={game.handNumber} className={styles.confetti} data-confetti aria-hidden="true">
-                {Array.from({length:32}, (_, i) => <i key={i} data-particle={i%5===0?"star":i%3===0?"dot":"strip"} style={{
-                  "--burst-spread": (-68 + (i*47)%137) + "deg",
-                  "--burst-distance": .48 + ((i*29)%53)/100,
-                  "--burst-delay": ((i*13)%12)*12 + "ms",
-                  "--burst-spin": (i%2===0?1:-1)*(130+i*11) + "deg",
-                  color: ["#ffd166","#ff7499","#8cf3cc","#fff1cd","#75b6ff","#e3a2ff"][i%6],
-                } as CSSProperties}/>)}
-              </span>}
-            </div>
+            </WinnerConfetti>
             <div><strong>{member.displayName}</strong>
               <span>{member.disconnected ? t.offline : result ? result.deltas[seat] : count + (hk ? " 張" : " tiles")}</span>
             </div>
             {result ? winner === seat && <b>{hk ? "勝" : "Win"}</b> : dealer !== null &&
               <b data-dealer={dealer === seat}>{dealer === seat ? (hk ? "東莊" : "E · D") : (hk ? winds : "ESWN")[(seat-dealer+4)%4]}</b>}
           </div>
-          <div className={styles.rack}>
+          <div className={styles.rack} data-face-up={tiles !== undefined}>
             <div className={styles.row}>
               {Array.from({ length: count }, (_,i) => {
                 const item = display[i];
