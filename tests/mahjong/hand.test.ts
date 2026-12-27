@@ -48,6 +48,22 @@ test("all 84 draws are playable when nobody wins or calls, including the final d
   expect(game.draw(2)).toBe(false);
 });
 
+test("the real final wall discard lets only a winner claim", () => {
+  const game = new MahjongHand(2,seeded(23),(seat,_,__,___,from,context)=>seat===0&&seat!==from&&context.last===true&&context.source==="discard");
+  for(let draw=0;draw<84;draw++){
+    const seat=seats[(draw+2)%4], now=draw*7000;
+    expect(game.draw(seat)).toBe(true);
+    expect(game.discard(seat,game.view(seat,now).concealed[13],now)).toBe(true);
+    if(draw===83){
+      expect(game.view(0,now).options).toEqual([{kind:"win"}]);
+      expect(game.view(2,now).options).toEqual([]);
+      expect(game.view(3,now).options).toEqual([]);
+      expect(game.respond(0,{kind:"win"},now+1)).toBe(true);
+      expect(game.view(null,now+1).phase).toBe("win");
+    }else game.advance(now+6000);
+  }
+});
+
 test("the scoring hook controls self-draw and discard wins and finished hands reject moves", () => {
   const game = new MahjongHand(0, seeded(4), (seat, _, __, ___, from) => seat !== from);
   game.draw(0);
