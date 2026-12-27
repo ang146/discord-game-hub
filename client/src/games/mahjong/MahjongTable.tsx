@@ -180,7 +180,7 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
       </div>}
       {seats.map(({ userId: id }, seat) => {
         const member = members.find(m => m.userId === id) ?? (game.botSeats?.includes(seat)
-            ? {displayName:(hk ? "電腦 " : "Bot ") + (seat+1),userId:undefined,avatarUrl:undefined,disconnected:false}
+            ? {displayName:(hk ? "電腦 " : "Bot ") + (seat+1),userId:undefined,avatarUrl:"/bot.png",disconnected:false}
             : undefined);
         if (!member) return null;
         const direction = directions[(seat-Math.max(0,own)+4)%4];
