@@ -1,3 +1,4 @@
+import { MAHJONG_OPENING_MS } from "../../../../../shared/games/mahjong/opening";
 import { botTurn, resolveChoice, type MahjongStrategy } from "../bot/strategy";
 import { MAHJONG_GAME_ID, MAHJONG_CLAIM_WINDOW_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
@@ -118,7 +119,7 @@ class MahjongGame implements GameRuntime {
   }
 
   private beginOpening() {
-    if (this.physicalOpening) this.openingUntil = Date.now() + 2400;
+    if (this.physicalOpening) this.openingUntil = Date.now() + MAHJONG_OPENING_MS;
     else this.checkResult();
   }
 
@@ -211,7 +212,7 @@ class MahjongGame implements GameRuntime {
     return {
       runtimeId: this.runtimeId, revision: this.revision, handNumber: this.handNumber,
       botSeats: [...this.botSeats], sharedHands,
-      ...(wall && {wall:{...wall,front:opening ? 0 : wall.front,back:opening ? 0 : wall.back,readyAt:this.openingUntil}}),
+      ...(wall && {wall:{...wall,front:opening ? 0 : wall.front,back:opening ? 0 : wall.back,replacementSeats:opening ? [] : wall.replacementSeats,readyAt:this.openingUntil}}),
       actions: opening || seat === null || this.room.isDisconnected(viewerId) ? [] : this.hand.legalActions(seat, now),
       hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : hand, nextAt: this.nextAt,
       progress: { ...progress, totals: totals.map(String) },
