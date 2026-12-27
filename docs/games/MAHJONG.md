@@ -74,7 +74,7 @@ The existing guild-scoped 60-second reservation starts after the last connection
 
 The internal Mahjong variant of `V2RoomView` renders typed snapshots with the existing Room header, voice and egg-aware avatars and spectator controls. Seat positions rotate around the viewer. A spectator sees only server-projected hands. A declared concealed kong shows all four faces. Discards preserve each seat's order. The centre shows wall count and public state, with a result indicator instead of the next circle during settlement.
 
-The table uses the available landscape viewport from 4:3 and 480 × 280. Smaller or narrower views show guidance without changing game state. The test fixture exercises layout only. Action controls, full localisation, preferences, live composition and Discord device acceptance remain pending.
+The table uses the available landscape viewport from 1:1 and 480 × 280. Smaller or narrower views show guidance without changing game state. The test fixture exercises layout only. Action controls, full localisation, preferences, live composition and Discord device acceptance remain pending.
 
 ## Delivery boundaries
 
