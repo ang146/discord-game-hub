@@ -158,3 +158,20 @@ test.each(["passes","deadline","below minimum"])("upgrade commits once after %s"
   expect(game.selfDrawWin(1)).toBe(true);
   conserved(game);
 });
+
+
+test("settled reveal includes formerly concealed kongs, while live hand never publishes a reveal", () => {
+  const game = new MahjongHand(0,shuffle({...quad,135:24},false),()=>true);
+  game.draw(0);
+  expect(game.declareKong(0,31,1)).toBe(true);
+  expect(game.settlementHands()).toBeNull();
+  expect(game.view(null,1).melds[0][0].tiles).toEqual([]);
+  expect(game.selfDrawWin(0)).toBe(true);
+  const reveal = game.settlementHands()!;
+  expect(reveal[0].melds[0].tiles).toEqual([31,31,31,31]);
+  expect(reveal[0].tiles).toEqual(game.view(0,1).concealed);
+  expect(reveal[0].winningTileIndex).toBe(reveal[0].tiles.length-1);
+  expect(reveal[0].tiles.at(-1)).toBe(24);
+  reveal[0].melds[0].tiles.pop();
+  expect(game.settlementHands()![0].melds[0].tiles).toHaveLength(4);
+});

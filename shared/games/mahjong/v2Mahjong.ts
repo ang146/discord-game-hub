@@ -16,6 +16,13 @@ export type MahjongRequest = {
 };
 
 type KongTile = { from: number; tile: number };
+export type MahjongRevealedHand = {
+  seat: number;
+  tiles: number[];
+  winningTileIndex: number | null;
+  melds: { kind: "chow" | "pung" | "kong"; from: number; tiles: number[]; concealed?: boolean; added?: boolean }[];
+  flowers: number[];
+};
 export type MahjongSnapshot = {
   runtimeId: string;
   handNumber: number;
@@ -54,5 +61,6 @@ export type MahjongSnapshot = {
     winner: number | null;
     from: number | null;
     fan: number | null;
+    revealedHands: MahjongRevealedHand[];
   } | null;
 };

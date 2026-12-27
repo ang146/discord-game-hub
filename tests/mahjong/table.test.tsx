@@ -60,7 +60,7 @@ test("claims, score strings and results render without private response options"
   expect(pending).toContain("Claims");
   room.game.hand.options = [];
   expect(render()).toBe(pending);
-  room.game.result = {kind:"discard",winner:1,from:0,deltas:["-8","16","-4","-4"],fan:2};
+  room.game.result = {kind:"discard",winner:1,from:0,deltas:["-8","16","-4","-4"],fan:2,revealedHands:[]};
   expect(render()).toContain("Win · 2 fan");
   expect(render()).toContain("Result");
 });
@@ -124,4 +124,24 @@ test("sort characters, bamboo, dots, honours ascending, then exactly one drawn d
   expect([...bottom.matchAll(/data-drawn="(true|false)" data-tile="(\d+)"/g)].map(m=>[m[1],Number(m[2])]))
     .toEqual(display.map(item=>[String(item.drawn),item.tile]));
   expect(bottom.match(/<button[^>]+class="[^"]*discard/g)).toHaveLength(2);
+});
+
+
+test("settled table displays the complete four-player reveal, including concealed melds, once", () => {
+  const room = tableRoom();
+  const reveal = [0,1,2,3].map(seat=>({seat,tiles:[seat,seat+9,seat+18],winningTileIndex:seat===1?2:null,
+    flowers:[34+seat],melds:seat===3?[{kind:"kong" as const,from:3,concealed:true,tiles:[33,33,33,33]}]:[]}));
+  room.game.hand.river = [{seat:0,tile:19}];
+  room.game.hand.phase="win";
+  room.game.result={kind:"discard",winner:1,from:0,fan:3,deltas:["-1","3","-1","-1"],revealedHands:reveal};
+  const markup=renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+  expect(markup.match(/data-settled="true"/g)).toHaveLength(4);
+  expect(markup.match(/data-tile="19"/g)).toHaveLength(1);
+  expect(markup.match(/aria-label="White dragon"/g)).toHaveLength(4);
+  expect(markup.match(/data-drawn="true"/g)).toHaveLength(1);
+  expect(markup).not.toContain('data-latest="true"');
+  room.game.result={kind:"exhausted",winner:null,from:null,fan:null,deltas:["0","0","0","0"],revealedHands:reveal};
+  expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>).match(/data-settled="true"/g)).toHaveLength(4);
+  room.game.result=null;
+  expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).not.toContain('data-settled="true"');
 });

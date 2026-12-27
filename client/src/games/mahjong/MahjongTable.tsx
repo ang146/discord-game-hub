@@ -176,12 +176,18 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
             : undefined);
         if (!member) return null;
         const direction = directions[(seat-Math.max(0,own)+4)%4];
-        const tiles = own === seat ? hand.concealed : spectator
-          ? game.sharedHands.find(s => s.seat === seat)?.tiles : undefined;
-        const display = tiles ? displayHand(tiles, own === seat ? hand.drawnTileIndex : null) : [];
-        const river = hand.river.filter(r => r.seat === seat);
-        const count = hand.counts[seat];
-        return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat}>
+        const reveal = result?.revealedHands.find(revealed=>revealed.seat===seat);
+        const tiles = reveal?.tiles ?? (own === seat ? hand.concealed : spectator
+          ? game.sharedHands.find(s => s.seat === seat)?.tiles : undefined);
+        const display = tiles ? displayHand(tiles, reveal ? reveal.winningTileIndex : own === seat ? hand.drawnTileIndex : null) : [];
+        // The winner now holds the last claimed discard. Do not draw a second
+        // copy of that physical tile in the river during the reveal.
+        const river = hand.river.filter((r,i) => r.seat === seat &&
+          !(result?.kind === "discard" && i === hand.river.length-1 && r.seat === result.from));
+        const count = reveal?.tiles.length ?? hand.counts[seat];
+        const melds = reveal?.melds ?? hand.melds[seat];
+        const flowers = reveal?.flowers ?? hand.flowers[seat];
+        return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat} data-settled={!!reveal}>
           <div className={styles.player} data-active={active === seat}>
             <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
             <div><strong>{member.displayName}</strong>
@@ -203,14 +209,14 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
                 </span>;
               })}
             </div>
-            <div className={styles.exposed} data-many={hand.flowers[seat].length + hand.melds[seat].length * 4 > 14}>
-              {hand.melds[seat].map((m,i) =>
+            <div className={styles.exposed} data-many={flowers.length + melds.length * 4 > 14}>
+              {melds.map((m,i) =>
                 <div key={i} className={styles.row}>
-                  {m.concealed && own !== seat
+                  {m.concealed && own !== seat && !reveal
                     ? [0,1,2,3].map(k => <Tile key={k} id={null}/>)
                     : m.tiles.map((tile,k) => <Tile key={k} id={tile}/>)}
                 </div>)}
-              {hand.flowers[seat].map(tile => <Tile key={tile} id={tile}/>)}
+              {flowers.map(tile => <Tile key={tile} id={tile}/>)}
             </div>
           </div>
           <div className={styles.river} data-dense={river.length > 18} data-long={river.length > 24}>
