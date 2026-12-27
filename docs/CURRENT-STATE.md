@@ -13,7 +13,7 @@ Big Two remains the default registered game; Hong Kong Mahjong is registered whe
 1. Retest the enhanced global egg feedback on the unmerged `fix/qwen-egg-feedback` branch in real Discord, using hashed production assets for testing. Merge only after acceptance.
 2. Complete the remaining Mahjong milestones and initial release acceptance.
 
-Mahjong resides on the separate `mahjong-dev` branch. The custom engine, scoring, room and realtime integration, settings and 2.5D table are implemented. Big Two dev feature baseline `0440477` is synchronized: Auto Select, Pass/Your Turn, and removal of voice diagnostics. Verification: 456 tests passed, typecheck, lint and build passed. Personal preference persistence, physical opening animation, final Discord acceptance and pretrained weights licensing remain outstanding. The local-only Mahjong Bot stays on `mahjong-bot`; merge gameplay changes one way from mahjong-dev. No production deployment or Pi Docker test has been completed.
+Mahjong resides on the separate `mahjong-dev` branch. The custom engine, scoring, room and realtime integration, settings and 2.5D table are implemented. Big Two dev feature baseline `0440477` is synchronized: Auto Select, Pass/Your Turn, and removal of voice diagnostics. The shared room countdown now fades over the table. Mahjong’s opening shows server dice and deals from physical wall stacks. Personal preference persistence, real Discord acceptance of the latest changes and pretrained weights licensing remain outstanding. The local-only Mahjong Bot stays on `mahjong-bot`; merge gameplay changes one way from mahjong-dev. No production deployment or Pi Docker test has been completed.
 
 ## Deployment and verification
 

@@ -1,4 +1,4 @@
-import { openingGroups, rollWallBreak } from "../rules/opening";
+import { openingPackets, rollWallBreak } from "../rules/opening";
 import type { MahjongAction, MahjongRevealedHand } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { ClaimWindow, type Claim, type Claimant } from "../rules/claims";
 import { evaluateFlowers, type FlowerRules, type Score, type Win } from "../rules/scoring";
@@ -22,6 +22,7 @@ export type WinCheck = (seat: Seat, concealed: readonly Tile[], melds: readonly 
 // and authenticated seat. No Room registration until scoring and flower handling are complete.
 export class MahjongHand {
   private readonly wall: Wall;
+  private readonly replacementSeats: Seat[] = [];
   private readonly opening?: ReturnType<typeof rollWallBreak>;
   private readonly hands = seats.map(() => [] as Tile[]);
   private readonly melds = seats.map(() => [] as Meld[]);
@@ -45,9 +46,9 @@ export class MahjongHand {
     this.wall = new Wall(!!flowers, random, this.opening?.start);
     this.canWin = canWin;
     if (physicalOpening) {
-      for (const {seat,count} of openingGroups(dealer)) {
-        for (let i = 0; i < count; i++) this.dealTile(seat);
-      }
+      const owners = openingPackets(dealer).flatMap(({seat,offsets}) => offsets.map(offset => ({seat,offset})));
+      owners.sort((a,b) => a.offset - b.offset);
+      for (const {seat} of owners) this.dealTile(seats[seat]);
     } else for (let i = 0; i < 13; i++) {
       let seat = dealer;
       for (let j = 0; j < seats.length; j++) {
@@ -68,7 +69,7 @@ export class MahjongHand {
   wallView() {
     if (!this.opening) return undefined;
     return {...this.opening, dice: [...this.opening.dice], dealer: this.dealer, total: this.wall.total,
-      front: this.wall.front, back: this.wall.back};
+      front: this.wall.front, back: this.wall.back, replacementSeats: [...this.replacementSeats]};
   }
 
   private finishOpening() {
@@ -256,10 +257,12 @@ export class MahjongHand {
 
   private receive(seat: Seat, replacement: boolean, dealing: boolean): boolean {
     let tile = this.wall.draw(replacement);
+    if (replacement && tile !== undefined) this.replacementSeats.push(seat);
     while (tile !== undefined && tile >= 34) {
       this.flowers[seat].push(tile);
       if (this.checkFlowers(seat, dealing)) return false;
       tile = this.wall.draw(true);
+      if (tile !== undefined) this.replacementSeats.push(seat);
     }
     if (tile === undefined) {
       this.state = { phase: "exhausted" };

@@ -1,7 +1,7 @@
 import React from "react";
 import {expect,test} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
-import {rollWallBreak,openingGroups} from "../../server/src/games/mahjong/rules/opening";
+import {rollWallBreak,openingPackets} from "../../server/src/games/mahjong/rules/opening";
 import {buildWall,Wall,seats,nextSeat} from "../../server/src/games/mahjong/rules/tiles";
 import {MahjongWall} from "../../client/src/games/mahjong/MahjongWall";
 import {physicalWallStackIndex} from "../../shared/games/mahjong/wallGeometry";
@@ -49,9 +49,9 @@ test.each([false,true])("draw front and tail across all physical side boundaries
     expect(wall.front).toBe(5);expect(wall.back).toBe(5);
   }
   for(const dealer of seats){
-    const groups=openingGroups(dealer),counts=[0,0,0,0];
+    const groups=openingPackets(dealer),counts=[0,0,0,0];
     expect(groups.slice(0,4).map(g=>g.seat)).toEqual([dealer,nextSeat(dealer),nextSeat(nextSeat(dealer)),nextSeat(nextSeat(nextSeat(dealer)))]);
-    for(const group of groups)counts[group.seat]+=group.count;
+    for(const group of groups)counts[group.seat]+=group.offsets.length;
     expect(counts).toEqual(seats.map(s=>s===dealer?14:13));
   }
 });
@@ -61,13 +61,13 @@ test.each([136,144])("rendered wall agrees with server physical break and front/
   for(const viewer of seats){
     const roll=rollWallBreak(3,total,()=>.8);
     const front=53,back=5;
-    const markup=renderToStaticMarkup(<MahjongWall viewer={viewer} hk={false} wall={{...roll,dealer:3,total,front,back,readyAt:null}}/>);
+    const markup=renderToStaticMarkup(<MahjongWall previousRef={{current:undefined}} runtimeId="wall" handNumber={1} revision={1} viewer={viewer} hk={false} wall={{...roll,dealer:3,total,front,back,readyAt:null}}/>);
     const sides=[...markup.matchAll(/data-wall-side="([^"]+)">([^<]*(?:<span[^>]*><\/span>)+)<\/div>/g)];
     expect(sides).toHaveLength(4);
     let count=0,breaks=0;
     for(const [,direction,inner] of sides){
       const seat=(directions.indexOf(direction)+viewer)%4;
-      const entries=[...inner.matchAll(/data-height="(\d+)" data-break="(true|false)"/g)];
+      const entries=[...inner.matchAll(/data-height="(\d+)" data-wall-offset="\d+" data-break="(true|false)"/g)];
       expect(entries).toHaveLength(stacks);
       entries.forEach(([,height,isBreak],index)=>{
         const physical=expectedIndex(seat,direction,index,stacks);
