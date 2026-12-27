@@ -168,19 +168,14 @@ button.avatar { cursor: pointer; }
 .right .exposed { left: 78%; }
 .left .exposed, .right .exposed {
   flex-direction: column;
-  --angle: var(--rail-angle);
-  --size: min(2.08vh,1.6vw);
+  gap: .35em;
+  --size: min(2.3vh, 1.35vw);
 }
 .left .exposed[data-many="true"], .right .exposed[data-many="true"] {
-  --size: min(1.85vh,1.45vw);
+  --size: min(2.05vh, 1.3vw);
 }
 .left .exposed .row, .right .exposed .row {
-  flex-direction: column;
-  margin: .12em 0;
-}
-.left .exposed .tile, .right .exposed .tile,
-.left .exposed .back, .right .exposed .back {
-  transform: rotate(calc(-1 * var(--rail-angle)));
+  margin: 0;
 }
 
 .tile, .back {
