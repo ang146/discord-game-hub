@@ -162,3 +162,16 @@ test("flower face numerals follow season and plant seat-wind order in both local
     expect(chinese).toMatch(new RegExp(`aria-label="${face}"[^>]*><strong[^>]*><small>${numeral}</small>${face}</strong>`));
   }
 });
+
+
+test("Mahjong bot seats reuse the existing Big Two avatar without replacing human avatars", () => {
+  const base = tableRoom();
+  const room = {...base, members:[{...base.members[0],avatarUrl:"/human-avatar.png"}],
+    seats:base.seats.map((seat,index) => index === 0 ? seat : {...seat,userId:null})};
+  room.game.botSeats = [1,2,3];
+  const markup = renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+  expect(markup.match(/<img src="\/bot\.png"/g)).toHaveLength(3);
+  expect(markup).toContain('<img src="/human-avatar.png"');
+  expect(markup).toContain('data-avatar="0"');
+  expect(markup.match(/data-avatar=/g)).toHaveLength(1);
+});
