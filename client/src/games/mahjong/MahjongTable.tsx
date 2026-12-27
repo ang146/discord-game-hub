@@ -2,7 +2,7 @@ import { botSeatName } from "../../../../shared/platform/botSeatNames";
 import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MAHJONG_COLLECTION_MS, type MahjongAction, type MahjongRequest, type MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { zhHK } from "../../shared/i18n/messages";
 import { V2Avatar } from "../../platform/V2Avatar";
@@ -257,12 +257,18 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         const flowers = reveal?.flowers ?? hand.flowers[seat];
         return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat} data-settled={!!reveal}>
           <div className={styles.player} data-active={active === seat}>
-            {!collecting && winner === seat && <span className={styles.confetti} data-confetti aria-hidden="true">
-              {Array.from({length:10}, (_, i) => <i key={i} style={{
-                transform: `rotate(${i*36}deg)`, color: ["#ffd166","#fc8a8e","#8cf3cc","#fff1cd"][i%4],
-              }}/>)}
-            </span>}
-            <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
+            <div className={styles.avatarBurst}>
+              <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
+              {!collecting && winner === seat && <span key={game.handNumber} className={styles.confetti} data-confetti aria-hidden="true">
+                {Array.from({length:32}, (_, i) => <i key={i} data-particle={i%5===0?"star":i%3===0?"dot":"strip"} style={{
+                  "--burst-spread": (-68 + (i*47)%137) + "deg",
+                  "--burst-distance": .48 + ((i*29)%53)/100,
+                  "--burst-delay": ((i*13)%12)*12 + "ms",
+                  "--burst-spin": (i%2===0?1:-1)*(130+i*11) + "deg",
+                  color: ["#ffd166","#ff7499","#8cf3cc","#fff1cd","#75b6ff","#e3a2ff"][i%6],
+                } as CSSProperties}/>)}
+              </span>}
+            </div>
             <div><strong>{member.displayName}</strong>
               <span>{member.disconnected ? t.offline : result ? result.deltas[seat] : count + (hk ? " 張" : " tiles")}</span>
             </div>

@@ -389,28 +389,52 @@ button.avatar { cursor: pointer; }
 }
 .hub .winnerNotice strong { font-size: 1em; }
 .winnerNotice strong, .winnerNotice span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.confetti {
+.avatarBurst { position: relative; display: inline-flex; flex: none; }
+.player:has(.confetti) { z-index: 4; }
+.bottom .avatarBurst { --burst-direction: 0deg; }
+.top .avatarBurst { --burst-direction: 180deg; }
+.left .avatarBurst { --burst-direction: 90deg; }
+.right .avatarBurst { --burst-direction: -90deg; }
+/* Fire a fan of confetti from the winning avatar towards the table. */
+.player .confetti {
   pointer-events: none;
   position: absolute;
   inset: 0;
+  max-width: none;
   overflow: visible;
+  font-size: inherit;
+  z-index: 5;
+  --burst-reach: min(32vh, 23vw);
+  --particle-size: clamp(5px, 1.15vh, 12px);
 }
 .confetti i {
   position: absolute;
   inset: 50% auto auto 50%;
+  transform: rotate(calc(var(--burst-direction) + var(--burst-spread)));
 }
 .confetti i::after {
   content: "";
   display: block;
-  width: .45em;
-  height: .65em;
+  width: var(--particle-size);
+  height: calc(var(--particle-size) * 1.45);
   border-radius: 1px;
   background: currentColor;
-  animation: mahjong-confetti .8s ease-out both;
+  animation: mahjong-confetti 1.55s var(--burst-delay) cubic-bezier(.14,.66,.32,1) both;
+}
+.confetti [data-particle="dot"]::after {
+  height: var(--particle-size);
+  border-radius: 50%;
+}
+.confetti [data-particle="star"]::after {
+  height: var(--particle-size);
+  width: calc(var(--particle-size) * 1.6);
+  clip-path: polygon(50% 0%,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0% 50%,36% 36%);
 }
 @keyframes mahjong-confetti {
-  from { opacity: 1; transform: translateY(-.8em); }
-  to { opacity: 0; transform: translateY(-4em) rotate(110deg); }
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+  5% { opacity: 1; }
+  67% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, calc(-1 * var(--burst-reach) * var(--burst-distance))) rotate(var(--burst-spin)) scale(.85); }
 }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none !important; } }
 

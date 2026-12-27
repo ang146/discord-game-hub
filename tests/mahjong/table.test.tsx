@@ -87,6 +87,10 @@ test("claims, score strings and results render without private response options"
   expect(render()).toContain("Win · 2 fan");
   expect(render()).toContain('data-winner="1"');
   expect(render().match(/data-confetti/g)).toHaveLength(1);
+  expect(render().match(/data-particle=/g)).toHaveLength(32);
+  const winner=render().split('data-seat="1"')[1].split("</section>")[0];
+  expect(winner).toContain("data-confetti");
+  expect(winner).toContain("data-particle");
   expect(render()).toContain("Result");
 });
 
