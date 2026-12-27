@@ -87,7 +87,7 @@ describe("V2 Room shell", () => {
     expect(html).toContain("Friday Table");
     expect(html).toContain("Alice 嘅座位");
     expect(html).toContain("坐 3 號位");
-    expect(html).toContain("旁觀者睇我嘅手牌");
+    expect(html).toContain(">設定</button>");
     expect(html).toContain("房間設定");
     expect(html).toContain("遊戲規則");
     expect(html).toContain("5 秒");
@@ -96,7 +96,7 @@ describe("V2 Room shell", () => {
 
   test("room settings and game rules live outside personal preferences", () => {
     const markup = renderRoom(createRoom(), "host");
-    expect(markup).toContain("Personal preferences");
+    expect(markup).toContain(">Settings</button>");
     expect(markup).toContain("Room settings");
     expect(markup).toContain('aria-label="Game rules"');
     expect(markup).not.toContain("Bot difficulty");
@@ -146,8 +146,8 @@ describe("V2 Room shell", () => {
     const markup = renderRoom(createRoom(), "host");
 
     expect(markup).toContain(">Leave Room</button>");
-    expect(markup).toContain(">More</summary>");
-    expect(markup).toContain("Transfer Host");
+    expect(markup).toContain(">Settings</button>");
+    expect(markup).not.toContain("Transfer Host"); // only inside the personal Settings dialog
     expect(markup).not.toContain(">Refresh</button>");
     expect(markup).not.toContain("Start Game");
   });
