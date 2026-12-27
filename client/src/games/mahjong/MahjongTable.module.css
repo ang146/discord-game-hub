@@ -220,6 +220,8 @@ button.avatar { cursor: pointer; }
 
 .river {
   font-size: min(2.6vh, 1.6vw);
+  outline: 1px solid rgba(232, 205, 153, .48);
+  border-radius: .25em;
   display: flex;
   flex-direction: column;
   overflow: hidden;
