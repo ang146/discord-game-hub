@@ -145,3 +145,20 @@ test("settled table displays the complete four-player reveal, including conceale
   room.game.result=null;
   expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).not.toContain('data-settled="true"');
 });
+
+
+test("flower face numerals follow season and plant seat-wind order in both locales", () => {
+  const room = tableRoom();
+  room.game.hand.flowers = [[34,35,36,37],[38,39,40,41],[],[]];
+  const english = renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+  const chinese = renderToStaticMarkup(
+    <LocaleContext.Provider value={{t:zhHK,preference:"zh-HK",change:()=>{}}}>
+      <MahjongTable room={room} userId="0"/>
+    </LocaleContext.Provider>);
+  const faces = [["Spring","一","春"],["Summer","二","夏"],["Autumn","三","秋"],["Winter","四","冬"],
+    ["Plum","1","梅"],["Orchid","2","蘭"],["Bamboo flower","3","竹"],["Chrysanthemum","4","菊"]];
+  for (const [englishName, numeral, face] of faces) {
+    expect(english).toMatch(new RegExp(`aria-label="${englishName}"[^>]*><strong[^>]*><small>${numeral}</small>${face}</strong>`));
+    expect(chinese).toMatch(new RegExp(`aria-label="${face}"[^>]*><strong[^>]*><small>${numeral}</small>${face}</strong>`));
+  }
+});

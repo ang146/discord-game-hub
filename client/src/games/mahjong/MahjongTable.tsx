@@ -13,7 +13,7 @@ import { displayHand } from "./handDisplay";
 const winds = "東南西北";
 const directions = ["bottom", "right", "top", "left"];
 const numbers = "一二三四五六七八九";
-const special = "東南西北中發白春夏秋冬梅蘭菊竹";
+const special = "東南西北中發白春夏秋冬梅蘭竹菊";
 const ink = ["#152f47", "#b3262e", "#08704d"];
 
 function Pips({ rank, bamboo }: { rank: number; bamboo: boolean }) {
@@ -48,13 +48,13 @@ function Tile({ id }: { id: number | null }) {
   if (id === null) return <span className={styles.back} aria-hidden="true" />;
   const rank = id%9 + 1;
   const label = !hk ? (id < 27 ? rank + " " + ["Characters","Dots","Bamboo"][Math.floor(id/9)]
-    : ["East","South","West","North","Red dragon","Green dragon","White dragon","Spring","Summer","Autumn","Winter","Plum","Orchid","Chrysanthemum","Bamboo flower"][id-27])
+    : ["East","South","West","North","Red dragon","Green dragon","White dragon","Spring","Summer","Autumn","Winter","Plum","Orchid","Bamboo flower","Chrysanthemum"][id-27])
     : id < 27 ? numbers[rank-1] + "萬筒索"[Math.floor(id/9)] : special[id-27];
   return <span className={styles.tile} role="img" aria-label={label} title={label}>
     {id < 9 ? <><b>{numbers[id]}</b><b>萬</b></>
       : id < 27 ? <Pips rank={rank} bamboo={id >= 18} />
       : id === 33 ? <i /> : <strong style={{ color: ink[id === 31 ? 1 : id === 32 ? 2 : 0] }}>
-        {id >= 34 && <small>{(id-34)%4+1}</small>}{special[id-27]}
+        {id >= 34 && <small>{id < 38 ? numbers[id-34] : id-37}</small>}{special[id-27]}
       </strong>}
   </span>;
 }
