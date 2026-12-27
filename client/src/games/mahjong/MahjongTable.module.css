@@ -247,6 +247,7 @@ button.avatar { cursor: pointer; }
   color: #f5dba0;
   line-height: 1.1;
 }
+.turnStatus { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub strong { font-size: 3.4vh; font-variant-numeric: tabular-nums; color: white; }
 .hub .tile { position: absolute; left: 103%; font-size: min(3.1vh,2.1vw); }
 @media (width < 760px), (height < 420px) {

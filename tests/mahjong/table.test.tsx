@@ -28,6 +28,15 @@ test("viewer sits at bottom, sees own tiles, all four avatars, dealer, turn and 
   for (const text of ["E · D","East round","Discard","Spring","White dragon","46"]) expect(markup).toContain(text);
 });
 
+test("the table hub names the active discarding player for any viewer", () => {
+  const room = tableRoom();
+  room.game.hand.seat = 1;
+  const render = () => renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+  expect(render()).toContain("Suki · Discard");
+  room.game.hand.phase = "claims";
+  expect(render()).not.toContain("Suki · Discard");
+});
+
 test("declared concealed kong is visible to other seats", () => {
   const room = tableRoom();
   room.game.hand.melds[3][0].tiles = [33,33,33,33];
