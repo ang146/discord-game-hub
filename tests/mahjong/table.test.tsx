@@ -60,3 +60,24 @@ test("claims, score strings and results render without private response options"
   expect(render()).toContain("食糊 · 2 番");
   expect(render()).toContain("結算");
 });
+
+test("only an authorized viewer gets buttons for issued actions, with distinct chow choices", () => {
+  const room = tableRoom();
+  let serverTime = 100;
+  const render = (id: string, busy = false) =>
+    renderToStaticMarkup(<MahjongTable room={{...room, serverTime}} userId={id} busy={busy} send={async () => {}}/>);
+  expect(render("0")).not.toContain("<button");
+  room.game.actions = [{kind:"discard",tile:5},{kind:"selfDraw"}];
+  expect(render("0").match(/<button/g)).toHaveLength(3);
+  expect(render("0",true).match(/disabled=""/g)).toHaveLength(3);
+  expect(render("observer")).not.toContain("<button");
+  room.game.hand.phase = "claims";
+
+  room.game.hand.deadline = 1600;
+  room.game.actions = [{kind:"chow",first:3},{kind:"chow",first:4},{kind:"pung"},{kind:"win"},{kind:"pass"}];
+  const menu = render("0");
+  expect(menu.match(/<button/g)).toHaveLength(5);
+  expect(menu).toContain("1.5s");
+  serverTime = 1600;
+  expect(render("0").match(/disabled=""/g)).toHaveLength(5);
+});

@@ -1,4 +1,5 @@
-import type { MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
+import { useEffect, useRef, useState } from "react";
+import type { MahjongAction, MahjongRequest, MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { V2Avatar } from "../../platform/V2Avatar";
 import type { V2RoomSnapshot } from "../../platform/types";
 import { useMessages } from "../../shared/i18n/locale";
@@ -53,14 +54,64 @@ function Tile({ id }: { id: number | null }) {
 type Props = {
   room: V2RoomSnapshot<MahjongSnapshot> & { game: MahjongSnapshot };
   userId: string;
+  busy?: boolean;
+  send?: (request: MahjongRequest) => Promise<unknown>;
 };
 
-export function MahjongTable({ room, userId }: Props) {
+const labels = {
+  discard: "打牌", draw: "摸牌", selfDraw: "自摸", win: "食糊", pass: "過", pung: "碰", kong: "槓",
+  takeSeven: "七花糊", replaceSeven: "補花", chow: "上", declareKong: "開槓",
+};
+
+export function MahjongTable(props: Props) {
+  const { game } = props.room;
+  return <Turn key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
+}
+
+function Turn({ room, userId, busy, send }: Props) {
   const { game, seats, members } = room;
   const { hand, result, progress } = game;
   const t = useMessages();
   const own = seats.findIndex(s => s.userId === userId);
   const spectator = members.some(m => m.userId === userId && m.role === "SPECTATOR");
+  const actions = send && own >= 0 && !spectator && !result &&
+    members.some(m => m.userId === userId && m.role === "SEATED_PLAYER" && !m.disconnected)
+    ? game.actions : [];
+  const buttons = actions.filter(action => action.kind !== "discard");
+  const deadline = actions.length ? hand.deadline : null;
+  const [offset] = useState(() => (room.serverTime ?? Date.now()) - Date.now());
+  const [now, setNow] = useState(Date.now);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const locked = useRef(false);
+  const remaining = deadline === null ? null : Math.max(0, deadline - now - offset);
+  const disabled = busy || pending || remaining === 0;
+
+  useEffect(() => {
+    if (deadline === null) return;
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() + offset >= deadline) window.clearInterval(timer);
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [deadline, offset]);
+
+  async function play(action: MahjongAction, clickedAt: number) {
+    if (!send || disabled || locked.current || (deadline !== null && clickedAt+offset >= deadline)) return;
+    locked.current = true;
+    setPending(true);
+    setFailed(false);
+    try {
+      const { runtimeId, handNumber, revision } = game;
+      await send({ roomId: room.roomId, runtimeId, handNumber, revision, action });
+      // A successful reply stays locked until the server publishes the next turn.
+    } catch {
+      locked.current = false;
+      setPending(false);
+      setFailed(true);
+    }
+  }
+
   const active = result ? result.winner : hand.robbing?.from ?? (hand.phase === "claims" ? hand.river.at(-1)?.seat : hand.seat);
   const dealer = progress.dealer;
   const winner = result?.winner;
@@ -76,6 +127,16 @@ export function MahjongTable({ room, userId }: Props) {
         <span>{status}</span>
         {hand.robbing && <Tile id={hand.robbing.tile} />}
       </div>
+      {(buttons.length > 0 || failed) && <div className={styles.actions}>
+        {failed && <span role="alert">操作未完成</span>}
+        {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
+        {buttons.map((action,i) => <button key={i} type="button" disabled={disabled}
+          onClick={() => void play(action, Date.now())}>
+          {labels[action.kind]}
+          {action.kind === "chow" && [0,1,2].map(n => <Tile key={n} id={action.first+n}/>)}
+          {action.kind === "declareKong" && <Tile id={action.tile}/>}
+        </button>)}
+      </div>}
       {seats.map(({ userId: id }, seat) => {
         const member = members.find(m => m.userId === id);
         if (!member) return null;
@@ -95,7 +156,13 @@ export function MahjongTable({ room, userId }: Props) {
           </div>
           <div className={styles.rack}>
             <div className={styles.row}>
-              {Array.from({ length: count }, (_,i) => <Tile key={i} id={tiles?.[i] ?? null}/>)}
+              {Array.from({ length: count }, (_,i) => {
+                const tile = tiles?.[i] ?? null;
+                const discard = own === seat && actions.find(a => a.kind === "discard" && a.tile === tile);
+                return discard ? <button key={i} type="button" className={styles.discard}
+                  disabled={disabled} onClick={() => void play(discard, Date.now())}><Tile id={tile}/></button>
+                  : <Tile key={i} id={tile}/>;
+              })}
             </div>
             <div className={styles.exposed} data-many={hand.flowers[seat].length + hand.melds[seat].length * 4 > 14}>
               {hand.melds[seat].map((m,i) =>

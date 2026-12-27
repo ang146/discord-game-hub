@@ -1,3 +1,4 @@
+import type { MahjongAction } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { ClaimWindow, type Claim, type Claimant } from "../rules/claims";
 import { evaluateFlowers, type FlowerRules, type Score, type Win } from "../rules/scoring";
 import { nextSeat, seats, Wall, type Seat, type Tile } from "../rules/tiles";
@@ -147,21 +148,49 @@ export class MahjongHand {
     this.state = { phase: "discard", seat, drawn };
   }
 
+  legalActions(seat: Seat, now: number): MahjongAction[] {
+    const state = this.state;
+    if (state.phase === "claims") {
+      const options = state.window.options(seat, now);
+      return options.length ? [...options, { kind: "pass" }] : [];
+    }
+    if (!("seat" in state) || state.seat !== seat) return [];
+    if (state.phase === "draw") return [{ kind: "draw" }];
+    if (state.phase === "seven") return [{ kind: "takeSeven" }, { kind: "replaceSeven" }];
+    if (state.phase !== "discard") return [];
+    const actions: MahjongAction[] = [];
+    for (const tile of new Set(this.hands[seat])) {
+      actions.push({ kind: "discard", tile });
+      if (state.drawn && this.wall.remaining && this.kongType(seat, tile) !== null) {
+        actions.push({ kind: "declareKong", tile });
+      }
+    }
+    if (this.canSelfDraw(seat)) actions.push({ kind: "selfDraw" });
+    return actions;
+  }
+
+  private kongType(seat: Seat, tile: Tile) {
+    const hand = this.hands[seat];
+    if (!hand.includes(tile)) return null;
+    if (hand.filter(t => t === tile).length === 4) return "concealed";
+    const index = this.melds[seat].findIndex(m => m.kind === "pung" && m.tiles[0] === tile);
+    return index < 0 ? null : index;
+  }
+
   declareKong(seat: Seat, tile: Tile, now: number): boolean {
     const state = this.state;
     if (!Number.isFinite(now) || !this.wall.remaining || state.phase !== "discard" ||
         state.seat !== seat || !state.drawn) return false;
     const hand = this.hands[seat];
-    if (!hand.includes(tile)) return false;
+    const index = this.kongType(seat, tile);
+    if (index === null) return false;
     const chained = state.drawn !== "draw";
-    if (hand.filter(t => t === tile).length === 4) {
+    if (index === "concealed") {
       this.hands[seat] = hand.filter(t => t !== tile);
       this.melds[seat].push({ kind: "kong", from: seat, concealed: true, tiles: Array(4).fill(tile) });
       this.takeTile(seat, true, chained ? "doubleKongDraw" : "kongDraw");
       return true;
     }
-    const index = this.melds[seat].findIndex(m => m.kind === "pung" && m.tiles[0] === tile);
-    if (index < 0) return false;
     // Reserve the fourth tile in the declarer's hand until the last reply or deadline.
     const window = ClaimWindow.robKong(seat, other =>
       this.canClaimWin(other, tile, seat, "robKong"), now);
@@ -200,11 +229,16 @@ export class MahjongHand {
     return this.canWin(seat, this.hands[seat], this.melds[seat], tile, from, this.context(seat, source));
   }
 
-  selfDrawWin(seat: Seat): boolean {
+  private canSelfDraw(seat: Seat): boolean {
     if (this.state.phase !== "discard" || this.state.seat !== seat || !this.state.drawn) return false;
     const hand = this.hands[seat];
     const tile = hand[hand.length - 1];
-    if (!this.canWin(seat, hand.slice(0, -1), this.melds[seat], tile, seat, this.context(seat, this.state.drawn))) return false;
+    return this.canWin(seat, hand.slice(0, -1), this.melds[seat], tile, seat, this.context(seat, this.state.drawn));
+  }
+
+  selfDrawWin(seat: Seat): boolean {
+    if (!this.canSelfDraw(seat)) return false;
+    const tile = this.hands[seat].at(-1)!;
     this.state = { phase: "win", seat, from: seat, tile };
     return true;
   }
