@@ -318,35 +318,58 @@ button.avatar { cursor: pointer; }
 .actions {
   position: absolute;
   right: 0;
-  bottom: calc(100% + .45em);
+  /* Keep the panel above exposed tiles and the concealed rack. */
+  bottom: max(calc(100% + .45em), 20.5vh);
   z-index: 2;
   display: flex;
-  align-items: center;
-  justify-content: end;
-  flex-wrap: wrap;
-  gap: .28em;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .18em;
+  box-sizing: border-box;
   width: max-content;
-  max-width: min(64vw, 30em);
+  max-width: 45vw;
+  max-height: 69vh;
+  padding: .24em .34em;
+  border: 2px solid #071d21;
+  border-radius: .64em;
+  background: #123a36;
+  box-shadow: 0 .24em .65em #071d2170;
   font-size: clamp(16px, 3.1vh, 30px);
 }
-.bottom .rack:has(.actions) { z-index: 2; }
-.actions time { font-variant-numeric: tabular-nums; color: #ffe09a; }
+.bottom .rack:has(.actions) { z-index: 3; }
+.actions time {
+  align-self: center;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: #ffe05c;
+}
+.actionRows {
+  display: flex;
+  flex-direction: column;
+  gap: .12em;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
 .actions button {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex: none;
   gap: .12em;
-  border: 1px solid #96cfb7;
+  border: 1px solid transparent;
   color: #ecfff7;
-  background: #123a36;
-  border-radius: .55em;
-  padding: .28em .48em;
+  background: transparent;
+  border-radius: .42em;
+  padding: .14em .26em;
   min-height: max(40px, 6.5vh);
   font: inherit;
   font-weight: bold;
 }
 .actions .tile { font-size: .99em; }
 @media (max-height: 430px) {
-  .actions { max-width: 68vw; }
   .actions button { min-height: 40px; }
   .actions .tile { font-size: .95em; }
 }
