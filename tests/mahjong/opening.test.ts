@@ -3,6 +3,7 @@ import { openingPackets, rollWallBreak } from "../../server/src/games/mahjong/ru
 import { buildWall, Wall } from "../../server/src/games/mahjong/rules/tiles";
 import { MahjongHand } from "../../server/src/games/mahjong/runtime/hand";
 import { mahjongTestRegistration } from "../../server/src/games/mahjong/runtime/mahjongGame";
+import { shuffle } from "./shuffle";
 import { PlatformApplication } from "../../server/src/platform/application";
 
 test.each([false,true])("opening groups and physical wall conserve tiles (flowers %s)", flowers=>{
@@ -37,7 +38,7 @@ test("opening is synchronized, exposes no private tiles and rejects commands unt
     vi.advanceTimersByTime(5000);
     const get=()=>app.getRoom(host).game!;
     const first=get();
-    expect(first.wall).toMatchObject({dice:[1,1],front:0,back:0,total:144});
+    expect(first.wall).toMatchObject({dice:[1,1,1],front:0,back:0,total:144});
     expect(first.hand.concealed).toEqual([]);
     expect(first.actions).toEqual([]);
     const {runtimeId,handNumber,revision}=first;
@@ -71,4 +72,14 @@ test("a stale bot answer ends the local fixture without transferring a human sea
     expect(room.seats.filter(seat=>seat.userId).map(seat=>seat.userId)).toEqual(["host"]);
     expect(room.game).toBeUndefined();
   } finally {app.dispose();vi.useRealTimers();}
+});
+
+test("physical opening reports the exact round-robin tail replacement seat order",()=>{
+  const random=shuffle({78:34,82:35,77:36,76:27,75:28});
+  let rolls=0;
+  const hand=new MahjongHand(0,()=>rolls++<3 ? 0 : random(),()=>false,{minimum:0,cap:8,sevenBypassesMinimum:true},"sameTile",true);
+  expect(hand.wallView()).toMatchObject({dice:[1,1,1],start:78,front:53,back:3,replacementSeats:[0,1,0]});
+  expect(hand.view(null,0).counts).toEqual([14,13,13,13]);
+  expect(hand.view(0,0).concealed.at(-1)).toBe(28);
+  expect(hand.view(1,0).concealed.at(-1)).toBe(27);
 });

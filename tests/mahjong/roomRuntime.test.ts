@@ -269,8 +269,8 @@ test("physical tables keep the finished hand during collection before opening th
   const shuffleHand = shuffle(fixed,false);
   let draws = 0;
   const app = new PlatformApplication([mahjongTestRegistration(() => {
-    if (draws++ < 2) return 0;
-    return draws <= 137 ? shuffleHand() : 0.49;
+    if (draws++ < 3) return 0;
+    return draws <= 138 ? shuffleHand() : 0.49;
   }, 200, undefined, true, true)]);
   try {
     app.createRoom({...host,roomName:"Collection"});
