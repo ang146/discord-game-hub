@@ -159,6 +159,10 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const status = collecting ? (hk ? "收牌" : "Clearing tiles") : result ? (winner == null ? (hk ? "流局" : "Drawn") : labels.win + " · " + result.fan + (hk ? " 番" : " fan"))
     : hand.robbing ? (hk ? "搶槓" : "Rob kong") : hand.phase === "claims" ? (hk ? "等候回應" : "Claims")
     : hand.phase === "seven" ? (hk ? "七花" : "7 flowers") : hand.phase === "draw" ? labels.draw : labels.discard;
+  const turnSeat = !result && !collecting && hand.phase === "discard" ? hand.seat : null;
+  const turnId = turnSeat == null ? undefined : seats[turnSeat]?.userId;
+  const turnName = turnSeat == null ? null : members.find(member => member.userId === turnId)?.displayName ??
+    ((game.botSeats?.includes(turnSeat) ? (hk ? "電腦 " : "Bot ") : (hk ? "座位 " : "Seat ")) + (turnSeat + 1));
   const wind = progress.roundWind ?? 0;
   const stage = progress.finished ? (hk ? "完場" : "Final") : result ? (hk ? "結算" : "Result")
     : hk ? winds[wind] + "圈" : ["East","South","West","North"][wind] + " round";
@@ -176,7 +180,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         {own >= 0 && dealer !== null && <span>{hk ? "座風 " : "Seat wind: "}{(hk ? [...winds] : ["East","South","West","North"])[(own-dealer+4)%4]}</span>}
       </footer>
       <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>
-        {(collecting || winner == null) && <><span>{stage}</span><strong>{hand.remaining}</strong><span>{status}</span></>}
+        {(collecting || winner == null) && <><span>{stage}</span><strong>{hand.remaining}</strong><span className={styles.turnStatus} title={turnName ? turnName + " · " + status : undefined}>{turnName ? turnName + " · " + status : status}</span></>}
         {!collecting && winner != null && <div className={styles.winnerNotice} data-winner={winner}>
           <strong>{winnerName}</strong><span>{winMethod} · {result?.fan}{hk ? " 番" : " fan"}</span>
         </div>}
