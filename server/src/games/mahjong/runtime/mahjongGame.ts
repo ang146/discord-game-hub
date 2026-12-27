@@ -1,5 +1,5 @@
 import { MAHJONG_OPENING_MS } from "../../../../../shared/games/mahjong/opening";
-import { botTurn, resolveChoice, type MahjongStrategy } from "../bot/strategy";
+import { botTurn, resolveChoice, type MahjongStrategy, type BotRules } from "../bot/strategy";
 import { MAHJONG_GAME_ID, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
@@ -86,12 +86,14 @@ class MahjongGame implements GameRuntime {
   private nextAt: number | null = null;
 
   private readonly botSeats: Seat[];
+  private readonly botRules: BotRules;
   private openingUntil: number | null = null;
   private botAt: number | null = null;
 
   constructor(private readonly room: GameRoom, settings: MatchSettings,
     private readonly random: () => number, private readonly intervalMs: number,
     private readonly bots?: { strategy: MahjongStrategy; delayMs: number }, private readonly physicalOpening = false) {
+    this.botRules = {scoring:structuredClone(settings.scoring),flowersEnabled:!!settings.flowers};
     this.botSeats = seats.filter(seat => !room.seats[seat].memberId);
     this.match = new MahjongMatch(settings);
     this.hand = this.match.startHand(random, physicalOpening);
@@ -174,7 +176,7 @@ class MahjongGame implements GameRuntime {
     const { runtimeId, handNumber, revision } = this;
     // All bots in a shared claim window respond at the same wake-up.
     for (const seat of this.botSeats) {
-      const turn = botTurn(this.hand, {runtimeId,handNumber,revision,seat}, Date.now(), roundWind, dealer);
+      const turn = botTurn(this.hand, {runtimeId,handNumber,revision,seat}, Date.now(), roundWind, dealer, this.botRules);
       if (!turn.actions.length) continue;
       let action;
       try {
