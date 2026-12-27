@@ -21,12 +21,13 @@ import {
   refreshV2LobbyAfterLeave,
   reduceV2PlatformDataState,
   V2PlatformConnectionLifecycle,
+  type V2GameView,
 } from "./platformState";
 
 export type V2PlatformState = Readonly<{
   games: readonly V2GameDefinitionSnapshot[];
   lobby: V2LobbySnapshot | null;
-  room: V2RoomSnapshot | null;
+  room: V2RoomSnapshot<V2GameView> | null;
   connectionState: V2ConnectionState;
   isBusy: boolean;
   errorMessage: string | null;
@@ -46,8 +47,8 @@ export type V2PlatformState = Readonly<{
 }>;
 
 export function useV2Platform(
-  client?: V2SocketClient,
-  onLiveUpdate?: (before: V2RoomSnapshot | null, after: V2RoomSnapshot | null) => void,
+  client?: V2SocketClient<V2GameView>,
+  onLiveUpdate?: (before: V2RoomSnapshot<V2GameView> | null, after: V2RoomSnapshot<V2GameView> | null) => void,
 ): V2PlatformState {
   const t = useMessages();
   const [defaultClient] = useState(() => client ?? createDefaultV2SocketClient());
@@ -116,7 +117,7 @@ export function useV2Platform(
     return trackedRequest;
   }, [activeClient, perform]);
 
-  const loadRoom = useCallback((snapshot: V2RoomSnapshot | undefined) => {
+  const loadRoom = useCallback((snapshot: V2RoomSnapshot<V2GameView> | undefined) => {
     if (!snapshot) return;
     currentRoomRef.current = snapshot;
     dispatch({ type: "room-loaded", snapshot });
@@ -148,7 +149,7 @@ export function useV2Platform(
   }, [activeClient, perform, refreshLobby, state.room]);
 
   const updateRoom = useCallback(
-    async (operation: (roomId: string) => Promise<V2RoomSnapshot>) => {
+    async (operation: (roomId: string) => Promise<V2RoomSnapshot<V2GameView>>) => {
       const currentRoom = state.room;
       if (!currentRoom) return;
       loadRoom(await perform(() => operation(currentRoom.roomId)));
@@ -181,7 +182,7 @@ export function useV2Platform(
 
   async function play(action: BigTwoAction) {
     const game = state.room?.game;
-    if (!game) return;
+    if (!game || !("round" in game)) return;
     const { runtimeId, round, turn } = game;
     await updateRoom(roomId => activeClient.bigTwo({ roomId, runtimeId, round, turn, ...action }));
   }
