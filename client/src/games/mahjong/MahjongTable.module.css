@@ -219,9 +219,21 @@ button.avatar { cursor: pointer; }
 }
 
 .river {
-  display: grid;
-  gap: .26em .13em;
+  --discard-size: min(2.48vh, calc((var(--river-side-width) - 10px) / 9.3));
+  font-size: var(--discard-size);
+  width: calc(9.3em + 10px);
+  max-height: 4.48em;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #d6b97999 transparent;
+  padding: .08em .12em .14em;
   transform: translate(-50%,-50%);
+}
+.riverGrid {
+  display: grid;
+  grid-template-columns: repeat(8, 1em);
+  gap: .26em .13em;
 }
 .river .tile {
   height: 1.24em;
@@ -230,7 +242,7 @@ button.avatar { cursor: pointer; }
 }
 .river [data-latest="true"] .tile { outline: .10em solid #ffce60; }
 .bottom .river { top: 64%; }
-.top .river { top: 37%; }
+.top .river { top: 35%; }
 .left .river { left: 38%; top: 49%; }
 .right .river { left: 62%; top: 49%; }
 .hub {

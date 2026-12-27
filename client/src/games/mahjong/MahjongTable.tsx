@@ -1,7 +1,7 @@
 import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { MAHJONG_COLLECTION_MS, type MahjongAction, type MahjongRequest, type MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { zhHK } from "../../shared/i18n/messages";
 import { V2Avatar } from "../../platform/V2Avatar";
@@ -57,6 +57,19 @@ function Tile({ id }: { id: number | null }) {
         {id >= 34 && <small>{id < 38 ? numbers[id-34] : id-37}</small>}{special[id-27]}
       </strong>}
   </span>;
+}
+
+type RiverEntry = MahjongSnapshot["hand"]["river"][number];
+function DiscardRiver({direction,river,latest}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined}) {
+  const scroll = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (scroll.current && river.length > 24) scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [river.length]);
+  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={river.length > 24}>
+    <div className={styles.riverGrid}>
+      {river.map((r,i) => <div key={i} data-latest={r === latest}><Tile id={r.tile}/></div>)}
+    </div>
+  </div>;
 }
 
 type Props = {
@@ -212,18 +225,6 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         // copy of that physical tile in the river during the reveal.
         const river = hand.river.filter((r,i) => r.seat === seat &&
           !(result?.kind === "discard" && i === hand.river.length-1 && r.seat === result.from));
-        const columns = river.length > 24 ? 10 : river.length > 12 ? 8 : 6;
-        const rows = Math.max(1, Math.ceil(river.length / columns));
-        // Tile height 1.24em with a .26em row gap; the final row has no gap.
-        const rowPitch = rows * 1.24 + (rows - 1) * .26;
-        const riverWidth = direction === "left" || direction === "right"
-          ? `calc(var(--river-side-width) / ${columns * 1.13})`
-          : `${19 / (columns * 1.13)}vw`;
-        // Top and side rivers are only 12vh apart. The top river also needs
-        // clearance from the wall and the hub (which has a compact min-height).
-        const riverHeight = direction === "top"
-          ? `min(${10.5 / rowPitch}vh, calc((20vh - var(--river-hub-height)) / ${rowPitch}))`
-          : `${12 / rowPitch}vh`;
         const count = reveal?.tiles.length ?? hand.counts[seat];
         const melds = reveal?.melds ?? hand.melds[seat];
         const flowers = reveal?.flowers ?? hand.flowers[seat];
@@ -269,11 +270,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
               </div>;
             })}
           </div>
-          <div className={styles.river} data-river={direction}
-            style={{gridTemplateColumns: `repeat(${columns}, 1em)`,
-              fontSize: `min(4.4vh, ${riverHeight}, ${riverWidth})`}}>
-            {river.map((r,i) => <div key={i} data-latest={r === hand.river.at(-1)}><Tile id={r.tile}/></div>)}
-          </div>
+          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)}/>
         </section>;
       })}
     </div>
