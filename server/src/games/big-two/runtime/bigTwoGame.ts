@@ -10,7 +10,7 @@ import { deal } from "../rules/deal";
 import type { GameDefinition, GameRuntime } from "../../../platform/domain";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
 
-const names = ["Bot Alice", "Bot Bob", "Bot Carol", "Bot Dave"];
+import { botSeatName } from "../../../../../shared/platform/botSeatNames";
 
 export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
   gameId: BIG_TWO_GAME_ID,
@@ -72,7 +72,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
           ...(member.avatarUrl && { avatarUrl: member.avatarUrl }), isReady: this.ready.has(memberId) };
       }
       const botId = "bot-" + index;
-      return { type: "bot", botId, userId: botId, displayName: names[index],
+      return { type: "bot", botId, userId: botId, displayName: botSeatName(index),
         level: this.settings.botLevel, isReady: true };
     });
   }

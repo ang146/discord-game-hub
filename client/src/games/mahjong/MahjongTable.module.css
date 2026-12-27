@@ -228,6 +228,8 @@ button.avatar { cursor: pointer; }
   padding: .08em .12em .14em;
   transform: none;
 }
+.river[data-river-shape="wide"] { font-size: min(2.82vh, 1.15vw); }
+.river[data-river-shape="ultra"] { font-size: min(2.92vh, 1.09vw); }
 .riverGrid {
   display: grid;
   flex: none;
@@ -305,17 +307,19 @@ button.avatar { cursor: pointer; }
 
 .actions {
   position: absolute;
-  right: 6.5%;
-  bottom: max(19%, 18vh);
+  right: 0;
+  bottom: calc(100% + .45em);
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: end;
   flex-wrap: wrap;
   gap: .28em;
-  max-width: min(31vw, 22em);
+  width: max-content;
+  max-width: min(45vw, 24em);
   font-size: clamp(13px, 2.45vh, 24px);
 }
+.bottom .rack:has(.actions) { z-index: 2; }
 .actions time { font-variant-numeric: tabular-nums; color: #ffe09a; }
 .actions button {
   display: flex;
@@ -332,7 +336,7 @@ button.avatar { cursor: pointer; }
 }
 .actions .tile { font-size: .99em; }
 @media (max-height: 430px) {
-  .actions { max-width: 41vw; bottom: 18%; }
+  .actions { max-width: 46vw; }
   .actions button { min-height: 29px; }
   .actions .tile { font-size: .85em; }
 }

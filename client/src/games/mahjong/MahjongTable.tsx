@@ -1,3 +1,4 @@
+import { botSeatName } from "../../../../shared/platform/botSeatNames";
 import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
@@ -59,20 +60,27 @@ function Tile({ id }: { id: number | null }) {
   </span>;
 }
 
+type RiverShape = "normal" | "wide" | "ultra";
+function getRiverShape(): RiverShape {
+  if (typeof window === "undefined") return "normal";
+  const aspect = window.innerWidth / window.innerHeight;
+  return aspect >= 2.6 ? "ultra" : aspect >= 2.35 ? "wide" : "normal";
+}
 type RiverEntry = MahjongSnapshot["hand"]["river"][number];
-function DiscardRiver({direction,river,latest}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined}) {
+function DiscardRiver({direction,river,latest,shape}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined;shape:RiverShape}) {
   const vertical = direction === "left" || direction === "right";
-  const perLine = vertical ? 6 : 12;
-  const lines = Math.max(vertical ? 6 : 3, Math.ceil(river.length / perLine));
-  const overflow = river.length > 36;
+  const perLine = shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 5 : shape === "ultra" ? 18 : 17);
+  const baseLines = shape === "normal" ? (vertical ? 6 : 3) : (vertical ? 8 : 2);
+  const lines = Math.max(baseLines, Math.ceil(river.length / perLine));
+  const overflow = river.length > perLine * baseLines;
   const scroll = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!scroll.current || !overflow) return;
     const element = scroll.current;
     element.scrollTop = direction === "top" ? element.scrollHeight : 0;
     element.scrollLeft = direction === "left" ? element.scrollWidth : 0;
-  }, [direction, river.length, overflow]);
-  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow}>
+  }, [direction, river.length, overflow, shape]);
+  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow} data-river-shape={shape}>
     <div className={styles.riverGrid} style={{
       gridTemplateColumns: `repeat(${vertical ? lines : perLine}, 1em)`,
       gridTemplateRows: `repeat(${vertical ? perLine : lines}, 1.24em)`,
@@ -130,6 +138,12 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
     ? game.actions : [];
   const buttons = actions.filter(action => action.kind !== "discard");
   const deadline = actions.length ? hand.deadline : null;
+  const [riverShape,setRiverShape] = useState(getRiverShape);
+  useEffect(() => {
+    const resize = () => setRiverShape(getRiverShape());
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   const [offset] = useState(() => (room.serverTime ?? 0) - Date.now());
   const [now, setNow] = useState(Date.now);
   const [pending, setPending] = useState(false);
@@ -175,9 +189,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const active = result ? result.winner : hand.robbing?.from ?? (hand.phase === "claims" ? hand.river.at(-1)?.seat : hand.seat);
   const dealer = progress.dealer;
   const winner = result?.winner;
-  const winnerId = winner == null ? undefined : seats[winner]?.userId;
-  const winnerName = members.find(member => member.userId === winnerId)?.displayName ??
-    (winner == null ? "" : (hk ? "電腦 " : "Bot ") + (winner+1));
+  const seatName = (seat: number) => members.find(member => member.userId === seats[seat]?.userId)?.displayName ??
+    (game.botSeats?.includes(seat) ? botSeatName(seat) : (hk ? "座位 " : "Seat ") + (seat + 1));
+  const winnerName = winner == null ? "" : seatName(winner);
   const winMethod = result?.kind === "selfDraw" ? labels.selfDraw : labels.win;
   const collectingUntil = game.collectingUntil;
   const collecting = collectingUntil != null;
@@ -188,9 +202,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
     : hand.robbing ? (hk ? "搶槓" : "Rob kong") : hand.phase === "claims" ? (hk ? "等候回應" : "Claims")
     : hand.phase === "seven" ? (hk ? "七花" : "7 flowers") : hand.phase === "draw" ? labels.draw : labels.discard;
   const turnSeat = !result && !collecting && hand.phase === "discard" ? hand.seat : null;
-  const turnId = turnSeat == null ? undefined : seats[turnSeat]?.userId;
-  const turnName = turnSeat == null ? null : members.find(member => member.userId === turnId)?.displayName ??
-    ((game.botSeats?.includes(turnSeat) ? (hk ? "電腦 " : "Bot ") : (hk ? "座位 " : "Seat ")) + (turnSeat + 1));
+  const turnName = turnSeat == null ? null : seatName(turnSeat);
   const wind = progress.roundWind ?? 0;
   const stage = progress.finished ? (hk ? "完場" : "Final") : result ? (hk ? "結算" : "Result")
     : hk ? winds[wind] + "圈" : ["East","South","West","North"][wind] + " round";
@@ -214,21 +226,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         </div>}
         {hand.robbing && <Tile id={hand.robbing.tile} />}
       </div>
-      {(buttons.length > 0 || failed) && <div className={styles.actions}>
-        {failed && <span role="alert">{hk ? "操作未完成" : "Action failed"}</span>}
-        {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
-        {buttons.map((action,i) => <button key={i} type="button" disabled={disabled}
-          onClick={() => void play(action, Date.now())}>
-          {action.kind === "declareKong" && action.kongType
-            ? action.kongType === "concealed" ? (hk ? "暗槓" : "Concealed kong") : (hk ? "加槓" : "Added kong")
-            : labels[action.kind]}
-          {action.kind === "chow" && [0,1,2].map(n => <Tile key={n} id={action.first+n}/>)}
-          {action.kind === "declareKong" && <Tile id={action.tile}/>}
-        </button>)}
-      </div>}
       {seats.map(({ userId: id }, seat) => {
         const member = members.find(m => m.userId === id) ?? (game.botSeats?.includes(seat)
-            ? {displayName:(hk ? "電腦 " : "Bot ") + (seat+1),userId:undefined,avatarUrl:"/bot.png",disconnected:false}
+            ? {displayName:botSeatName(seat),userId:undefined,avatarUrl:"/bot.png",disconnected:false}
             : undefined);
         if (!member) return null;
         const direction = directions[(seat-Math.max(0,own)+4)%4];
@@ -270,6 +270,18 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
                 </span>;
               })}
             </div>
+              {own === seat && (buttons.length > 0 || failed) && <div className={styles.actions} data-hand-actions>
+                {failed && <span role="alert">{hk ? "操作未完成" : "Action failed"}</span>}
+                {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
+                {buttons.map((action,i) => <button key={i} type="button" disabled={disabled}
+                  onClick={() => void play(action, Date.now())}>
+                  {action.kind === "declareKong" && action.kongType
+                    ? action.kongType === "concealed" ? (hk ? "暗槓" : "Concealed kong") : (hk ? "加槓" : "Added kong")
+                    : labels[action.kind]}
+                  {action.kind === "chow" && [0,1,2].map(n => <Tile key={n} id={action.first+n}/>)}
+                  {action.kind === "declareKong" && <Tile id={action.tile}/>}
+                </button>)}
+              </div>}
           </div>
           <div className={styles.exposed} data-exposed={direction} data-many={flowers.length + melds.length * 4 > 14}>
             {melds.map((m,i) =>
@@ -285,7 +297,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
               </div>;
             })}
           </div>
-          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)}/>
+          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)} shape={riverShape}/>
         </section>;
       })}
     </div>
