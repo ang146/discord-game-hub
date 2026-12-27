@@ -1,6 +1,7 @@
 export const MAHJONG_GAME_ID = "mahjong";
 export const MAHJONG_ACTION = "v2:mahjong:action";
 export const MAHJONG_CLAIM_WINDOW_MS = 5000;
+export const MAHJONG_COLLECTION_MS = 650;
 
 type Claim = { kind: "chow"; first: number } | { kind: "pung" | "kong" | "win" };
 export type MahjongAction = Claim
@@ -28,6 +29,7 @@ export type MahjongSnapshot = {
   handNumber: number;
   revision: number;
   nextAt: number | null;
+  collectingUntil?: number;
   actions: MahjongAction[];
   botSeats?: number[];
   sharedHands: { seat: number; tiles: number[] }[];
