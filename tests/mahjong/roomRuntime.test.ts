@@ -89,11 +89,16 @@ function firstDiscard(two: boolean) {
 }
 
 test("simultaneous responders keep their revision and reveal no partial reply or winning decomposition", () => {
-  const { app, start, view, act, request } = fixture(firstDiscard(true));
+  const random = firstDiscard(true);
+  let remaining=135;
+  const { app, start, view, act, request } = fixture(()=>remaining-- > 0 ? random() : .999);
   start();
   act(0,{kind:"draw"});
   act(0,{kind:"discard",tile:33});
   const publicView = view(4);
+  expect(publicView.result).toBeNull();
+  const handsBefore = [0,1,2,3].map(seat=>view(seat).hand.concealed);
+  expect(publicView.hand.concealed).toEqual([]);
   const win = request(1,{kind:"win"});
   act(2,{kind:"win"});
   expect(view(4)).toEqual(publicView);
@@ -102,6 +107,17 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   const result = view(4);
   expect(result.result).toMatchObject({ winner:1, from:0, fan:8, deltas:["-128","256","-64","-64"] });
   expect(result.progress.totals).toEqual(result.result?.deltas);
+  const reveal = result.result!.revealedHands;
+  expect(reveal).toHaveLength(4);
+  for(const seat of [0,1,2,3]) {
+    expect(reveal[seat].tiles).toEqual(seat===1?[...handsBefore[seat],33]:handsBefore[seat]);
+    expect(view(seat).result?.revealedHands).toEqual(reveal);
+  }
+  expect(reveal[1].winningTileIndex).toBe(13);
+  expect(reveal[2].winningTileIndex).toBeNull();
+  expect(result.hand.concealed).toEqual([]);
+  vi.advanceTimersByTime(200);
+  expect(view(4).result).toBeNull();
   expect(JSON.stringify(result)).not.toContain("shape");
   app.dispose();
   expect(vi.getTimerCount()).toBe(0);

@@ -1,4 +1,4 @@
-import type { MahjongAction } from "../../../../../shared/games/mahjong/v2Mahjong";
+import type { MahjongAction, MahjongRevealedHand } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { ClaimWindow, type Claim, type Claimant } from "../rules/claims";
 import { evaluateFlowers, type FlowerRules, type Score, type Win } from "../rules/scoring";
 import { nextSeat, seats, Wall, type Seat, type Tile } from "../rules/tiles";
@@ -108,6 +108,23 @@ export class MahjongHand {
     const { seat, from, robbed, flowerScore } = this.state;
     if (seat === from) return { kind: "selfDraw", winner: seat, flowerScore } as const;
     return { kind: robbed ? "robKong" : "discard", winner: seat, from } as const;
+  }
+
+  // Called only for a terminal hand. Do not expose any hidden information during play.
+  settlementHands(): MahjongRevealedHand[] | null {
+    const state = this.state;
+    if (state.phase !== "win" && state.phase !== "exhausted") return null;
+    return seats.map(seat => {
+      const tiles = [...this.hands[seat]];
+      let winningTileIndex: number | null = null;
+      if (state.phase === "win" && state.seat === seat && !state.flowerScore) {
+        // A self-drawn tile is already present; a claimed discard (or robbed kong)
+        // is not in the winner's concealed hand, so append exactly one physical tile.
+        if (state.from !== seat) tiles.push(state.tile);
+        winningTileIndex = tiles.length - 1;
+      }
+      return {seat,tiles,winningTileIndex,melds:structuredClone(this.melds[seat]),flowers:[...this.flowers[seat]]};
+    });
   }
 
   get deadline() {

@@ -187,7 +187,7 @@ class MahjongGame implements GameRuntime {
         sharedHands.push({ seat, tiles: this.hand.view(seat, Date.now()).concealed });
       }
     }
-    // Do not project the decomposition, which includes the winning player's concealed sets.
+    // Public terminal reveal is intentionally separate from private live-hand projections.
     return {
       runtimeId: this.runtimeId, revision: this.revision, handNumber: this.handNumber,
       botSeats: [...this.botSeats], sharedHands,
@@ -199,6 +199,7 @@ class MahjongGame implements GameRuntime {
         winner: win.kind === "exhausted" ? null : win.winner,
         from: "from" in win ? win.from : null,
         fan: win.kind === "exhausted" ? null : win.score.payable,
+        revealedHands: structuredClone(result.revealedHands),
       } : null,
     };
   }

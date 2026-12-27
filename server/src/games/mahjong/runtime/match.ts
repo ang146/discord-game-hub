@@ -65,6 +65,8 @@ export class MahjongMatch {
         : { ...result, score };
     }
 
+    const revealedHands = hand.settlementHands();
+    if (!revealedHands) throw new Error("Missing terminal hand");
     const deltas = payout(outcome, this.settings.payment);
     for (const seat of seats) this.totals[seat] += deltas[seat];
     if (outcome.kind === "exhausted" || outcome.winner !== this.dealer) {
@@ -74,6 +76,6 @@ export class MahjongMatch {
     }
     this.current = null;
     this.offers.clear();
-    return { outcome, deltas, progress: this.progress };
+    return { outcome, deltas, progress: this.progress, revealedHands };
   }
 }

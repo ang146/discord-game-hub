@@ -30,6 +30,9 @@ test("locked settings, dealer repeat, discard rotation, cumulative totals and st
   expect(first.selfDrawWin(2)).toBe(true);
   const result = match.settle(first)!;
   expect(result.outcome).toMatchObject({ kind:"selfDraw", winner:2, score:{ intrinsic:10, payable:4 } });
+  expect(result.revealedHands.map(hand=>hand.tiles.length)).toEqual([13,13,14,13]);
+  expect(result.revealedHands[2].tiles).toEqual(first.view(2,0).concealed);
+  expect(result.revealedHands[2].winningTileIndex).toBe(13);
   expect(result.deltas).toEqual([-32n,-32n,96n,-32n]);
   expect(match.progress.dealer).toBe(2);
   expect(match.settle(first)).toBeNull();
@@ -65,7 +68,10 @@ test.each([1,2,4] as const)("%i circles from nonzero dealer, with repeat at fina
       hand.discard(seat,hand.view(seat,now).concealed.at(-1)!,now);
       hand.advance(now+3000);
     }
-    expect(match.settle(hand)?.deltas).toEqual([0n,0n,0n,0n]);
+    const exhausted = match.settle(hand)!;
+    expect(exhausted.deltas).toEqual([0n,0n,0n,0n]);
+    expect(exhausted.revealedHands).toHaveLength(4);
+    expect(exhausted.revealedHands.every(hand=>hand.tiles.length===13 && hand.winningTileIndex===null)).toBe(true);
   }
   expect(match.progress).toMatchObject({ dealer:null, roundWind:null, completedCircles:circles, finished:true });
   expect(match.progress.totals.reduce((a,b) => a+b)).toBe(0n);
@@ -77,7 +83,10 @@ test("flower-only win settles before normal draw and foreign match cannot settle
   const hand = match.startHand(shuffle({1:34,5:35,9:36,13:37,17:38,21:39,25:40}));
   expect(hand.decideSeven(3,true)).toBe(true);
   expect(new MahjongMatch(settings()).settle(hand)).toBeNull();
-  expect(match.settle(hand)).toMatchObject({
+  const settled = match.settle(hand)!;
+  expect(settled.revealedHands[3].flowers).toHaveLength(7);
+  expect(settled.revealedHands[3].winningTileIndex).toBeNull();
+  expect(settled).toMatchObject({
     outcome:{ kind:"selfDraw", winner:3, score:{ intrinsic:3 } },
     deltas:[-16n,-16n,-16n,48n], progress:{ dealer:3 },
   });
@@ -116,4 +125,7 @@ test("robbery pays from the declarer and uses the chosen claimant's own score", 
   const result = match.settle(hand)!;
   expect(result.outcome).toMatchObject({ kind:"robKong", winner:2, from:1, score:{ intrinsic:3 } });
   expect(result.deltas).toEqual([0n,-32n,32n,0n]);
+  expect(result.revealedHands[2].tiles.at(-1)).toBe(2);
+  expect(result.revealedHands[2].tiles.length).toBe(14);
+  expect(result.revealedHands[1].melds[0].tiles).toEqual([2,2,2]);
 });

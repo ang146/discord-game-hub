@@ -138,8 +138,12 @@ test("private Mahjong over authenticated loopback sockets, reconnect, parallel c
     expect(end.progress.totals).toEqual(end.result?.deltas);
     await expect.poll(() => spectator.latest()?.result).toEqual(end.result);
     expect(spectator.latest()?.sharedHands).toEqual([]);
+    expect(spectator.latest()?.result?.revealedHands).toHaveLength(4);
+    expect(spectator.latest()?.result?.revealedHands[1].tiles).toEqual([...end.hand.concealed,33]);
+    expect(spectator.latest()?.result?.revealedHands[1].winningTileIndex).toBe(13);
     expect(JSON.stringify(spectator.latest())).not.toMatch(/"wall"|"shape"|"replies"/);
     await expect.poll(() => back.latest()?.handNumber,{timeout:3000}).toBe(2);
+    expect(spectator.latest()?.result).toBeNull();
     await expect(b.client.mahjong(win)).rejects.toMatchObject({code:"INVALID_OPERATION"});
     await back.client.leaveRoom(roomId);
     await spectator.client.takeSeat(roomId);
