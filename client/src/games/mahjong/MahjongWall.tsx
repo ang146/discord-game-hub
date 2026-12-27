@@ -30,7 +30,7 @@ export function MahjongWall({wall, viewer, serverTime, hk}: {
     aria-label={hk ? "牌牆" : "Tile wall"}>
     {directions.map((_,seat)=>{
       const direction = directions[(seat-viewer+4)%4];
-      return <div key={seat} className={styles[direction]}>
+      return <div key={seat} className={styles[direction]} data-wall-side={direction}>
         {Array.from({length:stacks},(_,index)=>{
           const distance = (2*(seat*stacks+index)-wall.start+wall.total)%wall.total;
           const height = [distance,distance+1].filter(n=>n>=front && n<wall.total-back).length;

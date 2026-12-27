@@ -219,15 +219,15 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
                 </span>;
               })}
             </div>
-            <div className={styles.exposed} data-many={flowers.length + melds.length * 4 > 14}>
-              {melds.map((m,i) =>
-                <div key={i} className={styles.row}>
-                  {m.concealed && own !== seat && !reveal
-                    ? [0,1,2,3].map(k => <Tile key={k} id={null}/>)
-                    : m.tiles.map((tile,k) => <Tile key={k} id={tile}/>)}
-                </div>)}
-              {flowers.map(tile => <Tile key={tile} id={tile}/>)}
-            </div>
+          </div>
+          <div className={styles.exposed} data-exposed={direction} data-many={flowers.length + melds.length * 4 > 14}>
+            {melds.map((m,i) =>
+              <div key={i} className={styles.row}>
+                {m.concealed && own !== seat && !reveal
+                  ? [0,1,2,3].map(k => <Tile key={k} id={null}/>)
+                  : m.tiles.map((tile,k) => <Tile key={k} id={tile}/>)}
+              </div>)}
+            {flowers.map(tile => <Tile key={tile} id={tile}/>)}
           </div>
           <div className={styles.river} data-river={direction}
             style={{gridTemplateColumns: `repeat(${columns}, 1em)`,
