@@ -106,6 +106,8 @@ test("only an authorized viewer gets buttons for issued actions, with distinct c
   room.game.actions = [{kind:"chow",first:3},{kind:"chow",first:4},{kind:"pung"},{kind:"win"},{kind:"pass"}];
   const menu = render("0");
   expect(menu.match(/<button/g)).toHaveLength(5);
+  const bottom = menu.split("data-position=\"bottom\"")[1].split("</section>")[0];
+  expect(bottom).toContain("data-hand-actions=\"true\"");
   expect(menu).toContain("6.0s");
   serverTime = 6100;
   expect(render("0").match(/disabled=""/g)).toHaveLength(5);
