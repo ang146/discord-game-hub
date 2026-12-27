@@ -128,6 +128,7 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | 10 | `feat/mahjong-table-ui` | Render four-player board, hand, wall counts, discarded tiles, melds, flowers; desktop/mobile landscape readable. Shared platform avatar and controls retained. |
 | 11a | `feat/mahjong-table-actions` | Internal table sends only private server offers with hand and revision. Claim countdown follows server time. The server advances hands automatically. |
 | 11b | `feat/mahjong-room-settings` | Internal host config in More, locked after start. Auto-draw defaults on, stored per user on this device. Only a private draw offer can trigger it. |
+| 11c–d | Table locale and audio | HK and English controls, labels and settings. Shared platform music and effects only. Consecutive table updates trigger discard, private turn, win and next-deal cues. |
 | 11 | `feat/mahjong-actions-and-settings` | Draw/discard/chow/pung/kong/win/pass choices and 1.5s indicators; personal auto/manual draw, locale, audio/voice/global interaction reuse, config and result views. Split if needed into separately reviewable branches. |
 | 12 | `test/mahjong-acceptance` | Test authentic Discord sessions (2-3 humans + bots, reconnect, spectator privacy, scoring and match completion), mobile layout, bot latency and Big Two regression; surface remaining issues and acceptance. |
 
