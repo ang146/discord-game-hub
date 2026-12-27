@@ -10,6 +10,8 @@ import { LanguageSelect } from "../shared/i18n/Language";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
+  gameId?: string;
+  onGameChange?: (id:string)=>void;
   people?: LobbyPerson[];
   lobby: V2LobbySnapshot | null;
   connectionState: V2ConnectionState;
@@ -23,6 +25,7 @@ type Props = Readonly<{
 }>;
 
 export function V2LobbyView({
+  gameId, onGameChange,
   people = [],
   lobby,
   connectionState,
@@ -84,14 +87,20 @@ export function V2LobbyView({
             required
           />
         </label>
-        <div className={styles.gameChoice}>
+        {onGameChange ? <label className={styles.fieldLabel}>
+          {t.selected}
+          <select value={gameId} onChange={event=>onGameChange(event.target.value)}>
+            <option value="mahjong">{t.mahjong}</option>
+            <option value="big-two">{t.game}</option>
+          </select>
+        </label> : <div className={styles.gameChoice}>
           <span className={styles.gameIcon} aria-hidden="true">♠</span>
           <span>
             <strong>{t.game}</strong>
             <small>{t.capacity}</small>
           </span>
           <span className={styles.selectedTag}>{t.selected}</span>
-        </div>
+        </div>}
         <button
           className={styles.primaryButton}
           type="submit"

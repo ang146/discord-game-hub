@@ -155,3 +155,56 @@ test("four actual hands finish one circle, publish exact totals then release the
   expect(vi.getTimerCount()).toBe(0);
   app.dispose();
 });
+
+test.each([1,2,3])("%i human seats and fixed vacant bots complete a circle without taking reserved seats", count => {
+  let remaining = 0;
+  let random = firstDiscard(false);
+  const app = new PlatformApplication([mahjongTestRegistration(()=>{
+    if (!remaining) { random = firstDiscard(false); remaining = 135; }
+    remaining--;
+    return random();
+  },200,{delayMs:40,strategy:turn=>{
+    const {runtimeId,revision,handNumber,seat,actions} = turn;
+    expect(seat).toBeGreaterThanOrEqual(count);
+    expect(turn.hand).not.toHaveProperty("wall");
+    const index = actions.findIndex(a=>a.kind==="win" || a.kind==="draw" ||
+      (a.kind==="discard" && a.tile===33));
+    return {runtimeId,revision,handNumber,seat,index:index<0 ? actions.findIndex(a=>a.kind==="pass") : index};
+  }})]);
+  app.createRoom({...host,roomName:"mixed"});
+  for(const p of people.slice(1,count)) app.joinRoom(p);
+  app.joinRoom({...viewer,preference:"SPECTATE"});
+  app.updatePreGameConfig({...host,configuration:settings});
+  for(const p of people.slice(0,count)) app.setReady({...p,ready:true});
+  vi.advanceTimersByTime(5000);
+  const game = () => app.getRoom(viewer).game!;
+  expect(game().botSeats).toEqual([0,1,2,3].slice(count));
+  expect(game().hand.concealed).toEqual([]);
+  expect(game().actions).toEqual([]);
+  const original = app.getRoom(host).game;
+  app.presenceChanged(host,"disconnected");
+  vi.advanceTimersByTime(59999);
+  app.presenceChanged(host,"reconnected");
+  expect(app.getRoom(host).game).toEqual(original);
+  for(let dealer=0;dealer<4;dealer++){
+    for(let step=0; step<12 && !game().result; step++){
+      let acted=false;
+      for(const p of people.slice(0,count)){
+        const {runtimeId,revision,handNumber,actions} = app.getRoom(p).game!;
+        const action = actions.find(a=>a.kind==="win" || a.kind==="draw" || (a.kind==="discard" && a.tile===33)) ??
+          actions.find(a=>a.kind==="pass");
+        if(!action)continue;
+        app.gameAction({...p,gameId:"mahjong",request:{runtimeId,revision,handNumber,action}});
+        acted=true;
+        break;
+      }
+      if(!acted)vi.advanceTimersToNextTimer();
+    }
+    expect(game().result?.winner).toBe((dealer+1)%4);
+    expect(game().progress.totals.reduce((a,b)=>a+BigInt(b),0n)).toBe(0n);
+    vi.advanceTimersByTime(200);
+  }
+  expect(app.getRoom(host).status).toBe("WAITING");
+  app.dispose();
+  expect(vi.getTimerCount()).toBe(0);
+});
