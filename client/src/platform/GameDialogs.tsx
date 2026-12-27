@@ -7,10 +7,19 @@ import styles from "./V2Platform.module.css";
 
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdropDown = useRef(false);
+  function outside(event: {currentTarget:HTMLDialogElement;target:EventTarget;clientX:number;clientY:number}) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return event.target === event.currentTarget &&
+      (event.clientX < bounds.left || event.clientX > bounds.right ||
+       event.clientY < bounds.top || event.clientY > bounds.bottom);
+  }
   const hk = useMessages() === zhHK;
   useEffect(() => { ref.current?.showModal(); }, []);
   return <dialog ref={ref} className={styles.modal} aria-label={title}
-    onCancel={event => { event.preventDefault(); close(); }}>
+    onCancel={event => { event.preventDefault(); close(); }}
+    onPointerDown={event=>{backdropDown.current=outside(event);}}
+    onClick={event=>{if(backdropDown.current && outside(event)) close(); backdropDown.current=false;}}>
     <header><h2>{title}</h2><button type="button" className={styles.secondaryButton} aria-label={hk?"關閉":"Close"} onClick={close}>×</button></header>
     {children}
   </dialog>;

@@ -77,7 +77,7 @@ function RoomContent({
   const t = useMessages();
   const title = gameName(room.selectedGame,t);
   const hk = t === zhHK;
-  const [dialog,setDialog] = useState<"game"|"settings"|"rules"|null>(null);
+  const [dialog,setDialog] = useState<"game"|"settings"|"rules"|"personal"|null>(null);
   const [botLevel,setBotLevelDraft] = useState<BotLevel>("easy");
   const drawKey = "v2.mahjong.draw." + userId;
   const [autoDraw, setAutoDraw] = useState(() => {
@@ -174,9 +174,11 @@ function RoomContent({
           >
             {t.leave}
           </button>
-          <details className={styles.moreMenu}>
-            <summary>{t.more}</summary>
-            <div className={styles.morePanel}>
+          <button type="button" className={styles.secondaryButton + " " + styles.settingsTrigger} onClick={()=>setDialog("personal")}>{t.settings}</button>
+        </div>
+      </header>
+      {dialog === "personal" && <Modal title={t.settings} close={()=>setDialog(null)}>
+        <div className={styles.personalSettings}>
               <h3>{hk?"個人設定":"Personal preferences"}</h3>
               <h4>{hk?"通用":"General"}</h4>
               <label className={styles.sharing}>
@@ -231,10 +233,8 @@ function RoomContent({
               {isHost && otherMembers.length === 0 && (
                 <p className={styles.menuNote}>{t.hostNote}</p>
               )}
-            </div>
-          </details>
         </div>
-      </header>
+      </Modal>}
       {dialog === "game" && <GameSelector games={games ?? [room.selectedGame]} selected={room.selectedGame.gameId}
         choose={id=>{if(id!==room.selectedGame.gameId) void onChangeGame?.(id);}} close={()=>setDialog(null)}/>}
       {dialog === "rules" && <RulesDialog mahjong={!!mahjong} close={()=>setDialog(null)}/>}
@@ -264,10 +264,10 @@ function RoomContent({
         <div className={styles.roomWorkspace}>
           <div className={styles.tableArea}>
             <div className={styles.roomMode}>
-              <span>{hk?"遊戲模式":"Game Mode"}:</span>
+              <div className={styles.modeRow}><span>{hk?"遊戲模式":"Game Mode"}:</span>
               <button type="button" className={styles.secondaryButton} disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
                 onClick={()=>setDialog("game")}>{title}</button>
-              <button type="button" className={styles.secondaryButton} aria-label={hk?"遊戲規則":"Game rules"} onClick={()=>setDialog("rules")}>?</button>
+              <button type="button" className={styles.secondaryButton + " " + styles.rulesButton} aria-label={hk?"遊戲規則":"Game rules"} onClick={()=>setDialog("rules")}>?</button></div>
               <button type="button" className={styles.secondaryButton} onClick={()=>{setBotLevelDraft(isBotLevel(room.preGameConfiguration.botLevel)?room.preGameConfiguration.botLevel:"easy");setDialog("settings");}}>
                 {hk?"房間設定":"Room settings"}</button>
             </div>

@@ -912,7 +912,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 
 .liveRoom .roomHeaderActions { pointer-events: auto; gap: 0.7vw; }
 .liveRoom .roomHeaderActions .dangerButton,
-.liveRoom .moreMenu summary {
+.liveRoom .settingsTrigger {
   font: 600 clamp(11px, 1vw, 17px) "Segoe UI", system-ui, sans-serif;
   background: #222e3c;
   color: #deebff;
@@ -922,7 +922,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 }
 
 .liveRoom .dangerButton:hover { background: #6f383d; }
-.liveRoom .moreMenu summary:hover { background: #35485d; }
+.liveRoom .settingsTrigger:hover { background: #35485d; }
 .liveRoom .morePanel { background: #182534; }
 
 .gameHeading {
@@ -1106,7 +1106,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   }
 
   .roomHeaderActions .dangerButton,
-  .moreMenu summary {
+  .settingsTrigger {
     min-height: 32px;
     padding: 0 8px;
     font-size: 9px;
@@ -1154,7 +1154,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 }
 
 .tableArea { flex-direction: column; align-items: stretch; justify-content: flex-start; }
-.roomMode { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px; flex-shrink:0; font-size:13px; }
+.roomMode { display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:10px; flex-shrink:0; font-size:13px; }
 .roomMode button { min-height:32px; }
 .roomMode + .previewSection { flex:1; height:auto; }
 .modal { position:fixed; width:min(520px,90vw); max-height:86vh; overflow:auto; margin:auto; padding:20px; border:1px solid rgba(220,196,151,.28); border-radius:14px; color:#f0dfbc; background:#172017; box-shadow:0 14px 50px #0008; }
@@ -1177,3 +1177,16 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .ruleRows dt {font-weight:600}
 .morePanel h3,.morePanel h4 {margin:10px 0;font-size:14px}
 @media (orientation:landscape) and (max-height:580px) {.roomMode{gap:5px;padding:4px}.roomMode button{min-height:25px;padding:0 6px}.modal{padding:10px}}
+
+
+.personalSettings { display:grid; gap:12px; }
+.personalSettings h3,.personalSettings h4 { margin:0; font-size:15px; }
+.personalSettings > label { margin:0; }
+
+
+.modeRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.roomMode .rulesButton { width:30px; height:30px; min-height:30px; padding:0; flex-shrink:0; border-radius:50%; }
+@media (orientation:landscape) and (max-height:580px) {
+  .modeRow { gap:5px; }
+  .roomMode .rulesButton { width:25px; height:25px; min-height:25px; padding:0; }
+}
