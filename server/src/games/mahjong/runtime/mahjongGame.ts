@@ -257,9 +257,10 @@ class MahjongGame implements GameRuntime {
   }
 
   private apply(seat: Seat, action: unknown) {
-    if (!record(action, ["kind","tile","first"])) return false;
+    if (!record(action, ["kind","tile","first","kongType"])) return false;
     const now = Date.now();
-    const { kind, tile, first } = action;
+    const { kind, tile, first, kongType } = action;
+    if (kongType !== undefined && (kind !== "declareKong" || (kongType !== "concealed" && kongType !== "added"))) return false;
     if (kind === "discard" || kind === "declareKong") {
       if (typeof tile !== "number" || !Number.isInteger(tile) || first !== undefined) return false;
       return kind === "discard" ? this.hand.discard(seat,tile,now) : this.hand.declareKong(seat,tile,now);

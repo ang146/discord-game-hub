@@ -18,7 +18,7 @@ function conserved(game: MahjongHand, size = 136) {
   tileCounts(tiles);
 }
 
-test("concealed kongs require own draw and four tiles, redact faces and chain tail draws", () => {
+test("concealed kongs require own draw and four tiles, publish declared faces and chain tail draws", () => {
   const sources: string[] = [];
   const game = new MahjongHand(0, shuffle({ ...quad,16:32,20:32,24:32,28:32,135:24,134:23 }, false),
     (_, __, ___, ____, _____, context) => { sources.push(context.source); return false; });
@@ -26,13 +26,16 @@ test("concealed kongs require own draw and four tiles, redact faces and chain ta
   game.draw(0);
   expect(game.declareKong(1,31,1)).toBe(false);
   expect(game.declareKong(0,33,1)).toBe(false);
+  expect(game.legalActions(0,1)).toContainEqual({kind:"declareKong",tile:31,kongType:"concealed"});
+  expect(game.legalActions(1,1)).toEqual([]);
+  sources.length = 0;
   expect(game.declareKong(0,31,1)).toBe(true);
   expect(game.declareKong(0,31,1)).toBe(false);
   expect(game.view(0,1).concealed.at(-1)).toBe(24);
   expect(game.view(0,1).drawnTileIndex).toBe(10);
   expect(game.view(0,1).melds[0][0].tiles).toEqual([31,31,31,31]);
   for (const viewer of [null,1,2,3] as const) {
-    expect(game.view(viewer,1).melds[0][0]).toMatchObject({ concealed: true, tiles: [] });
+    expect(game.view(viewer,1).melds[0][0]).toMatchObject({ concealed: true, tiles: [31,31,31,31] });
   }
   game.selfDrawWin(0);
   expect(game.declareKong(0,32,2)).toBe(true);
@@ -165,7 +168,7 @@ test("settled reveal includes formerly concealed kongs, while live hand never pu
   game.draw(0);
   expect(game.declareKong(0,31,1)).toBe(true);
   expect(game.settlementHands()).toBeNull();
-  expect(game.view(null,1).melds[0][0].tiles).toEqual([]);
+  expect(game.view(null,1).melds[0][0].tiles).toEqual([31,31,31,31]);
   expect(game.selfDrawWin(0)).toBe(true);
   const reveal = game.settlementHands()!;
   expect(reveal[0].melds[0].tiles).toEqual([31,31,31,31]);
