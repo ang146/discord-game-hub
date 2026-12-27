@@ -69,26 +69,24 @@ function getRiverShape(): RiverShape {
 type RiverEntry = MahjongSnapshot["hand"]["river"][number];
 function DiscardRiver({direction,river,latest,shape}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined;shape:RiverShape}) {
   const vertical = direction === "left" || direction === "right";
-  const perLine = shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 5 : shape === "ultra" ? 18 : 17);
-  const baseLines = shape === "normal" ? (vertical ? 6 : 3) : (vertical ? 8 : 2);
+  const perLine = shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 8 : shape === "ultra" ? 18 : 17);
+  const baseLines = shape === "normal" ? (vertical ? 6 : 3) : (vertical ? 5 : 2);
   const lines = Math.max(baseLines, Math.ceil(river.length / perLine));
   const overflow = river.length > perLine * baseLines;
   const scroll = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!scroll.current || !overflow) return;
     const element = scroll.current;
-    element.scrollTop = direction === "top" ? element.scrollHeight : 0;
-    element.scrollLeft = direction === "left" ? element.scrollWidth : 0;
+    element.scrollTop = element.scrollHeight;
   }, [direction, river.length, overflow, shape]);
   return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow} data-river-shape={shape}>
     <div className={styles.riverGrid} style={{
-      gridTemplateColumns: `repeat(${vertical ? lines : perLine}, 1em)`,
-      gridTemplateRows: `repeat(${vertical ? perLine : lines}, 1.24em)`,
+      gridTemplateColumns: `repeat(${perLine}, 1em)`,
+      gridTemplateRows: `repeat(${lines}, 1.24em)`,
     }}>
       {river.map((r,i) => {
         const line = Math.floor(i / perLine), offset = i % perLine;
-        const gridRow = direction === "top" ? line + 1 : direction === "bottom" ? lines - line : direction === "left" ? perLine - offset : offset + 1;
-        const gridColumn = direction === "top" ? offset + 1 : direction === "bottom" ? perLine - offset : direction === "left" ? line + 1 : lines - line;
+        const gridRow = line + 1, gridColumn = offset + 1;
         return <div key={i} data-latest={r === latest} style={{gridRow,gridColumn}}><Tile id={r.tile}/></div>;
       })}
     </div>
