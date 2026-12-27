@@ -208,3 +208,26 @@ test("Mahjong bot seats reuse the existing Big Two avatar without replacing huma
   room.game.result = {kind:"selfDraw",winner:3,from:null,fan:1,deltas:["-1","-1","-1","3"],revealedHands:[]};
   expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).toMatch(/data-winner="3"><strong>Bot Dave<\/strong>/);
 });
+
+test("claim buttons show the specific discard, robbed kong and drawn win tiles",()=>{
+  const room=tableRoom();
+  const render=()=>renderToStaticMarkup(<MahjongTable room={room} userId="0" send={async()=>{}}/>);
+  const button=(markup:string,kind:string)=>markup.split('data-action-kind="'+kind+'"')[1].split("</button>")[0];
+  const images=(markup:string,kind:string)=>[...button(markup,kind).matchAll(/role="img" aria-label="([^"]+)"/g)].map(m=>m[1]);
+  room.game.hand.phase="claims";
+  room.game.hand.river=[{seat:3,tile:4}];
+  room.game.actions=[{kind:"chow",first:3},{kind:"pung"},{kind:"kong"},{kind:"win"},{kind:"pass"}];
+  const claim=render();
+  expect(images(claim,"chow")).toEqual(["4 Characters","5 Characters","6 Characters"]);
+  for(const kind of ["pung","kong","win"]) expect(images(claim,kind)).toEqual(["5 Characters"]);
+  expect(images(claim,"pass")).toEqual([]);
+  room.game.hand.robbing={from:2,tile:33};
+  room.game.actions=[{kind:"win"},{kind:"pass"}];
+  expect(images(render(),"win")).toEqual(["White dragon"]);
+  room.game.hand.phase="discard";room.game.hand.robbing=null;
+  room.game.hand.concealed=[0,32,8];room.game.hand.drawnTileIndex=1;
+  room.game.actions=[{kind:"selfDraw"},{kind:"declareKong",tile:32,kongType:"concealed"}];
+  const draw=render();
+  expect(images(draw,"selfDraw")).toEqual(["Green dragon"]);
+  expect(images(draw,"declareKong")).toEqual(["Green dragon"]);
+});
