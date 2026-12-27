@@ -37,6 +37,16 @@ test("the table hub names the active discarding player for any viewer", () => {
   expect(render()).not.toContain("Suki · Discard");
 });
 
+test("discard rivers use fixed grid sizing and mark overflow without dropping old tiles", () => {
+  const room = tableRoom();
+  room.game.hand.river = Array.from({length:28}, (_,tile) => ({seat:0,tile}));
+  const markup = renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+  expect(markup).toContain("data-river=\"bottom\" data-river-overflow=\"true\"");
+  expect(markup.match(/data-latest=/g)).toHaveLength(28);
+  expect(markup.match(/data-latest="true"/g)).toHaveLength(1);
+  expect(markup).not.toContain("grid-template-columns:repeat(");
+});
+
 test("declared concealed kong is visible to other seats", () => {
   const room = tableRoom();
   room.game.hand.melds[3][0].tiles = [33,33,33,33];
