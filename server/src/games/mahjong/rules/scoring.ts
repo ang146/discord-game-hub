@@ -133,7 +133,10 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
             const index=ordinary.findIndex(a=>a.name==="門前清"); if(index>=0) ordinary.splice(index,1);
           }
           ordinary.push({name:"坎坎糊",fan:8});
-          if (ends && honours && suits.size && rules.profile==="research") ordinary.push({name:"混么九",fan:1});
+          if (ends && honours && suits.size) {
+            // Both include all-pungs (3 fan). Add only the independent terminal bonus.
+            ordinary.push({name:rules.profile==="house"?"花么九":"混么九",fan:1});
+          }
         } else if (ends && honours && suits.size && rules.profile==="house") ordinary.push({name:"花么九",fan:4});
         else {
           ordinary.push({name:"對對糊",fan:3});
