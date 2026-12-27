@@ -2,65 +2,41 @@ import { useState } from "react";
 import { useMessages } from "../../shared/i18n/locale";
 import { zhHK } from "../../shared/i18n/messages";
 import type { V2JsonValue } from "../../platform/types";
+import { RadioGroup } from "../../platform/GameDialogs";
 import styles from "../../platform/V2Platform.module.css";
 
 type Config = Record<string,V2JsonValue>;
-
-// Each unresolved house variant must be selected explicitly in the internal room.
-const fields: [string,string,string, ...[V2JsonValue,string,string][]][] = [
-  ["initialDealer","起莊座位","First dealer",...[0,1,2,3].map((n):[number,string,string]=>[n,String(n+1),String(n+1)])],
-  ["circles","圈數","Circles",...[1,2,4].map((n):[number,string,string]=>[n,String(n),String(n)])],
-  ["scoring.minimum","起糊","Minimum fan",[0,"雞糊","0"],[1,"1","1"],[3,"3","3"],[5,"5","5"]],
-  ["scoring.cap","爆棚","Fan cap",...[4,8,10,13,18,30].map((n):[number,string,string]=>[n,String(n),String(n)]),["unlimited","無上限","Unlimited"]],
-  ["flowers","花牌","Flowers",[false,"無花牌","Off"],[{sevenBypassesMinimum:false},"七花要夠番","Seven requires minimum"],[{sevenBypassesMinimum:true},"七花免起糊限制","Seven ignores minimum"]],
-  ["payment.ladder","辣上","Ladder",["half","半辣上","Half"],["full","全辣上","Full"]],
-  ["payment.discard","出銃","Discard payment",["half","半銃","Half"],["full","全銃","Full"]],
-  ["passedWin","過水","Passed win",["sameTile","同一隻","Same tile"],["allDiscards","全部棄牌","All discards"]],
-  ["scoring.profile","番表","Fan profile",["house","自訂","House"],["research","參考","Reference"]],
-  ["scoring.pairs","七對子","Seven pairs",["distinctPairs","七款","Distinct"],["twoPairs","四隻當兩對","Quad counts twice"]],
-  ["scoring.smallWinds","小四喜","Little four winds",["off","不計","Off"],["ordinary6","6 番","6 fan"],["fixed10","固定 10 番","Fixed 10"]],
-  ["scoring.fourConcealed","四暗刻","Four concealed", [false,"不計","Off"],[true,"計","On"]],
-  ["scoring.fullFlowerSet","一台花","Flower set",[null,"不計","Off"],[1,"1","1"],[2,"2","2"]],
-];
-
-export function MahjongSettings({ config, save, disabled }: {
-  config: Readonly<Record<string,unknown>>;
-  save: (value: Config) => Promise<unknown>;
-  disabled: boolean;
+export function MahjongSettings({ config, save, disabled, cancel }: {
+  config: Readonly<Record<string,unknown>>; save: (value: Config) => Promise<unknown>; disabled:boolean; cancel:()=>void;
 }) {
   const hk = useMessages() === zhHK;
-  const [pending,setPending] = useState(false);
-  const [error,setError] = useState(false);
-  return <form onSubmit={async event => {
-    event.preventDefault();
-    if (pending || disabled) return;
-    const data = new FormData(event.currentTarget);
-    const scoring: Config = {}, payment: Config = {};
-    const result: Config = {scoring,payment};
-    for (const [path] of fields) {
-      const raw = data.get(path);
-      if (!raw || typeof raw !== "string") return;
-      const [group,key] = path.split(".");
-      const target = group === "scoring" ? scoring : group === "payment" ? payment : result;
-      if (raw !== "null") target[key ?? group] = JSON.parse(raw);
-    }
-    setPending(true);
-    setError(false);
-    try { await save(result); } catch { setError(true); } finally { setPending(false); }
+  const scoring = config.scoring as Config | undefined, payment = config.payment as Config | undefined;
+  const [circles,setCircles] = useState(Number(config.circles ?? 1));
+  const [minimum,setMinimum] = useState(Number(scoring?.minimum ?? 0));
+  const [cap,setCap] = useState<number|string>(typeof scoring?.cap === "number" ? scoring.cap : scoring?.cap === "unlimited" ? "unlimited" : 8);
+  const [flowers,setFlowers] = useState(config.flowers !== false);
+  const [ladder,setLadder] = useState(payment?.ladder === "full" ? "full" : "half");
+  const [discard,setDiscard] = useState(payment?.discard === "full" ? "full" : "half");
+  const [pending,setPending] = useState(false), [error,setError] = useState(false);
+  const locked = pending || disabled;
+  return <form onSubmit={async event=>{
+    event.preventDefault(); if(locked) return;
+    setPending(true);setError(false);
+    try {
+      await save({ circles, flowers:flowers?{sevenBypassesMinimum:true}:false, passedWin:"sameTile",
+        scoring:{minimum,cap,profile:"house",pairs:"distinctPairs",smallWinds:"fixed10",fourConcealed:true,fullFlowerSet:2},
+        payment:{ladder,discard} });
+      cancel();
+    } catch {setError(true);} finally {setPending(false);}
   }}>
-    {fields.map(([path,zh,en,...options]) => {
-      const [group,key] = path.split(".");
-      const obj = config[group];
-      const value = !key ? obj : obj && typeof obj === "object" ? Reflect.get(obj,key) : undefined;
-      const empty = path === "scoring.fullFlowerSet" && obj ? "null" : "";
-      return <label className={styles.fieldLabel} key={path}>{hk ? zh : en}
-        <select name={path} required disabled={pending || disabled} defaultValue={JSON.stringify(value) ?? empty}>
-          <option value="">—</option>
-          {options.map(([v,h,e]) => <option key={JSON.stringify(v)} value={JSON.stringify(v)}>{hk ? h : e}</option>)}
-        </select>
-      </label>;
-    })}
-    {error && <span role="alert">{hk ? "未能儲存設定" : "Could not save settings"}</span>}
-    {!disabled && <button className={styles.primaryButton} disabled={pending}>{hk ? "儲存設定" : "Save settings"}</button>}
+    <RadioGroup title={hk?"圈數":"Circles"} value={circles} options={[[1,"1"],[2,"2"],[4,"4"]]} onChange={setCircles} disabled={locked}/>
+    <RadioGroup title={hk?"起糊":"Minimum fan"} value={minimum} options={[[0,hk?"雞":"0"],[1,"1"],[3,"3"],[5,"5"]]} onChange={setMinimum} disabled={locked}/>
+    <RadioGroup<number|string> title={hk?"爆棚":"Fan cap"} value={cap} options={[[8,"8"],[13,"13"],[18,"18"],["unlimited",hk?"無上限":"Unlimited"]]} onChange={setCap} disabled={locked}/>
+    <RadioGroup title={hk?"花牌":"Flowers"} value={flowers} options={[[true,hk?"有花":"On"],[false,hk?"無花":"Off"]]} onChange={setFlowers} disabled={locked}/>
+    <RadioGroup title={hk?"辣上":"Ladder"} value={ladder} options={[["half",hk?"半辣":"Half"],["full",hk?"全辣":"Full"]]} onChange={setLadder} disabled={locked}/>
+    <RadioGroup title={hk?"銃":"Discard payment"} value={discard} options={[["half",hk?"半銃":"Half"],["full",hk?"全銃":"Full"]]} onChange={setDiscard} disabled={locked}/>
+    {error && <p role="alert">{hk?"未能儲存設定":"Could not save settings"}</p>}
+    <div className={styles.modalActions}><button type="button" className={styles.secondaryButton} onClick={cancel}>{disabled?(hk?"關閉":"Close"):(hk?"取消":"Cancel")}</button>
+      {!disabled && <button className={styles.primaryButton} disabled={pending}>{hk?"儲存設定":"Save settings"}</button>}</div>
   </form>;
 }

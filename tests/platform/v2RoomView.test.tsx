@@ -88,20 +88,19 @@ describe("V2 Room shell", () => {
     expect(html).toContain("Alice 嘅座位");
     expect(html).toContain("坐 3 號位");
     expect(html).toContain("旁觀者睇我嘅手牌");
-    expect(html).toContain("電腦難度");
+    expect(html).toContain("房間設定");
+    expect(html).toContain("遊戲規則");
     expect(html).toContain("5 秒");
     expect(html).not.toContain("Take Seat");
   });
 
-  test("the host can select Professional alongside the existing levels with Easy as default", () => {
+  test("room settings and game rules live outside personal preferences", () => {
     const markup = renderRoom(createRoom(), "host");
-    const difficulty = markup.split("Bot difficulty")[1].split("</select>")[0];
-    const options = [...difficulty.matchAll(/<option value="([^"]+)"([^>]*)>([^<]+)<\/option>/g)]
-      .map(([, value, attributes, label]) => [value, label, attributes.includes("selected")]);
-    expect(options).toEqual([
-      ["easy", "Easy", true], ["normal", "Normal", false], ["hard", "Hard", false],
-      ["professional", "Professional", false],
-    ]);
+    expect(markup).toContain("Personal preferences");
+    expect(markup).toContain("Room settings");
+    expect(markup).toContain('aria-label="Game rules"');
+    expect(markup).not.toContain("Bot difficulty");
+    expect(markup).not.toContain("Game-specific preferences");
   });
 
   test("shows seated and spectator avatars and falls back to a name initial", () => {

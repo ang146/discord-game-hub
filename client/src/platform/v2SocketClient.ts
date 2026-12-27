@@ -15,7 +15,7 @@ import { V2_SOCKET_EVENTS, V2_SNAPSHOT_EVENT } from "../../../shared/platform/v2
 
 export { V2_SOCKET_EVENTS as V2_CLIENT_EVENTS };
 
-export type V2Snapshot<View = BigTwoSnapshot> = { lobby: V2LobbySnapshot; room: V2RoomSnapshot<View> | null };
+export type V2Snapshot<View = BigTwoSnapshot> = { games?: readonly import("./types").V2GameDefinitionSnapshot[]; lobby: V2LobbySnapshot; room: V2RoomSnapshot<View> | null };
 
 export interface V2SocketLike<View = BigTwoSnapshot> {
   on(event: typeof V2_SNAPSHOT_EVENT, listener: (snapshot: V2Snapshot<View>) => void): unknown;

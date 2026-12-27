@@ -1,0 +1,56 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { useMessages } from "../shared/i18n/locale";
+import { zhHK } from "../shared/i18n/messages";
+import type { V2GameDefinitionSnapshot } from "./types";
+import { gameName } from "./gameName";
+import styles from "./V2Platform.module.css";
+
+export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const hk = useMessages() === zhHK;
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return <dialog ref={ref} className={styles.modal} aria-label={title}
+    onCancel={event => { event.preventDefault(); close(); }}>
+    <header><h2>{title}</h2><button type="button" className={styles.secondaryButton} aria-label={hk?"關閉":"Close"} onClick={close}>×</button></header>
+    {children}
+  </dialog>;
+}
+
+export function GameSelector({ games, selected, choose, close }: {
+  games: readonly V2GameDefinitionSnapshot[]; selected?: string; choose: (id:string)=>void; close:()=>void;
+}) {
+  const t = useMessages(), hk = t === zhHK;
+  return <Modal title={hk?"選擇遊戲":"Choose game"} close={close}>
+    <h3>{hk?"牌類遊戲":"Card games"}</h3><div className={styles.gameOptions}>
+      {games.map(game => <button key={game.gameId} type="button" className={styles.gameOption}
+        aria-pressed={selected===game.gameId} onClick={()=>{choose(game.gameId);close();}}>{gameName(game,t)}</button>)}
+    </div>
+  </Modal>;
+}
+
+export function RadioGroup<T extends string | number | boolean>({ title, value, options, onChange, disabled }: {
+  title:string; value:T; options: readonly (readonly [T,string])[]; onChange:(value:T)=>void; disabled?:boolean;
+}) {
+  return <fieldset className={styles.radioGroup} disabled={disabled}><legend>{title}</legend>
+    <div>{options.map(([option,label])=><label key={String(option)} data-selected={value===option}>
+      <input type="radio" name={title} checked={value===option} onChange={()=>onChange(option)} />{label}
+    </label>)}</div></fieldset>;
+}
+
+export function RulesDialog({ mahjong, close }: { mahjong:boolean; close:()=>void }) {
+  const t = useMessages(), hk = t === zhHK;
+  const rows = [
+    ["1", "平糊、自摸、中發白（刻／槓）、門風、圈風、搶槓、槓上自摸、河底撈魚、海底撈月、無花、靚花", "All sequences, self draw, dragon/wind pung or kong, rob kong, kong draw, last tile, no flowers, matching flower"],
+    ["2","一台花","Complete flower set"],["3","對對糊、混一色、七花糊","All pungs, half flush, seven flowers"],
+    ["5","小三元、槓上槓自摸","Little dragons, double kong draw"],["7","清一色、七對子","Full flush, seven distinct pairs"],
+    ["8","大三元、八大花糊","Big dragons, eight flowers"],["10","天糊、地糊、小四喜、字一色、四暗刻","Heavenly/earthly win, little winds, all honours, four concealed pungs"],
+    ["12","十八羅漢","Four kongs"],["13","十三么","Thirteen orphans"],["15","大四喜、九子連環","Big winds, nine gates"],
+  ];
+  return <Modal title={(mahjong?t.mahjong:t.game)+(hk?"規則":" rules")} close={close}>
+    {mahjong ? <><p>{hk?"四人遊戲，摸牌、打牌，可上、碰、槓、食糊。一般糊牌為四組加一對；截糊按座位順序，過水同一隻牌限制，流局過莊。":"Four players draw and discard, claiming chow, pung, kong or win. A standard win has four sets and a pair. Discard wins follow seat order; passed wins restrict the same tile; a draw passes the dealer."}</p>
+      <h3>{hk?"番表":"Fan table"}</h3><dl className={styles.ruleRows}>{rows.map(([fan,h,e])=><div key={fan}><dt>{fan}</dt><dd>{hk?h:e}</dd></div>)}</dl>
+      <p>{hk?"一台花已包括同組靚花，七對子必須七款不同牌。按房間起糊及爆棚設定結算。":"A complete flower set includes its matching flower. Seven pairs must be distinct. The room minimum and fan cap apply."}</p></>
+    : <><p>{hk?"每人十三張牌，3 最細、2 最大。第一手必須包括方塊 3，之後出相同張數更大嘅牌組，或跳過。所有其他玩家跳過後可自由出牌。先出完手牌者勝。":"Each player has thirteen cards, ranked 3 low to 2 high. The first play must include the three of diamonds. Beat the previous play with the same number of cards or pass. If everyone else passes, lead any legal combination. First player out wins."}</p>
+      <p>{hk?"可出單張、一對、三條、五張牌組（順子、同花、葫蘆、四條加一張、同花順）。":"Play singles, pairs, triples or five-card hands (straight, flush, full house, four of a kind plus one, straight flush)."}</p></>}
+  </Modal>;
+}

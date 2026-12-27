@@ -1,8 +1,11 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import type { LobbyPerson } from "../../../shared/platform/v2SocketEvents";
 import { V2Avatar } from "./V2Avatar";
 import { AudioControls } from "./audio/AudioControls";
-import type { V2LobbySnapshot } from "./types";
+import { GameSelector } from "./GameDialogs";
+import { gameName } from "./gameName";
+import { zhHK } from "../shared/i18n/messages";
+import type { V2GameDefinitionSnapshot, V2LobbySnapshot } from "./types";
 import { isCreateRoomEnabled } from "./platformState";
 import type { V2ConnectionState } from "./v2SocketClient";
 import { useMessages } from "../shared/i18n/locale";
@@ -10,6 +13,7 @@ import { LanguageSelect } from "../shared/i18n/Language";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
+  games?: readonly V2GameDefinitionSnapshot[];
   gameId?: string;
   onGameChange?: (id:string)=>void;
   people?: LobbyPerson[];
@@ -25,7 +29,7 @@ type Props = Readonly<{
 }>;
 
 export function V2LobbyView({
-  gameId, onGameChange,
+  gameId, onGameChange, games,
   people = [],
   lobby,
   connectionState,
@@ -38,6 +42,8 @@ export function V2LobbyView({
   onSpectate,
 }: Props) {
   const t = useMessages();
+  const [picking,setPicking] = useState(false);
+  const selected = games?.find(game=>game.gameId===gameId);
   function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onCreateRoom();
@@ -87,18 +93,12 @@ export function V2LobbyView({
             required
           />
         </label>
-        {onGameChange ? <label className={styles.fieldLabel}>
-          {t.selected}
-          <select value={gameId} onChange={event=>onGameChange(event.target.value)}>
-            <option value="mahjong">{t.mahjong}</option>
-            <option value="big-two">{t.game}</option>
-          </select>
-        </label> : <div className={styles.gameChoice}>
-          <span className={styles.gameIcon} aria-hidden="true">♠</span>
-          <span>
-            <strong>{t.game}</strong>
-            <small>{t.capacity}</small>
-          </span>
+        {onGameChange && games?.length ? <div className={styles.fieldLabel}>
+          {t===zhHK?"遊戲模式":"Game Mode"}<button className={styles.secondaryButton} type="button" onClick={()=>setPicking(true)}>
+            {selected?gameName(selected,t):t.game}</button>
+        </div> : <div className={styles.gameChoice}>
+          <span className={styles.gameIcon} aria-hidden="true">?</span>
+          <span><strong>{t.game}</strong><small>{t.capacity}</small></span>
           <span className={styles.selectedTag}>{t.selected}</span>
         </div>}
         <button
@@ -110,6 +110,7 @@ export function V2LobbyView({
         </button>
       </form>
 
+      {picking && games && onGameChange && <GameSelector games={games} selected={gameId} choose={onGameChange} close={()=>setPicking(false)}/>}
       <div className={styles.roomListSection}>
         <div className={styles.sectionHeading}>
           <div>
@@ -148,7 +149,7 @@ export function V2LobbyView({
                 <div className={styles.roomCardHeader}>
                   <div>
                     <h4>{room.name}</h4>
-                    <p>{room.selectedGame.gameId === "big-two" ? t.game : room.selectedGame.displayName}</p>
+                    <p>{gameName(room.selectedGame,t)}</p>
                   </div>
                   <span
                     className={`${styles.statusPill} ${room.status === "IN_PLAY" ? styles.statusPlaying : ""}`}

@@ -10,6 +10,7 @@ import { useMessages } from "../shared/i18n/locale";
 import { createDefaultV2SocketClient } from "./defaultClient";
 import type {
   V2CreateRoomRequest,
+  V2GameDefinitionSnapshot,
   V2JoinPreference,
   V2LobbySnapshot,
   V2RoomSnapshot,
@@ -23,6 +24,7 @@ import {
 } from "./platformState";
 
 export type V2PlatformState = Readonly<{
+  games: readonly V2GameDefinitionSnapshot[];
   lobby: V2LobbySnapshot | null;
   room: V2RoomSnapshot | null;
   connectionState: V2ConnectionState;
@@ -58,6 +60,7 @@ export function useV2Platform(
     () => activeClient.getConnectionState(),
   );
   const [pending, setPending] = useState(0);
+  const [games,setGames] = useState<readonly V2GameDefinitionSnapshot[]>([]);
   const connectionEpoch = useRef(0);
   const lobbyRefreshInFlight = useRef<Promise<void> | null>(null);
   const revision = useRef(0);
@@ -99,6 +102,7 @@ export function useV2Platform(
     const request = perform(() => activeClient.sync()).then((snapshot) => {
       if (snapshot) {
         synced.current = true;
+        if(snapshot.games) setGames(snapshot.games);
         currentRoomRef.current = snapshot.room;
         dispatch({ type: "sync", ...snapshot });
       }
@@ -185,6 +189,7 @@ export function useV2Platform(
   useEffect(() => {
     const stopSnapshots = activeClient.subscribe(snapshot => {
       revision.current++;
+      if(snapshot.games) setGames(snapshot.games);
       const previous = currentRoomRef.current;
       currentRoomRef.current = snapshot.room;
       dispatch({ type: "sync", ...snapshot });
@@ -234,6 +239,7 @@ export function useV2Platform(
   }, [activeClient, refreshLobby]);
 
   return {
+    games,
     lobby: state.lobby,
     room: state.room,
     connectionState,
