@@ -1,6 +1,6 @@
 import { MAHJONG_OPENING_MS } from "../../../../../shared/games/mahjong/opening";
 import { botTurn, resolveChoice, type MahjongStrategy } from "../bot/strategy";
-import { MAHJONG_GAME_ID, MAHJONG_CLAIM_WINDOW_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_GAME_ID, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
 import type { GameRuntime } from "../../../platform/domain";
@@ -82,6 +82,7 @@ class MahjongGame implements GameRuntime {
   private handNumber = 1;
   private disposed = false;
   private settlement: Settlement | null = null;
+  private collecting = false;
   private nextAt: number | null = null;
 
   private readonly botSeats: Seat[];
@@ -147,6 +148,14 @@ class MahjongGame implements GameRuntime {
     }
     if (this.match.progress.finished) return this.dispose();
     if (this.nextAt !== null) {
+      if (!this.collecting && this.physicalOpening) {
+        this.collecting = true;
+        this.nextAt = Date.now() + MAHJONG_COLLECTION_MS;
+        this.revision++;
+        return;
+      }
+      this.collecting = false;
+      this.settlement = null;
       this.nextAt = null;
       this.hand = this.match.startHand(this.random, this.physicalOpening);
       this.handNumber++;
@@ -215,6 +224,7 @@ class MahjongGame implements GameRuntime {
       ...(wall && {wall:{...wall,front:opening ? 0 : wall.front,back:opening ? 0 : wall.back,replacementSeats:opening ? [] : wall.replacementSeats,readyAt:this.openingUntil}}),
       actions: opening || seat === null || this.room.isDisconnected(viewerId) ? [] : this.hand.legalActions(seat, now),
       hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : hand, nextAt: this.nextAt,
+      ...(this.collecting && this.nextAt !== null && {collectingUntil:this.nextAt}),
       progress: { ...progress, totals: totals.map(String) },
       result: result && win ? {
         kind: win.kind, deltas: result.deltas.map(String),

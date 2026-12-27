@@ -1,3 +1,6 @@
+import { MAHJONG_COLLECTION_MS } from "../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_OPENING_MS } from "../../shared/games/mahjong/opening";
+import { rollWallBreak } from "../../server/src/games/mahjong/rules/opening";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PlatformApplication, type JsonObject } from "../../server/src/platform/application";
 import { mahjongTestRegistration } from "../../server/src/games/mahjong/runtime/mahjongGame";
@@ -250,4 +253,55 @@ test("house room defaults are authoritative, no setup required, host-only switch
   expect(app.getRoom(host).game?.progress.dealer).toBe(3);
   expect(()=>app.changeSelectedGame({...host,gameId:"other"})).toThrow();
   app.dispose();
+});
+
+test("physical tables keep the finished hand during collection before opening the next one", () => {
+  const cut = rollWallBreak(0, 136, () => 0).start;
+  const fixed: Record<number, number> = { [(cut + 52) % 136]: 33 };
+  const wait = [0,1,2,3,4,5,9,10,11,18,19,20,33];
+  wait.forEach((tile,i) => {
+    const offset = i === 12 ? 49 : Math.floor(i/4)*16 + 4 + i%4;
+    fixed[(cut + offset) % 136] = tile;
+  });
+  const shuffleHand = shuffle(fixed,false);
+  let draws = 0;
+  const app = new PlatformApplication([mahjongTestRegistration(() => {
+    if (draws++ < 2) return 0;
+    return draws <= 137 ? shuffleHand() : 0.49;
+  }, 200, undefined, true, true)]);
+  try {
+    app.createRoom({...host,roomName:"Collection"});
+    for (const person of people.slice(1,4)) app.joinRoom(person);
+    app.joinRoom({...viewer,preference:"SPECTATE"});
+    app.updatePreGameConfig({...host,configuration:settings});
+    for (const person of people.slice(0,4)) app.setReady({...person,ready:true});
+    vi.advanceTimersByTime(5000 + MAHJONG_OPENING_MS);
+    function action(index: number, command: object) {
+      const actor = people[index];
+      const { runtimeId, handNumber, revision } = app.getRoom(actor).game!;
+      app.gameAction({...actor,gameId:"mahjong",request:{runtimeId,handNumber,revision,action:command}});
+    }
+    action(0,{kind:"discard",tile:33});
+    action(1,{kind:"win"});
+    const claimDeadline = app.getRoom(viewer).game?.hand.deadline;
+    if (claimDeadline != null) vi.advanceTimersByTime(claimDeadline - Date.now());
+    const settled = app.getRoom(viewer).game!;
+    expect(settled.result?.winner).toBe(1);
+    expect(settled.collectingUntil).toBeUndefined();
+    vi.advanceTimersByTime(settled.nextAt! - Date.now());
+    const collecting = app.getRoom(viewer).game!;
+    expect(collecting.collectingUntil).toBe(Date.now() + MAHJONG_COLLECTION_MS);
+    expect(app.getRoom(host).game?.collectingUntil).toBe(collecting.collectingUntil);
+    expect(collecting.result).toEqual(settled.result);
+    expect(collecting.handNumber).toBe(settled.handNumber);
+    expect(collecting.actions).toEqual([]);
+    vi.advanceTimersByTime(MAHJONG_COLLECTION_MS - 1);
+    expect(app.getRoom(viewer).game?.handNumber).toBe(settled.handNumber);
+    vi.advanceTimersByTime(1);
+    const next = app.getRoom(viewer).game!;
+    expect(next.handNumber).toBe(settled.handNumber + 1);
+    expect(next.result).toBeNull();
+    expect(next.wall?.readyAt).toBe(Date.now() + MAHJONG_OPENING_MS);
+    expect(next.hand.concealed).toEqual([]);
+  } finally { app.dispose(); }
 });
