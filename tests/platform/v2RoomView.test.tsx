@@ -1,5 +1,6 @@
 import { createV2Platform } from "../../server/src/platform/attachV2Platform";
 import { createElement } from "react";
+import { DiscordSDKMock } from "@discord/embedded-app-sdk";
 import { LocaleContext } from "../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../client/src/shared/i18n/messages";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -62,8 +63,9 @@ function createRoom(spectatorUserId?: string): V2RoomSnapshot {
   };
 }
 
-function renderRoom(room: V2RoomSnapshot, userId: string, t = en): string {
+function renderRoom(room: V2RoomSnapshot, userId: string, t = en, sdk?: DiscordSDKMock): string {
   const view = createElement(V2RoomView, {
+    sdk,
     room,
     userId,
     isBusy: false,
@@ -81,6 +83,15 @@ function renderRoom(room: V2RoomSnapshot, userId: string, t = en): string {
 }
 
 describe("V2 Room shell", () => {
+  test("Settings shell never exposes the speaking diagnostics when a Discord SDK is present", () => {
+    const sdk = new DiscordSDKMock("app", "guild", "vc", null);
+    for (const t of [en, zhHK]) {
+      const markup = renderRoom(createRoom(), "host", t, sdk);
+      expect(markup).toContain(t.settings);
+      expect(markup).not.toContain(t.speakingIndicator);
+      for (const label of Object.values(t.voice)) expect(markup).not.toContain(label);
+    }
+  });
   test("HK room settings, seat labels and countdown preserve names", () => {
     const room = { ...createRoom("viewer"), startsAt: 6000, serverTime: 1000 };
     const html = renderRoom(room, "viewer", zhHK);
@@ -172,6 +183,7 @@ test("only the active player gets play controls and spectators can choose consen
     expect(observer).not.toContain('aria-label="Your hand"');
     expect(observer).not.toContain('aria-label="Sort hand by suit"');
     expect(observer).not.toContain(">Play</button>");
+    expect(observer).not.toContain(">Auto Select</button>");
     const game = app.getRoom({ ...table, userId: "viewer" }).game!;
     expect(observer).not.toContain("View shared hand");
     app.setSpectatorSharing({ ...table, userId: "alice", enabled: true });
@@ -181,7 +193,10 @@ test("only the active player gets play controls and spectators can choose consen
     expect(renderRoom(room, "viewer", zhHK)).toContain("旁觀中 · 揀手牌");
     const current = renderRoom(app.getRoom({ ...table, userId: game.currentTurn }), game.currentTurn, zhHK);
     expect(current).toContain("首手要出 3♦");
-    expect(current).toContain("唔要");
+    expect(current).toContain(">跳過</button>");
+    expect(current).toContain(">自動揀牌</button>");
+    expect(current.indexOf(">出牌</button>")).toBeLessThan(current.indexOf(">跳過</button>"));
+    expect(current).toContain(zhHK.yourTurn);
     expect(current).toContain("按花色排手牌");
     const offline = reduceV2PlatformDataState({ room, lobby: null, errorCode: null }, { type: "connection-lost" });
     expect(offline.room?.game?.sharedHands).toBeUndefined();
@@ -189,7 +204,15 @@ test("only the active player gets play controls and spectators can choose consen
     expect(view("viewer")).not.toContain("View shared hand");
     const active = view(game.currentTurn);
     expect(active).toContain('aria-label="3♦"');
+    expect(active).toContain(">Auto Select</button>");
+    expect(active.indexOf(">Auto Select</button>")).toBeLessThan(active.indexOf(">Play</button>"));
     expect(active).toContain('disabled="">Pass</button>');
+    expect(active.indexOf(">Play</button>")).toBeLessThan(active.indexOf(">Pass</button>"));
+    expect(active).toMatch(/<span[^>]*>Your turn<\/span>/);
+    const passedRoom = app.getRoom({ ...table, userId: game.currentTurn });
+    const passedPlayer = players.find(id => id !== game.currentTurn)!;
+    const passed = renderRoom({ ...passedRoom, game: { ...passedRoom.game!, passedUserIds: [passedPlayer] } }, game.currentTurn, zhHK);
+    expect(passed).toMatch(/<small[^>]*>Pass<\/small>/);
     const other = view(players.find(id => id !== game.currentTurn)!);
     expect(other).toContain('aria-label="Your hand"');
     expect(other).toContain('aria-label="Sort hand by suit" aria-pressed="false"');
@@ -198,6 +221,7 @@ test("only the active player gets play controls and spectators can choose consen
     expect(cards).toHaveLength(13);
     for (const [button] of cards) expect(button).not.toContain("disabled");
     expect(other).not.toContain(">Play</button>");
+    expect(other).not.toContain(">Auto Select</button>");
     expect(other).not.toContain(">Pass</button>");
     const reveal: V2RoomSnapshot = { ...room, game: {
       ...game, phase: "WINNING_PLAY", winner: "Alice", currentTurn: "alice", lastPlayedBy: "Alice",
@@ -210,7 +234,7 @@ test("only the active player gets play controls and spectators can choose consen
       expect(html).toContain("Alice wins");
       expect(html).toContain("Pair");
       expect(html).toContain('aria-label="Last play"');
-      expect(html).not.toMatch(/>Play<|>Pass<|Ready for next round|Round scores|View shared hand|Your hand/);
+      expect(html).not.toMatch(/>Play<|>Pass<|>Auto Select<|Ready for next round|Round scores|View shared hand|Your hand/);
     }
     const finished: V2RoomSnapshot = { ...app.getRoom({ ...table, userId: "viewer" }), game: {
       ...game, phase: "POST_ROUND", winner: "Alice", nextRoundAt: Date.now() + 15000,
