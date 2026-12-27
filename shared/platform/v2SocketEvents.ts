@@ -1,6 +1,7 @@
 export const V2_SNAPSHOT_EVENT = "v2:snapshot";
 export const V2_LOBBY_PEOPLE = "v2:lobby:people";
 export const V2_EGG = "v2:egg";
+export const V2_EGG_COOLDOWN_MS = 300;
 export type LobbyPerson = { userId: string; displayName: string; avatarUrl?: string };
 export type EggThrow = { roomId: string | null; senderUserId: string; targetUserId: string };
 
