@@ -23,7 +23,10 @@ app.use(createAuthRouter(CLIENT_ID, CLIENT_SECRET, v2Sessions));
 
 const server = http.createServer(app);
 const io     = new Server(server, { cors: { origin: '*' } });
-const dispose = attachV2Platform(io, v2Sessions);
+const enableMahjong = process.env.ENABLE_MAHJONG === "1";
+const dispose = attachV2Platform(io, v2Sessions, {
+  enableMahjong,
+});
 server.on('close', dispose);
 
 server.listen(PORT, () => {

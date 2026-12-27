@@ -5,16 +5,16 @@ import { io, type Socket } from "socket.io-client";
 import { expect, test } from "vitest";
 import { V2SessionStore } from "../../server/src/auth/session";
 import { attachV2Platform } from "../../server/src/platform/attachV2Platform";
-import { createV2SocketClient, type V2Snapshot } from "../../client/src/platform/v2SocketClient";
+import { createMahjongSocketClient, createV2SocketClient, type V2Snapshot } from "../../client/src/platform/v2SocketClient";
 import type { BigTwoSnapshot } from "../../shared/games/big-two/v2BigTwo";
 import { sortCards } from "../../shared/games/big-two/cardLogic";
 import { V2_EGG, V2_LOBBY_PEOPLE, V2_SOCKET_EVENTS, type EggThrow, type LobbyPerson } from "../../shared/platform/v2SocketEvents";
 
-async function livePlatform() {
+async function livePlatform(enableMahjong = false) {
   const http = createServer();
   const server = new Server(http);
   const sessions = new V2SessionStore();
-  const dispose = attachV2Platform(server, sessions);
+  const dispose = attachV2Platform(server, sessions, { enableMahjong });
   const sockets: Socket[] = [];
   http.listen(0, "127.0.0.1");
   await once(http, "listening");
@@ -186,3 +186,40 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     await close();
   }
 }, 25_000);
+
+test("the authenticated Activity composition advertises and creates Mahjong when enabled", async () => {
+  const {connect,close} = await livePlatform(true);
+  try {
+    const {client} = await connect("player");
+    expect((await client.sync()).games?.map(game => game.gameId)).toEqual(["big-two","mahjong"]);
+    const room = await client.createRoom({roomId:"mahjong",roomName:"Mahjong",gameId:"mahjong"});
+    expect(room.selectedGame.gameId).toBe("mahjong");
+    expect(room.preGameConfiguration).toMatchObject({circles:1});
+    const switched = await client.changeSelectedGame(room.roomId,"big-two");
+    expect(switched.selectedGame.gameId).toBe("big-two");
+    await client.changeSelectedGame(room.roomId,"mahjong");
+    const guests = await Promise.all(["south","west","north","observer"].map(id=>connect(id)));
+    for(const guest of guests.slice(0,3)) await guest.client.joinRoom(room.roomId,"AUTO_SEAT");
+    await guests[3].client.joinRoom(room.roomId,"SPECTATE");
+    const players = [client,...guests.slice(0,3).map(g=>g.client)];
+    for(const player of players) await player.setReady(room.roomId,true);
+    // Real authenticated Activity transport, default production settings and physical opening.
+    const observer = createMahjongSocketClient(guests[3].socket);
+    await expect.poll(async()=>(await observer.sync()).room?.game?.wall?.readyAt,{timeout:10_000}).toBeNull();
+    const view = (await observer.sync()).room?.game;
+    expect(view?.hand.concealed).toEqual([]);
+    expect(view?.actions).toEqual([]);
+    expect(view?.hand.counts.reduce((total,count)=>total+count,0)).toBe(53);
+    expect(view?.wall?.front).toBe(53);
+  } finally { await close(); }
+}, 20_000);
+
+test("authenticated default Activity advertises and permits only Big Two", async () => {
+  const {connect,close} = await livePlatform();
+  try {
+    const {client}=await connect("player");
+    expect((await client.sync()).games?.map(game=>game.gameId)).toEqual(["big-two"]);
+    await expect(client.createRoom({roomId:"invalid",roomName:"Mahjong",gameId:"mahjong"}))
+      .rejects.toMatchObject({code:"INVALID_GAME"});
+  } finally { await close(); }
+});
