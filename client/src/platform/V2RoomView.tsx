@@ -1,3 +1,4 @@
+import type { createMahjongSocketClient } from "./v2SocketClient";
 import type { MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
 import { MahjongTable } from "../games/mahjong/MahjongTable";
 import { V2Avatar } from "./V2Avatar";
@@ -28,11 +29,13 @@ type Props = Readonly<{
   onTransferHost: (newHostUserId: string) => Promise<void>;
 }> & ({
   mahjong: true;
+  mahjongClient: Pick<ReturnType<typeof createMahjongSocketClient>, "mahjong">;
   room: V2RoomSnapshot<MahjongSnapshot> & { game: MahjongSnapshot };
   onPlay?: never;
   onSetBotLevel?: never;
 } | {
   mahjong?: false;
+  mahjongClient?: never;
   room: V2RoomSnapshot;
   onPlay: (action: BigTwoAction) => Promise<void>;
   onSetBotLevel: (level: BotLevel) => Promise<void>;
@@ -51,6 +54,7 @@ export function V2RoomView(props: Props) {
 
 function RoomContent({
   mahjong,
+  mahjongClient,
   voiceStatus,
   sdk,
   room,
@@ -225,7 +229,8 @@ function RoomContent({
         </div>
       </header>
 
-      {mahjong ? <MahjongTable room={room} userId={userId} /> : room.game ? (
+      {mahjong ? <MahjongTable room={room} userId={userId} busy={isBusy}
+        send={mahjongClient.mahjong} /> : room.game ? (
         <BigTwoViewport sdk={sdk}>
           <V2BigTwo key={[room.game.runtimeId, room.game.round, userId, currentMember?.role, room.game.hand.length].join(":")}
             room={room} game={room.game}

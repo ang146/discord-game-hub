@@ -76,6 +76,8 @@ test("private Mahjong over authenticated loopback sockets, reconnect, parallel c
     const initial = (await a.client.getRoom(roomId)).game!;
     const {runtimeId,revision,handNumber} = initial;
     const draw = { roomId,runtimeId,revision,handNumber,action:{kind:"draw"} } as const;
+    expect(initial.actions).toEqual([{kind:"draw"}]);
+    expect((await b.client.sync()).room?.game?.actions).toEqual([]);
     expect(initial.hand.concealed).toHaveLength(13);
     await expect.poll(() => v.latest()?.hand.phase).toBe("draw");
     expect(v.latest()).toMatchObject({sharedHands:[],hand:{concealed:[],options:[]}});
@@ -104,6 +106,7 @@ test("private Mahjong over authenticated loopback sockets, reconnect, parallel c
     const spectator = await connect("viewer");
     expect((await spectator.client.sync()).room?.game?.sharedHands.map(h => h.seat)).toEqual([1]);
     const drawn = (await a.client.mahjong(draw)).game!;
+    expect(drawn.actions).toContainEqual({kind:"discard",tile:33});
     await expect(tab.client.mahjong(draw)).rejects.toMatchObject({code:"INVALID_OPERATION"});
     a.socket.disconnect();
     expect((await tab.client.sync()).room?.game).toEqual(drawn);
@@ -116,10 +119,13 @@ test("private Mahjong over authenticated loopback sockets, reconnect, parallel c
     expect(claims.hand.options).toEqual([]);
     const win = { ...draw,revision:claims.revision,action:{kind:"win"} } as const;
     const before = (await spectator.client.sync()).room?.game!;
+    expect(before.actions).toEqual([]);
+    expect(claims.actions).toEqual([]);
+    expect((await c.client.sync()).room?.game?.actions).toEqual([{kind:"win"},{kind:"pass"}]);
     expect(before.hand.options).toEqual([]);
     expect(before.sharedHands).toEqual([{seat:1,tiles:b.latest()?.hand.concealed}]);
     expect((await b.client.sync()).room?.game?.hand.options).toContainEqual({kind:"win"});
-    await c.client.mahjong(win);
+    expect((await c.client.mahjong(win)).game?.actions).toEqual([]);
     await expect(c.client.mahjong(win)).rejects.toMatchObject({code:"INVALID_OPERATION"});
     expect((await spectator.client.sync()).room?.game).toEqual(before);
     const end = (await b.client.mahjong(win)).game!;

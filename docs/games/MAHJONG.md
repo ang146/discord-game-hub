@@ -126,6 +126,7 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | 08b | `feat/mahjong-room-runtime` | Register game in modular platform after core ready, game definition, host pregame rule selection, bots fill seats, match/hand lifecycle; test runtime and room boundaries. |
 | 09 | `feat/mahjong-realtime-privacy` | Internal authenticated socket route, reconnect and per-recipient privacy verified on loopback. No production enablement. |
 | 10 | `feat/mahjong-table-ui` | Render four-player board, hand, wall counts, discarded tiles, melds, flowers; desktop/mobile landscape readable. Shared platform avatar and controls retained. |
+| 11a | `feat/mahjong-table-actions` | Internal table sends only private server offers with hand and revision. Claim countdown follows server time. The server advances hands automatically. |
 | 11 | `feat/mahjong-actions-and-settings` | Draw/discard/chow/pung/kong/win/pass choices and 1.5s indicators; personal auto/manual draw, locale, audio/voice/global interaction reuse, config and result views. Split if needed into separately reviewable branches. |
 | 12 | `test/mahjong-acceptance` | Test authentic Discord sessions (2-3 humans + bots, reconnect, spectator privacy, scoring and match completion), mobile layout, bot latency and Big Two regression; surface remaining issues and acceptance. |
 

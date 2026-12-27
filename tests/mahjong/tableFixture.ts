@@ -12,7 +12,7 @@ export function tableRoom() {
     seats: members.map(({seatNumber,userId}) => ({seatNumber,userId})),
     hasActiveGame:true, activeGameGameId:"mahjong",
     game:{
-      runtimeId:"fixture",handNumber:3,revision:20,nextAt:null,sharedHands:[],result:null,
+      runtimeId:"fixture",handNumber:3,revision:20,nextAt:null,actions:[],sharedHands:[],result:null,
       progress:{dealer:1,roundWind:0,completedCircles:0,finished:false,totals:["0","0","0","0"]},
       hand:{
         phase:"discard",seat:0,remaining:46,counts:[14,10,10,10],flowerScore:null,

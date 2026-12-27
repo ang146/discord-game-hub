@@ -198,3 +198,43 @@ button.avatar { cursor: pointer; }
 @media (orientation: landscape) {
   .guidance b { display: none; }
 }
+
+.actions {
+  position: absolute;
+  right: 3%;
+  bottom: 24%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: .35em;
+  max-width: 32vw;
+  font-size: clamp(11px, 2vh, 20px);
+}
+.actions time { font-variant-numeric: tabular-nums; color: #ffe09a; }
+.actions button {
+  display: flex;
+  align-items: center;
+  gap: .12em;
+  border: 1px solid #96cfb7;
+  color: #ecfff7;
+  background: #123a36;
+  border-radius: .55em;
+  padding: .32em .55em;
+  min-height: max(31px, 5vh);
+  font: inherit;
+  font-weight: bold;
+}
+.actions .tile { font-size: 1.25em; }
+.discard {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  border-radius: .11em;
+}
+.discard, .actions button { cursor: pointer; touch-action: manipulation; }
+.discard:disabled, .actions button:disabled { cursor: default; opacity: .65; }
+.actions button:enabled:hover, .actions button:focus-visible { background: #23745d; }
+.discard:enabled:hover, .discard:focus-visible { transform: translateY(-.08em); }

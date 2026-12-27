@@ -20,6 +20,7 @@ export type MahjongSnapshot = {
   handNumber: number;
   revision: number;
   nextAt: number | null;
+  actions: MahjongAction[];
   sharedHands: { seat: number; tiles: number[] }[];
   hand: {
     phase: "draw" | "discard" | "claims" | "seven" | "win" | "exhausted";

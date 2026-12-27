@@ -111,6 +111,8 @@ class MahjongGame implements GameRuntime {
     const { totals, ...progress } = this.match.progress;
     const result = this.settlement;
     const win = result?.outcome;
+    const seat = this.seat(viewerId);
+    const now = Date.now();
     const sharedHands: MahjongSnapshot["sharedHands"] = [];
     if (!result && sharing?.size && this.room.getMember(viewerId)?.role === "SPECTATOR") {
       for (const { memberId, seatNumber } of this.room.seats) {
@@ -123,7 +125,8 @@ class MahjongGame implements GameRuntime {
     return {
       runtimeId: this.runtimeId, revision: this.revision, handNumber: this.handNumber,
       sharedHands,
-      hand: this.hand.view(this.seat(viewerId), Date.now()), nextAt: this.nextAt,
+      actions: seat === null || this.room.isDisconnected(viewerId) ? [] : this.hand.legalActions(seat, now),
+      hand: this.hand.view(seat, now), nextAt: this.nextAt,
       progress: { ...progress, totals: totals.map(String) },
       result: result && win ? {
         kind: win.kind, deltas: result.deltas.map(String),
