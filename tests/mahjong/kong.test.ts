@@ -29,6 +29,7 @@ test("concealed kongs require own draw and four tiles, redact faces and chain ta
   expect(game.declareKong(0,31,1)).toBe(true);
   expect(game.declareKong(0,31,1)).toBe(false);
   expect(game.view(0,1).concealed.at(-1)).toBe(24);
+  expect(game.view(0,1).drawnTileIndex).toBe(10);
   expect(game.view(0,1).melds[0][0].tiles).toEqual([31,31,31,31]);
   for (const viewer of [null,1,2,3] as const) {
     expect(game.view(viewer,1).melds[0][0]).toMatchObject({ concealed: true, tiles: [] });
@@ -36,6 +37,7 @@ test("concealed kongs require own draw and four tiles, redact faces and chain ta
   game.selfDrawWin(0);
   expect(game.declareKong(0,32,2)).toBe(true);
   expect(game.view(0,2).concealed.at(-1)).toBe(23);
+  expect(game.view(0,2).drawnTileIndex).toBe(7);
   game.selfDrawWin(0);
   expect(sources).toEqual(["kongDraw","doubleKongDraw"]);
   conserved(game);

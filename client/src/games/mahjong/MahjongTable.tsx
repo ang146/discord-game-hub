@@ -7,6 +7,7 @@ import { V2Avatar } from "../../platform/V2Avatar";
 import type { V2RoomSnapshot } from "../../platform/types";
 import { useMessages } from "../../shared/i18n/locale";
 import styles from "./MahjongTable.module.css";
+import { displayHand } from "./handDisplay";
 
 const winds = "東南西北";
 const directions = ["bottom", "right", "top", "left"];
@@ -177,6 +178,7 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
         const direction = directions[(seat-Math.max(0,own)+4)%4];
         const tiles = own === seat ? hand.concealed : spectator
           ? game.sharedHands.find(s => s.seat === seat)?.tiles : undefined;
+        const display = tiles ? displayHand(tiles, own === seat ? hand.drawnTileIndex : null) : [];
         const river = hand.river.filter(r => r.seat === seat);
         const count = hand.counts[seat];
         return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat}>
@@ -191,11 +193,14 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
           <div className={styles.rack}>
             <div className={styles.row}>
               {Array.from({ length: count }, (_,i) => {
-                const tile = tiles?.[i] ?? null;
+                const item = display[i];
+                const tile = item?.tile ?? null;
                 const discard = own === seat && actions.find(a => a.kind === "discard" && a.tile === tile);
-                return discard ? <button key={i} type="button" className={styles.discard}
-                  disabled={disabled} onClick={() => void play(discard, Date.now())}><Tile id={tile}/></button>
-                  : <Tile key={i} id={tile}/>;
+                return <span key={i} className={styles.handTile} data-drawn={item?.drawn ?? false} data-tile={tile ?? undefined}>
+                  {discard ? <button type="button" className={styles.discard}
+                    disabled={disabled} onClick={() => void play(discard, Date.now())}><Tile id={tile}/></button>
+                    : <Tile id={tile}/>}
+                </span>;
               })}
             </div>
             <div className={styles.exposed} data-many={hand.flowers[seat].length + hand.melds[seat].length * 4 > 14}>

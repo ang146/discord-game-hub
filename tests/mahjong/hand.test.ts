@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { MahjongHand } from "../../server/src/games/mahjong/runtime/hand";
 import { seats, tileCounts, type Seat } from "../../server/src/games/mahjong/rules/tiles";
 import { winningShapes } from "../../server/src/games/mahjong/rules/hand";
+import { shuffle } from "./shuffle";
 import { chooseDiscard } from "../../server/src/games/mahjong/bot/discard";
 
 function seeded(seed: number) {
@@ -14,14 +15,19 @@ test("private views are detached and outsiders cannot see concealed tiles or cla
   const mine = game.view(1, 0);
   mine.concealed.splice(0);
   expect(game.view(1, 0).concealed).toHaveLength(13);
+  expect(game.view(1,0).drawnTileIndex).toBeNull();
   expect(game.draw(0)).toBe(false);
   expect(game.draw(1)).toBe(true);
   expect(game.draw(1)).toBe(false);
+  expect(game.view(1,0).drawnTileIndex).toBe(13);
+  expect(game.view(0,0).drawnTileIndex).toBeNull();
+  expect(game.view(null,0).drawnTileIndex).toBeNull();
   expect(game.selfDrawWin(1)).toBe(false);
   const tile = game.view(1, 0).concealed[0];
   expect(game.discard(0, tile, 0)).toBe(false);
   expect(game.discard(1, 42, 0)).toBe(false);
   expect(game.discard(1, tile, 0)).toBe(true);
+  expect(game.view(1,0).drawnTileIndex).toBeNull();
   expect(game.discard(1, tile, 0)).toBe(false);
   expect(game.view(null, 0).options).toEqual([]);
 });
@@ -50,6 +56,9 @@ test("the scoring hook controls self-draw and discard wins and finished hands re
   expect(game.view(null, 100)).toMatchObject({ phase: "claims", deadline: 1600, options: [] });
   expect(game.respond(2, { kind: "win" }, 200)).toBe(true);
   expect(game.draw(1)).toBe(false);
+  expect(game.view(1,0).drawnTileIndex).toBeNull();
+  expect(game.view(0,0).drawnTileIndex).toBeNull();
+  expect(game.view(null,0).drawnTileIndex).toBeNull();
   game.advance(1599);
   expect(game.view(null, 1599).phase).toBe("claims");
   game.advance(1600);
@@ -77,6 +86,8 @@ test.each([
   const result = game.view(seat, 1500);
   expect(result).toMatchObject({ phase: "discard", seat, river: [], remaining: kind === "kong" ? 82 : 83 });
   expect(result.concealed).toHaveLength(11);
+  expect(result.drawnTileIndex).toBe(kind === "kong" ? 10 : null);
+  expect(game.view(null,1500).drawnTileIndex).toBeNull();
   expect(result.melds[seat]).toHaveLength(1);
   expect(result.melds[seat][0].tiles).toHaveLength(kind === "kong" ? 4 : 3);
   expect(game.selfDrawWin(seat)).toBe(kind === "kong");
@@ -105,4 +116,17 @@ test("four discard bots complete a deterministic hand using only their own view"
   const result = play();
   expect(result.phase).toBe("win");
   expect(play()).toEqual(result);
+});
+
+test("duplicate draw is identified by slot, not by identical tile value", () => {
+  const game = new MahjongHand(0, shuffle({0:7,52:7},false),()=>false);
+  expect(game.view(0,0).concealed[0]).toBe(7);
+  game.draw(0);
+  const draw = game.view(0,0);
+  expect(draw.concealed[13]).toBe(7);
+  expect(draw.drawnTileIndex).toBe(13);
+  expect(draw.concealed.filter(t=>t===7).length).toBeGreaterThan(1);
+  game.discard(0,7,0);
+  expect(game.view(0,0).drawnTileIndex).toBeNull();
+  expect(game.view(0,0).concealed.filter(t=>t===7)).toHaveLength(draw.concealed.filter(t=>t===7).length-1);
 });

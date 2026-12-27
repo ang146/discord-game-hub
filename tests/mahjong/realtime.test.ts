@@ -107,6 +107,10 @@ test("private Mahjong over authenticated loopback sockets, reconnect, parallel c
     expect((await spectator.client.sync()).room?.game?.sharedHands.map(h => h.seat)).toEqual([1]);
     const drawn = (await a.client.mahjong(draw)).game!;
     expect(drawn.actions).toContainEqual({kind:"discard",tile:33});
+    expect(drawn.hand.drawnTileIndex).toBe(13);
+    expect(drawn.hand.concealed[drawn.hand.drawnTileIndex!]).toBe(33);
+    expect((await spectator.client.sync()).room?.game?.hand.drawnTileIndex).toBeNull();
+    expect((await b.client.sync()).room?.game?.hand.drawnTileIndex).toBeNull();
     await expect(tab.client.mahjong(draw)).rejects.toMatchObject({code:"INVALID_OPERATION"});
     a.socket.disconnect();
     expect((await tab.client.sync()).room?.game).toEqual(drawn);
@@ -117,6 +121,7 @@ test("private Mahjong over authenticated loopback sockets, reconnect, parallel c
     const discard = { ...draw, revision:drawn.revision, action:{kind:"discard",tile:33} } as const;
     const claims = (await back.client.mahjong(discard)).game!;
     expect(claims.hand.options).toEqual([]);
+    expect(claims.hand.drawnTileIndex).toBeNull();
     const win = { ...draw,revision:claims.revision,action:{kind:"win"} } as const;
     const before = (await spectator.client.sync()).room?.game!;
     expect(before.actions).toEqual([]);

@@ -21,7 +21,7 @@ export function tableRoom() {
           .map((tile,i) => ({seat:i%4,tile})),
         melds:[[],[{kind:"pung",from:0,tiles:[31,31,31]}],
           [{kind:"chow",from:1,tiles:[3,4,5]}],[{kind:"kong",from:3,concealed:true,tiles:[]}]],
-        concealed:[0,1,2,5,5,10,11,12,19,20,21,27,27,32],
+        concealed:[0,1,2,5,5,10,11,12,19,20,21,27,27,32], drawnTileIndex:13,
       },
     },
   };
