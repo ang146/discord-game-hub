@@ -28,7 +28,7 @@ Only named fixed hands suppress ordinary awards. Take the highest single fixed v
 
 | Fixed hand | Research comparison | Angus's earlier values |
 |---|---:|---:|
-| 字一色 | 10 | 10 |
+| 字一色 | 10 | `feat/mahjong-table-ui` | Read-only Room table verified with local typed fixtures and Chrome viewports. No live registration. |
 | 十三么 / 清么九 | 13 | 13 (清么九 from research) |
 | 大四喜 / 九子連環 | 13 | 15 |
 | 十八羅漢 | 13 | 12 |
@@ -90,6 +90,12 @@ Only the loopback test opts into the Mahjong socket handler and four-human regis
 Spectator sharing defaults off. At each projection the runtime checks the current spectator role and each current seat owner's platform preference. Only consenting concealed hands appear in the separate shared list, never private options, concealed kong faces, wall order or claim replies. Sharing ends at settlement. Revocation refreshes connected viewers. A reconnect receives the current projection.
 
 The existing guild-scoped 60-second reservation starts after the last connection closes. Reconnecting preserves the seat, hand and current turn. Live claim deadlines continue. Explicit seated leave or expiry ends this internal four-human runtime. Bot takeover, mixed rosters, UI and live Discord acceptance remain pending.
+
+## Phase 10 · Read-only table
+
+The internal Mahjong variant of `V2RoomView` renders typed snapshots with the existing Room header, voice and egg-aware avatars and spectator controls. Seat positions rotate around the viewer. A spectator sees only server-projected hands. A concealed kong shows four backs to everyone except its owner. Discards preserve each seat's order. The centre shows wall count and public state, with a result indicator instead of the next circle during settlement.
+
+The table uses the available landscape viewport from 4:3 and 480 × 280. Smaller or narrower views show guidance without changing game state. The test fixture exercises layout only. Action controls, full localisation, preferences, live composition and Discord device acceptance remain pending.
 
 ## Delivery boundaries
 

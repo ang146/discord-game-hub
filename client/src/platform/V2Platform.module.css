@@ -945,6 +945,8 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   border-radius: 28%;
 }
 
+.gameHeading[data-mahjong="true"]::before { content: "發"; }
+
 .gameHeading strong { display: block; color: white; font-size: 1.45em; }
 .gameHeading span {
   display: inline-block;

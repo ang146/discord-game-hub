@@ -1,0 +1,62 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import { MahjongTable } from "../../client/src/games/mahjong/MahjongTable";
+import { SpeakingUsers } from "../../client/src/platform/useVoiceState";
+import { EggTargets } from "../../client/src/platform/eggThrows";
+import { tableRoom } from "./tableFixture";
+
+test("viewer sits at bottom, sees own tiles, all four avatars, dealer, turn and public flowers", () => {
+  const room = tableRoom();
+  room.game.hand.concealed = [33];
+  room.game.hand.counts[2] = 1;
+  const markup = renderToStaticMarkup(
+    <SpeakingUsers.Provider value={new Set(["1"])}>
+      <EggTargets.Provider value={{ canTarget:id => id !== "2", send:() => {} }}>
+        <MahjongTable room={room} userId="2"/>
+      </EggTargets.Provider>
+    </SpeakingUsers.Provider>);
+  expect(markup).toContain('data-position="bottom" data-seat="2"');
+  expect(markup.match(/data-avatar=/g)).toHaveLength(4);
+  expect(markup.match(/<button/g)).toHaveLength(3);
+  expect(markup).toContain('data-speaking="true"');
+  expect(markup).toContain('data-active="true"');
+  for (const text of ["東莊","東圈","打牌","春","白","46"]) expect(markup).toContain(text);
+});
+
+test("concealed kong stays hidden from others, even in a malformed shared snapshot", () => {
+  const room = tableRoom();
+  room.game.hand.melds[3][0].tiles = [33,33,33,33];
+  const render = (id: string) => renderToStaticMarkup(<MahjongTable room={room} userId={id}/>);
+  expect(render("0")).not.toContain('aria-label="白"');
+  expect(render("3").match(/aria-label="白"/g)).toHaveLength(4);
+});
+
+test("only a spectator sees the projected hand and loses access on revocation or role change", () => {
+  const room = tableRoom();
+  const render = () => renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+  room.game.sharedHands = [{seat:1,tiles:[33]}];
+  expect(render()).not.toContain('aria-label="白"');
+  const observer = { ...room.members[0], role:"SPECTATOR" as const, seatNumber:null };
+  const watching = { ...room, members:[...room.members.slice(1),observer],
+    seats:room.seats.map(s => s.userId === "0" ? {...s,userId:null} : s) };
+  const watch = () => renderToStaticMarkup(<MahjongTable room={watching} userId="0"/>);
+  expect(watch()).toContain('aria-label="白"');
+  room.game.sharedHands = [];
+  expect(watch()).not.toContain('aria-label="白"');
+});
+
+test("claims, score strings and results render without private response options", () => {
+  const room = tableRoom();
+  const render = () => renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+  room.game.hand.phase = "claims";
+  room.game.hand.seat = null;
+  room.game.hand.options = [{kind:"win"}];
+  const pending = render();
+  expect(pending).toContain("等候回應");
+  room.game.hand.options = [];
+  expect(render()).toBe(pending);
+  room.game.result = {kind:"discard",winner:1,from:0,deltas:["-8","16","-4","-4"],fan:2};
+  expect(render()).toContain("食糊 · 2 番");
+  expect(render()).toContain("結算");
+});
