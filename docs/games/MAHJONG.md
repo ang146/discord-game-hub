@@ -4,52 +4,31 @@
 
 Four seats, 13 tiles per player, two to four seated humans. Bots fill vacant seats after Room readiness. Virtual scores only. 六獨 and 十八番 are outside this milestone.
 
-Before the start the host can configure minimum fan (雞 / 1 / 3 / 5), cap (4 / 8 / 10 / 13 / 18 / 30 / unlimited), flowers, 1 / 2 / 4 circles, 半銃 / 全銃, 半辣上 / 全辣上, win priority and optional 包牌 (off by default). Snapshot the selection at runtime creation. Default 截糊 follows seat order from the discarder. Discuss highest fan with seat tie-break or multiple winners before enabling either. Auto-draw defaults on as an individual preference.
+Before the start the host can configure minimum fan (0 / 1 / 3 / 5), cap (8 / 13 / 18 / unlimited), flowers, 1 / 2 / 4 circles, half/full discard and half/full ladder. The default is one circle, minimum zero, cap eight, flowers on, half ladder and half discard. Win priority follows seat order; no special hand liability. Auto-draw defaults on as an individual preference.
 
-Claim priority is win > pung / kong (same priority) > chow; response order does not determine the winner. A discard opens one six-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
+Claim priority is win > pung / kong (same priority) > chow; response order does not determine the winner. A discard opens one six-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. The final discard permits only a winning claim; otherwise the hand is drawn. 流局過莊. Count a circle only when the last dealer passes.
 
-Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Starting dealer is an explicit server input. Liability triggers remain undecided.
+Seven distinct pairs earn 4 fan including concealed hand. The dealer repeats on a win. Robbing a kong charges the declarer all three self-draw shares. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Starting dealer is an explicit server input. Optional special hand liability (包牌) is not implemented.
 
 ## Phase 02 · Server scoring
 
 `evaluateWin` takes the winner's concealed tiles **before** the winning tile, declared sets and server facts. Validate physical multiplicities across the hand. Score each legal decomposition separately. Keep the strongest single result. Even 天糊 requires a winning shape. A chicken hand qualifies only at minimum zero. Compare intrinsic fan with the minimum, then apply the cap to payable fan. No point transfers occur here.
 
-| Ordinary awards | Fan and interaction |
-|---|---|
-| 平糊 / 對對糊 | 1 / 3, mutually exclusive. A mixed terminal and honour triplet hand adds 混么九 1. |
-| 混一色 / 清一色 | 3 / 7, mutually exclusive. Independent patterns still apply. |
-| 中發白 / 小三元 / 大三元 | Each dragon set 1, or inclusive totals 5 / 8. 大三元 with 混一色 earns 11 before cap. |
-| 門風 / 圈風 | 1 each, including both on the same set. |
-| 七對子 | 7 as a separate shape. Use distinct pairs for the house table. Quad splitting remains an explicit comparison option only. |
-| 無花 / 靚花 / 一台花 | 1 when playing with flowers and holding none, 1 per matching flower, optional complete group 1 or 2 inclusive of its matching flower. Omit flowers for flowerless play. |
-| 自摸 / 搶槓 / 海底撈月 / 河底撈魚 | 1 each when applicable. A kong draw adds 1 to self draw. Consecutive kong draw pays 5 inclusive. |
-
-Only named fixed hands suppress ordinary awards. Take the highest single fixed value, even if multiple limits apply. No numeric cutoff on ordinary totals.
-
-| Fixed hand | Research comparison | Angus's earlier values |
-|---|---:|---:|
-| 字一色 | 10 | `feat/mahjong-table-ui` | Read-only Room table verified with local typed fixtures and Chrome viewports. No live registration. |
-| 十三么 / 清么九 | 13 | 13 (清么九 from research) |
-| 大四喜 / 九子連環 | 13 | 15 |
-| 十八羅漢 | 13 | 12 |
-| 天糊 / 地糊 | 13 | 10 |
-| 人糊 | 13 if explicitly flagged | disabled |
-
-No production default. Select the profile explicitly. The server must establish opening timing, including the dealer's first discard for 地糊. 人糊 timing is unresolved. 九子連環 currently tests the closed final 1112345678999 plus an extra suited tile. Confirm if an actual nine-sided wait is required. Small winds can use the earlier fixed 10, inclusive ordinary 6 or no special award. Optional 坎坎糊 replaces 對對糊 with 8 for four concealed triplets, no kong, self draw or discard completing the pair. Confirm variant selection before registration. Seven/eight flower wins bypass ordinary shape evaluation in phase 03.
-
-References for comparison include the [HKMA rules index](https://www.hkmahjong.org/rules), [CityU competition rules §3](https://files.cityusu.hk/files/events/mj2023_rules.pdf#page=7) for mixed terminals and [local scoring examples](https://hkmahjong.cc/zh-hk/scoring/) for inclusive dragon totals. The profiles combine project decisions and comparison cases. Neither reproduces a tournament ruleset.
+The room uses the confirmed standard fan table below. The historical research profile remains available only for deterministic comparison fixtures. Ordinary awards stack when independent; fixed hands select only the highest qualifying fixed award. The server verifies heavenly / earthly / human win timing; a discard nine-gates win requires the genuine nine-sided wait. A self-draw nine-gates win requires the correct final shape.
+ 
+Reference: [Hong Kong Mahjong scoring guide](https://www.mahjonggame.hk/zh-hk/learn/hk-mahjong/scoring), approved 2026-12-27. Gameplay comparisons use [HKMA](https://www.hkmahjong.org/rules) and [CityU competition rules](https://files.cityusu.hk/files/events/mj2023_rules.pdf). 
 
 ## Phase 03 · Flowers
 
-The local Mahjong trial rolls two server dice, counts wall sides from the dealer (dealer is one), and cuts after the dice total in stacks counted from that side’s right end. The server deals three groups of four per seat, then one per seat and one extra for the dealer. The dealer starts with 14 tiles after flower replacements. Legacy deterministic fixtures can still use their original 13-tile opening. A flowerless wall has 136 tiles and supplies no flower bonus. With 144 tiles, the dealer replaces first, then each following seat in order. Finish each seat before moving on. Flowers are exposed separately and every replacement comes from the tail, including a replacement that itself reveals a flower. A normal draw starts at the front. An empty wall during replacement ends the hand without a discard.
+The local Mahjong trial rolls three server dice, counts wall sides from the dealer (dealer is one), and cuts after the dice total in stacks counted from that side’s right end. The server deals three groups of four per seat, then one per seat and one extra for the dealer. The dealer starts with 14 tiles after flower replacements. Legacy deterministic fixtures can still use their original 13-tile opening. A flowerless wall has 136 tiles and supplies no flower bonus. With 144 tiles, the dealer replaces first, then each following seat in order. Each seat replaces its initial deficit in the current dealer-to-North pass; any newly received flower is replenished on the next pass. A declined seven-flower offer resumes the exact replacement cursor. Flowers are exposed separately and every replacement comes from the tail, including a replacement that itself reveals a flower. A normal draw starts at the front. An empty wall during replacement ends the hand without a discard.
 
-Seat wind rotates relative to the dealer independently of circle wind. Each matching flower adds one. Zero flowers on a flower-enabled table adds one. The complete-group award requires explicit selection. With it disabled, only the group's matching flower counts.
+Seat wind rotates relative to the dealer independently of circle wind. Each matching flower adds one. Zero flowers on a flower-enabled table adds one. The standard room awards two fan per complete group including the matching flower; alternate group values are internal fixtures.
 
-Seven distinct flowers pause dealing or drawing for the owner alone to choose a fixed 3 fan win or continue from the same replacement. The server must explicitly select whether seven bypasses a 5 fan minimum. Eight distinct flowers win immediately for a fixed 8, including when dealt together. Neither special shape requires four sets and a pair or adds ordinary bonuses. Apply the room cap after determining the fixed award. No production defaults for the minimum exception or group award.
+Seven distinct flowers pause dealing or drawing for the owner alone to choose a fixed 3 fan win or continue from the same replacement. The server must explicitly select whether seven bypasses a 5 fan minimum. Eight distinct flowers win immediately for a fixed 8, including when dealt together. Neither special shape requires four sets and a pair or adds ordinary bonuses. Apply the room cap after determining the fixed award. The room defaults allow seven-flower wins below the minimum and fix complete groups at two fan.
 
 ## Phase 04 · Kongs and robbery
 
-A kong requires at least one physical tile left for replacement. A discard claim uses the existing exposed kong path. After drawing, the actor may declare four concealed copies or add a held fourth tile to their own exposed pung. No declaration immediately after a chow or pung. Once a concealed kong is declared, all viewers see its four faces. The concealed flag is retained for scoring. Robbing a concealed kong, including a thirteen-orphans exception, remains disabled pending agreement.
+A kong requires at least one physical tile left for replacement. A discard claim uses the existing exposed kong path. After drawing, the actor may declare four concealed copies or add a held fourth tile to their own exposed pung. No declaration immediately after a chow or pung. Once a concealed kong is declared, all viewers see its four faces. The concealed flag is retained for scoring. Only a qualifying thirteen-orphans hand can rob a concealed kong; the ordinary added-kong robbery rules also apply.
 
 An added kong leaves the fourth tile in hand and the pung intact during the six-second win-only response window. The server tests each opponent with 搶槓 +1 and the minimum. Skip waiting if nobody qualifies. After all replies or expiry, resolve by seat order from the declarer. A winner takes the fourth tile separately from the river. Otherwise upgrade once, retain the original pung source and draw from the tail.
 
@@ -67,11 +46,11 @@ The server must select the scope before registration. The proposed `sameTile` bl
 
 The scorer checks minimum fan before the cap. Use the resulting payable fan for one base unit. 全辣上 doubles each fan starting at 1 for 雞. 半辣上 follows the same ladder through 4 fan, then doubles every two fan with the intervening value halfway between. From 4 through 10 this gives 16, 24, 32, 48, 64, 96, 128. These are base units, not the amount collected. Compare the [HK payout table](https://www.mahjonggame.hk/zh-hk/learn/hk-mahjong/payout-calculator) and [local scoring examples](https://hkmahjong.cc/zh-hk/scoring/). Use exact integer arithmetic without rounding.
 
-Half discard charges the discarder two units and the other losers one each. Full discard charges the discarder four. On robbery the added-kong declarer is the discarder. Each loser pays two on self-draw, including flower wins. An exhaustive draw transfers nothing. Only virtual points are recorded. No liability override until 包牌 triggers are approved.
+Half discard charges the discarder two units and the other losers one each. Full discard charges the discarder four. On robbery the declarer pays six units alone, covering all three self-draw shares. Each loser pays two on self-draw, including flower wins. An exhaustive draw transfers nothing. Only virtual points are recorded. Special hand liability (包牌) is excluded.
 
 ## Phase 06b · Server match
 
-`MahjongMatch` copies the starting dealer, 1 / 2 / 4 circles, scoring, payment, flowers and passed-win settings at creation. Start each hand explicitly and use the completed hand instance to settle once. Foreign, unfinished and previously settled hands cannot change scores. Only the selected winner's server score counts. The hand kernel identifies the dealer's opening self-draw and first discard before calls. No 人糊 timing is inferred.
+`MahjongMatch` copies the starting dealer, 1 / 2 / 4 circles, scoring, payment, flowers and passed-win settings at creation. Start each hand explicitly and use the completed hand instance to settle once. Foreign, unfinished and previously settled hands cannot change scores. Only the selected winner's server score counts. The hand kernel recognizes heavenly win from the dealer opening draw, earthly win on the dealer first discard, and human win from a nondealer first draw before any calls.
 
 The initial seat is the reference for each circle. The dealer repeats on their own win. All other wins and exhausted draws pass the deal. On the last dealer's pass, advance the circle wind or finish the match. Point changes and running totals are server-only integers (`bigint`). The test transport encodes totals and deltas as decimal strings. No persistence, liability, automatic restart or lobby registration.
 
@@ -140,19 +119,18 @@ Waiting room starts with 1 circle, minimum 0 (chicken), cap 8, flowers on, half 
 
 | Fan | Confirmed awards |
 |---|---|
-| 1 | 平糊、自摸、中發白各刻／槓、門風刻／槓、圈風刻／槓、搶槓、槓上自摸、河底撈魚、海底撈月、無花、靚花 |
-| 2 | 一台花 (same set 1–4; includes matching flower) |
+| 1 | 平糊、門前清、自摸、三元牌／門風／圈風刻槓、搶槓、槓上自摸、河底撈魚、海底撈月、無花、正花 |
+| 2 | 一台花 |
 | 3 | 對對糊、混一色、七花糊 |
-| 5 | 小三元、槓上槓自摸 |
-| 7 | 清一色、七對子 |
-| 8 | 大三元、八大花糊 |
-| 10 | 天糊、地糊、小四喜、字一色、四暗刻 |
-| 12 | 十八羅漢 |
-| 13 | 十三么 |
-| 15 | 大四喜、九子連環 |
+| 4 | 花么九、七對子 |
+| 5 | 小三元 |
+| 6 | 小四喜 |
+| 7 | 清一色 |
+| 8 | 大三元、坎坎糊、槓上槓自摸、八大花糊 |
+| 10 (fixed) | 字一色、清么九、九子連環 |
+| 13 (fixed) | 天糊、地糊、人糊、大四喜、十八羅漢、十三么 |
 
-Score distinct ordinary awards once. A matching flower included in a complete flower set is not counted again; little and big dragons include dragon sets; special fixed patterns take the highest applicable fixed award rather than stacking ordinary awards. Single kong draw (槓上自摸) 1 + self-draw 1 = 2; consecutive kong draw (槓上槓自摸) 5 + self-draw 1 = 6 without the single-kong bonus. Last-wall selfdraw adds 1 separately to selfdraw; last discard adds 1 only. The room cap changes payable fan, not raw fan. Four concealed pungs are fixed 10, distinct from four kongs (十八羅漢 raw 12). Research-only alternate rules remain internal deterministic fixtures, not selectable room settings.
-
+Seven/eight-flower wins are also fixed. A complete flower set includes its matching flower; small/great dragons include their dragon sets. Small winds includes half flush, not independent wind and all-pungs bonuses. Mixed terminals includes all pungs. Four concealed pungs excludes all pungs and concealed hand. If both qualify, four concealed pungs contributes 8 and mixed terminals contributes its remaining independent 1 (9 total) before other independent awards. Seven distinct pairs includes concealed hand, but self-draw is separate. Ordinary kong draw is one fan plus self draw; double kong draw is eight including self draw. All declared kongs break concealed hand. Fixed awards override ordinary ones. The cap limits payable fan rather than intrinsic fan. Special liability (包牌) and other custom patterns are excluded. Kuikae (食換) disallows the same tile after pung or any tile completing the consumed sequence after chow on the immediate discard.
 
 ### Hand order
 The viewer's concealed hand is automatically sorted characters, bamboo, dots, honours (East, South, West, North, red, green, white), ascending inside each suit. A genuine draw, including the dealer's first draw and a flower/kong replacement, appears at the far right with a gap until discard. The server exposes only the authenticated viewer's drawn index in the concealed-hand snapshot, preserving duplicate tile identity and reconnect. A chow/pung claim does not falsely mark a draw. The underlying tile order and canonical legal actions remain unchanged.

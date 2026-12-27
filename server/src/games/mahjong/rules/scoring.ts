@@ -5,7 +5,7 @@ import { bonusFan, canStartSequence, matchingFlowers, seats, tileCounts, type Se
 // Explicit alternatives until the table is locked. Neither profile is a runtime default.
 export const fixedFan = {
   research: { bigWinds: 13, fourKongs: 13, nineGates: 13, opening: 13 },
-  house: { bigWinds: 15, fourKongs: 12, nineGates: 15, opening: 10 },
+  house: { bigWinds: 13, fourKongs: 13, nineGates: 10, opening: 13 },
 } as const;
 
 export type ScoringRules = {
@@ -75,16 +75,16 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
   const special: Award[] = [];
   const heavenly = win.opening === "天糊" && seatWind === 0 && source === "draw";
   const earthly = win.opening === "地糊" && seatWind !== 0 && source === "discard";
-  const human = win.opening === "人糊" && seatWind !== 0 && source === "draw" && rules.profile === "research";
+  const human = win.opening === "人糊" && seatWind !== 0 && source === "draw";
   if (win.opening && !melds.length && (heavenly || earthly || human)) {
     special.push({ name: win.opening, fan: values.opening });
   }
   if (!suits.size) special.push({ name: "字一色", fan: 10 });
-  else if (ends && !honours && rules.profile === "research") special.push({ name: "清么九", fan: 13 });
+  else if (ends && !honours) special.push({ name: "清么九", fan: rules.profile === "house" ? 10 : 13 });
   if (suits.size === 1) {
     common.push(honours ? { name: "混一色", fan: 3 } : { name: "清一色", fan: 7 });
     const start = Math.floor(tile / 9) * 9;
-    if (!honours && !melds.length && [3,1,1,1,1,1,1,1,3].every((n,i) => counts[start+i] >= n)) {
+    if (!honours && !melds.length && [3,1,1,1,1,1,1,1,3].every((n,i) => counts[start+i] >= n && (self || counts[start+i] - Number(tile === start+i) === n))) {
       special.push({ name: "九子連環", fan: values.nineGates });
     }
   }
@@ -99,9 +99,9 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
     if (groups && rules.fullFlowerSet) common.push({ name: "一台花", fan: rules.fullFlowerSet * groups });
     if (matching > groups) common.push({ name: "靚花", fan: (matching-groups) * bonusFan.matchingFlower });
   }
+  if (rules.profile === "house" && !melds.length) common.push({name:"門前清",fan:1});
   if (source === "doubleKongDraw") {
-    common.push({ name: "槓上槓自摸", fan: 5 });
-    if (rules.profile === "house") common.push({name:"自摸",fan:1});
+    common.push({ name: "槓上槓自摸", fan: rules.profile === "house" ? 8 : 5 });
   }
   else if (self) {
     common.push({ name: "自摸", fan: 1 });
@@ -115,16 +115,33 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
     const ordinary = [...common];
     const limits = [...special];
     if (shape.kind === "orphans") limits.push({ name: "十三么", fan: 13 });
-    if (shape.kind === "sevenPairs") ordinary.push({ name: "七對子", fan: 7 });
+    if (shape.kind === "sevenPairs") {
+      if (rules.profile === "house") {
+        const index=ordinary.findIndex(a=>a.name==="門前清");
+        if(index>=0) ordinary.splice(index,1);
+      }
+      ordinary.push({ name: "七對子", fan: rules.profile === "house" ? 4 : 7 });
+    }
     if (shape.kind === "standard") {
       const sets = shape.sets.filter(s => s.kind === "triplet").map(s => s.first)
         .concat(melds.filter(m => m.kind !== "chow").map(m => m.tiles[0]));
       if (!sets.length) ordinary.push({ name: "平糊", fan: 1 });
       if (sets.length === 4) {
         const concealedFour = rules.fourConcealed && !melds.length && (self || shape.pair === tile);
-        if (concealedFour && rules.profile === "house") limits.push({ name: "四暗刻", fan: 10 });
-        else ordinary.push(concealedFour ? { name: "坎坎糊", fan: 8 } : { name: "對對糊", fan: 3 });
-        if (ends && honours && suits.size && rules.profile === "research") ordinary.push({ name: "混么九", fan: 1 });
+        if (concealedFour) {
+          if (rules.profile === "house") {
+            const index=ordinary.findIndex(a=>a.name==="門前清"); if(index>=0) ordinary.splice(index,1);
+          }
+          ordinary.push({name:"坎坎糊",fan:8});
+          if (ends && honours && suits.size) {
+            // Both include all-pungs (3 fan). Add only the independent terminal bonus.
+            ordinary.push({name:rules.profile==="house"?"花么九":"混么九",fan:1});
+          }
+        } else if (ends && honours && suits.size && rules.profile==="house") ordinary.push({name:"花么九",fan:4});
+        else {
+          ordinary.push({name:"對對糊",fan:3});
+          if (ends && honours && suits.size && rules.profile==="research") ordinary.push({name:"混么九",fan:1});
+        }
       }
       const dragons = sets.filter(t => t >= 31);
       if (dragons.length === 3) ordinary.push({ name: "大三元", fan: 8 });
@@ -135,10 +152,15 @@ export function evaluateWin(win: Win, rules: ScoringRules): Score | null {
       const small = winds.length === 3 && shape.pair >= 27 && shape.pair <= 30;
       if (winds.length === 4) limits.push({ name: "大四喜", fan: values.bigWinds });
       else if (small && rules.smallWinds === "fixed10") limits.push({ name: "小四喜", fan: 10 });
-      else if (small && rules.smallWinds === "ordinary6") ordinary.push({ name: "小四喜", fan: 6 });
       else {
-        if (winds.includes(27 + seatWind)) ordinary.push({ name: "門風", fan: 1 });
-        if (winds.includes(27 + roundWind)) ordinary.push({ name: "圈風", fan: 1 });
+        if(small && rules.smallWinds==="ordinary6"){
+          ordinary.push({name:"小四喜",fan:6});
+          if(rules.profile==="house"){
+            const index=ordinary.findIndex(a=>a.name==="混一色"); if(index>=0) ordinary.splice(index,1);
+          }
+        }
+        if ((!small || rules.profile==="house" || rules.smallWinds!=="ordinary6") && winds.includes(27 + seatWind)) ordinary.push({ name: "門風", fan: 1 });
+        if ((!small || rules.profile==="house" || rules.smallWinds!=="ordinary6") && winds.includes(27 + roundWind)) ordinary.push({ name: "圈風", fan: 1 });
       }
     }
     const fixed = limits.length > 0;

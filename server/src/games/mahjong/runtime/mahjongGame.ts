@@ -33,7 +33,7 @@ function valid(settings: unknown): settings is MatchSettings {
 
 export const HOUSE_ROOM_DEFAULTS = {
   circles: 1, flowers: { sevenBypassesMinimum: true }, passedWin: "sameTile",
-  scoring: { minimum: 0, cap: 8, profile: "house", pairs: "distinctPairs", smallWinds: "fixed10", fourConcealed: true, fullFlowerSet: 2 },
+  scoring: { minimum: 0, cap: 8, profile: "house", pairs: "distinctPairs", smallWinds:"ordinary6", fourConcealed: true, fullFlowerSet: 2 },
   payment: { ladder: "half", discard: "half" },
 } as const;
 
@@ -43,7 +43,7 @@ function validRoomSettings(value: unknown): boolean {
   const s = value as unknown as Omit<MatchSettings, "initialDealer">;
   return [8,13,18,"unlimited"].some(cap => s.scoring.cap === cap) &&
     s.passedWin === "sameTile" && s.scoring.profile === "house" &&
-    s.scoring.pairs === "distinctPairs" && s.scoring.smallWinds === "fixed10" &&
+    s.scoring.pairs === "distinctPairs" && s.scoring.smallWinds === "ordinary6" &&
     s.scoring.fourConcealed === true && s.scoring.fullFlowerSet === 2 &&
     (s.flowers === false || s.flowers.sevenBypassesMinimum === true);
 }

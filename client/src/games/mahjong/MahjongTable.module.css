@@ -243,11 +243,7 @@ button.avatar { cursor: pointer; }
 .bottom .river { left: 31.5%; top: 57%; width: 22.5%; height: 11.8%; }
 .left .river { left: 31.5%; top: 31.5%; width: 13%; height: 23.5%; }
 .right .river { left: 55.5%; top: 43%; width: 13.2%; height: 25.8%; }
-.bottom .riverGrid { margin: auto 0 0 auto; }
-.left .riverGrid { margin-top: auto; }
-.right .riverGrid { margin-left: auto; }
-.top .river[data-river-overflow="true"], .bottom .river[data-river-overflow="true"] { overflow-y: auto; }
-.left .river[data-river-overflow="true"], .right .river[data-river-overflow="true"] { overflow-x: auto; }
+.river[data-river-overflow="true"] { overflow-y: auto; }
 .river .tile {
   height: 1.24em;
   box-shadow: inset 0 0 .06em #b79c75, .07em .04em #d7b888,

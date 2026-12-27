@@ -24,7 +24,7 @@ export function MahjongSettings({ config, save, disabled, cancel }: {
     setPending(true);setError(false);
     try {
       await save({ circles, flowers:flowers?{sevenBypassesMinimum:true}:false, passedWin:"sameTile",
-        scoring:{minimum,cap,profile:"house",pairs:"distinctPairs",smallWinds:"fixed10",fourConcealed:true,fullFlowerSet:2},
+        scoring:{minimum,cap,profile:"house",pairs:"distinctPairs",smallWinds:"ordinary6",fourConcealed:true,fullFlowerSet:2},
         payment:{ladder,discard} });
       cancel();
     } catch {setError(true);} finally {setPending(false);}

@@ -238,7 +238,7 @@ test("house room defaults are authoritative, no setup required, host-only switch
   app.createRoom({...host,roomName:"Defaults",gameId:"mahjong"});
   app.joinRoom(second);
   const config = app.getRoom(host).preGameConfiguration;
-  expect(config).toMatchObject({circles:1,flowers:{sevenBypassesMinimum:true},scoring:{minimum:0,cap:8,profile:"house",pairs:"distinctPairs",smallWinds:"fixed10",fourConcealed:true,fullFlowerSet:2},payment:{ladder:"half",discard:"half"},passedWin:"sameTile"});
+  expect(config).toMatchObject({circles:1,flowers:{sevenBypassesMinimum:true},scoring:{minimum:0,cap:8,profile:"house",pairs:"distinctPairs",smallWinds:"ordinary6",fourConcealed:true,fullFlowerSet:2},payment:{ladder:"half",discard:"half"},passedWin:"sameTile"});
   expect(config).not.toHaveProperty("initialDealer");
   expect(app.sync(host).games.map(game=>game.gameId)).toEqual(["mahjong","other"]);
   expect(()=>app.updatePreGameConfig({...host,configuration:{...config,initialDealer:0}})).toThrow();
@@ -269,8 +269,8 @@ test("physical tables keep the finished hand during collection before opening th
   const shuffleHand = shuffle(fixed,false);
   let draws = 0;
   const app = new PlatformApplication([mahjongTestRegistration(() => {
-    if (draws++ < 2) return 0;
-    return draws <= 137 ? shuffleHand() : 0.49;
+    if (draws++ < 3) return 0;
+    return draws <= 138 ? shuffleHand() : 0.49;
   }, 200, undefined, true, true)]);
   try {
     app.createRoom({...host,roomName:"Collection"});

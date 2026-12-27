@@ -4,6 +4,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {rollWallBreak,openingPackets} from "../../server/src/games/mahjong/rules/opening";
 import {buildWall,Wall,seats,nextSeat} from "../../server/src/games/mahjong/rules/tiles";
 import {MahjongWall} from "../../client/src/games/mahjong/MahjongWall";
+import {replacementFlights,MAHJONG_REPLACEMENT_FLIGHT_MS,MAHJONG_OPENING_MS} from "../../shared/games/mahjong/opening";
 import {physicalWallStackIndex} from "../../shared/games/mahjong/wallGeometry";
 
 const directions=["bottom","right","top","left"];
@@ -13,12 +14,12 @@ function expectedIndex(seat:number,direction:string,index:number,stacks:number) 
 }
 
 test.each([136,144])("all dealer/dice values break after clockwise counted stack (%s)", total=>{
-  for(const dealer of seats) for(let a=1;a<=6;a++) for(let b=1;b<=6;b++){
-    const values=[(a-.5)/6,(b-.5)/6];
+  for(const dealer of seats) for(let a=1;a<=6;a++) for(let b=1;b<=6;b++) for(let c=1;c<=6;c++){
+    const values=[(a-.5)/6,(b-.5)/6,(c-.5)/6];
     const result=rollWallBreak(dealer,total,()=>values.shift()!);
-    const sum=a+b,selectedSeat=(dealer+sum-1)%4,side=(4-selectedSeat)%4;
-    expect(result.dice).toEqual([a,b]);
-    expect(result.start).toBe((side*(total/8)+sum)*2);
+    const sum=a+b+c,selectedSeat=(dealer+sum-1)%4,side=(4-selectedSeat)%4;
+    expect(result.dice).toEqual([a,b,c]);
+    expect(result.start).toBe(((side*(total/8)+sum)*2)%total);
   }
 });
 
@@ -81,4 +82,18 @@ test.each([136,144])("rendered wall agrees with server physical break and front/
     expect(count).toBe(total-front-back);
     expect(breaks).toBe(1);
   }
+});
+
+test("replacement flights preserve authoritative order and sequential tail offsets",()=>{
+  expect(replacementFlights([0,1,0,2],0,3,144)).toEqual([
+    {seat:0,offsets:[143],delay:0},
+    {seat:1,offsets:[142],delay:MAHJONG_REPLACEMENT_FLIGHT_MS},
+    {seat:0,offsets:[141],delay:2*MAHJONG_REPLACEMENT_FLIGHT_MS},
+  ]);
+  expect(replacementFlights([0,1,0,2],3,4,144)).toEqual([{seat:2,offsets:[140],delay:0}]);
+});
+test("the opening markup includes all three dice",()=>{
+  const roll=rollWallBreak(0,144,()=>0.5);
+  const markup=renderToStaticMarkup(<MahjongWall previousRef={{current:undefined}} runtimeId="wall" handNumber={1} revision={1} viewer={0} hk={false} wall={{...roll,dealer:0,total:144,front:0,back:0,readyAt:Date.now()+MAHJONG_OPENING_MS}}/>);
+  expect([...markup.matchAll(/data-face="\d"/g)]).toHaveLength(3);
 });

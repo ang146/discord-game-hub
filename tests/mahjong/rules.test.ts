@@ -81,6 +81,17 @@ test("discard kong requires a replacement, pung remains available", () => {
   expect(discardOptions(3, 2, 2, hand, false)).toEqual([{ kind: "pung" }]);
 });
 
+test("last discard only offers an actual win, not chow or pung", () => {
+  const pending = ClaimWindow.open(3,2,{0:chow,1:pung,2:win,3:empty},false,0,{winOnly:true})!;
+  expect(pending.options(0,0)).toEqual([]);
+  expect(pending.options(1,0)).toEqual([]);
+  expect(pending.options(2,0)).toEqual([{kind:"win"}]);
+  expect(pending.respond(1,{kind:"pung"},10)).toBe(false);
+  expect(pending.respond(2,{kind:"win"},20)).toBe(true);
+  expect(pending.result(20)).toEqual({seat:2,claim:{kind:"win"}});
+  expect(ClaimWindow.open(3,2,{0:chow,1:pung,2:empty,3:empty},false,0,{winOnly:true})).toBeNull();
+});
+
 test("no eligible claim skips the window, all passes finish early", () => {
   const hands = { 0: empty, 1: empty, 2: empty, 3: empty };
   expect(ClaimWindow.open(3, 2, hands, true, 0)).toBeNull();

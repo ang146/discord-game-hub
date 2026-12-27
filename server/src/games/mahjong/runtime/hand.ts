@@ -1,14 +1,29 @@
+import { winningShapes } from "../rules/hand";
 import { openingPackets, rollWallBreak } from "../rules/opening";
 import type { MahjongAction, MahjongRevealedHand } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { ClaimWindow, type Claim, type Claimant } from "../rules/claims";
 import { evaluateFlowers, type FlowerRules, type Score, type Win } from "../rules/scoring";
-import { nextSeat, seats, Wall, type Seat, type Tile } from "../rules/tiles";
+import { canStartSequence, nextSeat, seats, Wall, type Seat, type Tile } from "../rules/tiles";
 
 type Meld = { kind: "chow" | "pung" | "kong"; from: Seat; tiles: Tile[]; concealed?: boolean; added?: boolean };
+function callTiles(claim: Claim, tile: Tile): Tile[] {
+  return claim.kind === "chow" ? [claim.first, claim.first+1, claim.first+2] : Array<Tile>(claim.kind === "kong" ? 4 : 3).fill(tile);
+}
+
+function forbiddenAfterCall(claim: Claim, tile: Tile): Tile[] {
+  if (claim.kind === "pung") return [tile];
+  if (claim.kind !== "chow") return [];
+  const own = callTiles(claim,tile).filter(t => t !== tile);
+  return Array.from({length:27},(_,candidate)=>candidate).filter(candidate=>{
+    const [a,b,c] = [...own,candidate].sort((x,y)=>x-y);
+    return canStartSequence(a) && b===a+1 && c===a+2;
+  });
+}
+
 type HandState =
   | { phase: "draw"; seat: Seat }
-  | { phase: "discard"; seat: Seat; drawn: "draw" | "kongDraw" | "doubleKongDraw" | null }
-  | { phase: "claims"; from: Seat; tile: Tile; window: ClaimWindow; upgrade?: { index: number; chained: boolean } }
+  | { phase: "discard"; seat: Seat; drawn: "draw" | "kongDraw" | "doubleKongDraw" | null; forbidden?: readonly Tile[] }
+  | { phase: "claims"; from: Seat; tile: Tile; window: ClaimWindow; upgrade?: { index: number | "concealed"; chained: boolean } }
   | { phase: "seven"; seat: Seat; dealing: boolean; score: Score }
   | { phase: "win"; seat: Seat; from: Seat; tile: Tile; flowerScore?: Score; robbed?: boolean }
   | { phase: "exhausted" };
@@ -23,6 +38,7 @@ export type WinCheck = (seat: Seat, concealed: readonly Tile[], melds: readonly 
 export class MahjongHand {
   private readonly wall: Wall;
   private readonly replacementSeats: Seat[] = [];
+  private dealReplacement?: {seat:Seat; quotas:number[]; checked:Set<Seat>};
   private readonly opening?: ReturnType<typeof rollWallBreak>;
   private readonly hands = seats.map(() => [] as Tile[]);
   private readonly melds = seats.map(() => [] as Meld[]);
@@ -57,7 +73,7 @@ export class MahjongHand {
       }
     }
     this.state = { phase: "draw", seat: dealer };
-    if (flowers) this.replaceDeal(dealer);
+    if (flowers) this.replaceDeal();
     else if (this.opening) this.finishOpening();
   }
 
@@ -76,18 +92,39 @@ export class MahjongHand {
     this.state = this.opening ? {phase:"discard",seat:this.dealer,drawn:"draw"} : {phase:"draw",seat:this.dealer};
   }
 
-  // Finish one seat at a time. A declined seven resumes at the same missing tile.
-  private replaceDeal(start: Seat, resume = false) {
-    let seat = start;
-    do {
-      if (!resume && this.checkFlowers(seat, true)) return;
-      resume = false;
-      while (this.hands[seat].length < (this.opening && seat === this.dealer ? 14 : 13)) {
-        if (!this.receive(seat, true, true)) return;
+  // Each seat replaces only the flowers known at the start of this pass.
+  // New flowers defer to the following East-to-North pass. Preserve the
+  // exact cursor and quota across an optional seven-flower decision.
+  private replaceDeal() {
+    const deficits = () => seats.map(seat =>
+      (this.opening && seat===this.dealer ? 14 : 13)-this.hands[seat].length);
+    const progress = this.dealReplacement ??= {seat:this.dealer,quotas:deficits(),checked:new Set<Seat>()};
+    while (true) {
+      const seat = progress.seat;
+      if (!progress.checked.has(seat)) {
+        progress.checked.add(seat);
+        if (this.checkFlowers(seat,true)) return;
       }
-      seat = nextSeat(seat);
-    } while (seat !== this.dealer);
-    this.finishOpening();
+      while (progress.quotas[seat]>0) {
+        const tile = this.wall.draw(true);
+        if(tile===undefined){this.state={phase:"exhausted"};return;}
+        progress.quotas[seat]--;
+        this.replacementSeats.push(seat);
+        if(tile>=34){
+          this.flowers[seat].push(tile);
+          if(this.checkFlowers(seat,true)) return;
+        } else this.hands[seat].push(tile);
+      }
+      progress.seat=nextSeat(seat);
+      if(progress.seat===this.dealer){
+        progress.quotas=deficits();
+        if(progress.quotas.every(n=>n===0)){
+          this.dealReplacement=undefined;
+          this.finishOpening();
+          return;
+        }
+      }
+    }
   }
 
   private checkFlowers(seat: Seat, dealing: boolean) {
@@ -108,16 +145,19 @@ export class MahjongHand {
     const state = this.state;
     if (state.phase !== "seven" || state.seat !== seat) return false;
     if (win) this.winFlowers(seat, state.score);
-    else if (state.dealing) this.replaceDeal(seat, true);
+    else if (state.dealing) this.replaceDeal();
     else this.takeTile(seat, true);
     return true;
   }
 
   private context(seat: Seat, source: Win["source"]) {
-    const opening = !this.river.length && this.melds.every(sets => !sets.length);
+    const uninterrupted = this.melds.every(sets => !sets.length);
+    const offset = (seat-this.dealer+4)%4;
+    const opening = uninterrupted && source==="draw" && this.river.length===offset
+      ? (offset===0 ? "天糊" as const : "人糊" as const)
+      : uninterrupted && source==="discard" && this.river.length===0 ? "地糊" as const : undefined;
     return {
-      opening: opening && source === "draw" ? "天糊" as const
-        : opening && source === "discard" ? "地糊" as const : undefined,
+      opening,
       source, last: !this.wall.remaining,
       seatWind: seats[(seat - this.dealer + 4) % 4],
       flowers: this.flowerRules ? [...this.flowers[seat]] : undefined,
@@ -209,7 +249,7 @@ export class MahjongHand {
     if (state.phase !== "discard") return [];
     const actions: MahjongAction[] = [];
     for (const tile of new Set(this.hands[seat])) {
-      actions.push({ kind: "discard", tile });
+      if (!state.forbidden?.includes(tile)) actions.push({ kind: "discard", tile });
       const kong = state.drawn && this.wall.remaining ? this.kongType(seat, tile) : null;
       if (kong !== null) actions.push({ kind: "declareKong", tile, kongType: kong === "concealed" ? "concealed" : "added" });
     }
@@ -229,25 +269,25 @@ export class MahjongHand {
     const state = this.state;
     if (!Number.isFinite(now) || !this.wall.remaining || state.phase !== "discard" ||
         state.seat !== seat || !state.drawn) return false;
-    const hand = this.hands[seat];
     const index = this.kongType(seat, tile);
     if (index === null) return false;
     const chained = state.drawn !== "draw";
-    if (index === "concealed") {
-      this.hands[seat] = hand.filter(t => t !== tile);
-      this.melds[seat].push({ kind: "kong", from: seat, concealed: true, tiles: Array(4).fill(tile) });
-      this.takeTile(seat, true, chained ? "doubleKongDraw" : "kongDraw");
-      return true;
-    }
-    // Reserve the fourth tile in the declarer's hand until the last reply or deadline.
+    // Reserve the declared tile until all eligible robbing responses are resolved.
     const window = ClaimWindow.robKong(seat, other =>
+      (index !== "concealed" || winningShapes([...this.hands[other],tile],this.melds[other].length,"distinctPairs").some(shape=>shape.kind==="orphans")) &&
       this.canClaimWin(other, tile, seat, "robKong"), now);
     if (window) this.state = { phase: "claims", from: seat, tile, window, upgrade: { index, chained } };
     else this.upgrade(seat, tile, index, chained);
     return true;
   }
 
-  private upgrade(seat: Seat, tile: Tile, index: number, chained: boolean) {
+  private upgrade(seat: Seat, tile: Tile, index: number | "concealed", chained: boolean) {
+    if (index === "concealed") {
+      this.hands[seat] = this.hands[seat].filter(t=>t!==tile);
+      this.melds[seat].push({kind:"kong",from:seat,concealed:true,tiles:Array(4).fill(tile)});
+      this.takeTile(seat,true,chained?"doubleKongDraw":"kongDraw");
+      return;
+    }
     const pung = this.melds[seat][index];
     this.hands[seat].splice(this.hands[seat].indexOf(tile), 1);
     this.melds[seat][index] = { ...pung, kind: "kong", added: true, tiles: [...pung.tiles, tile] };
@@ -296,11 +336,17 @@ export class MahjongHand {
   discard(seat: Seat, tile: Tile, now: number): boolean {
     if (this.state.phase !== "discard" || seat !== this.state.seat) return false;
     const index = this.hands[seat].indexOf(tile);
-    if (index < 0) return false;
+    if (index < 0 || this.state.forbidden?.includes(tile)) return false;
     const hands = this.hands.map((concealed, id): Claimant => ({
       concealed, canWin: id !== seat && this.canClaimWin(seats[id], tile, seat, "discard"),
     }));
-    const window = ClaimWindow.open(seat, tile, { 0: hands[0], 1: hands[1], 2: hands[2], 3: hands[3] }, this.wall.remaining > 0, now);
+    const window = ClaimWindow.open(seat, tile, { 0: hands[0], 1: hands[1], 2: hands[2], 3: hands[3] }, this.wall.remaining > 0, now, { winOnly: this.wall.remaining === 0, allowCall: (other,claim) => {
+      if (claim.kind !== "chow" && claim.kind !== "pung") return true;
+      const own = callTiles(claim,tile); own.splice(own.indexOf(tile),1);
+      const remaining = [...this.hands[other]];
+      for (const t of own) remaining.splice(remaining.indexOf(t),1);
+      return remaining.some(t=>!forbiddenAfterCall(claim,tile).includes(t));
+    } });
     this.hands[seat].splice(index, 1);
     this.river.push({ seat, tile });
     this.state = window ? { phase: "claims", from: seat, tile, window } : this.afterDiscard(seat);
@@ -337,8 +383,7 @@ export class MahjongHand {
       return;
     }
 
-    const tiles = claim.kind === "chow" ? [claim.first, claim.first + 1, claim.first + 2]
-      : Array<Tile>(claim.kind === "kong" ? 4 : 3).fill(tile);
+    const tiles = callTiles(claim,tile);
     const own = [...tiles];
     own.splice(own.indexOf(tile), 1);
     const hand = this.hands[seat];
@@ -346,6 +391,6 @@ export class MahjongHand {
     this.river.pop();
     this.melds[seat].push({ kind: claim.kind, from, tiles });
     if (claim.kind === "kong") this.takeTile(seat, true, "kongDraw");
-    else this.state = { phase: "discard", seat, drawn: null };
+    else this.state = { phase: "discard", seat, drawn: null, forbidden: forbiddenAfterCall(claim,tile) };
   }
 }

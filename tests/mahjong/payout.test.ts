@@ -6,7 +6,7 @@ function score(minimum: 0 | 5, cap: 4 | "unlimited") {
   return evaluateWin({
     concealed: [0,0,1,1,2,2,3,3,4,4,5,5,9], tile: 9, melds: [],
     source: "discard", seatWind: 0, roundWind: 0,
-  }, { minimum, cap, profile: "house", pairs: "distinctPairs", smallWinds: "fixed10", fourConcealed: false });
+  }, { minimum, cap, profile: "research", pairs: "distinctPairs", smallWinds: "fixed10", fourConcealed: false });
 }
 const half = { ladder: "half", discard: "half" } as const;
 
@@ -29,8 +29,8 @@ test("minimum uses intrinsic fan, payment uses capped fan", () => {
 
 test.each(["discard","robKong"] as const)("%s charges the source seat under either payment mode", kind => {
   const win = { kind, winner:2, from:0, score:score(0,"unlimited")! } as const;
-  expect(payout(win, half)).toEqual([-96n,-48n,192n,-48n]);
-  expect(payout(win, { ladder:"full", discard:"full" })).toEqual([-512n,0n,512n,0n]);
+  expect(payout(win, half)).toEqual(kind==="robKong"?[-288n,0n,288n,0n]:[-96n,-48n,192n,-48n]);
+  expect(payout(win, { ladder:"full", discard:"full" })).toEqual(kind==="robKong"?[-768n,0n,768n,0n]:[-512n,0n,512n,0n]);
   expect(() => payout({ ...win, from:2 },half)).toThrow();
 });
 

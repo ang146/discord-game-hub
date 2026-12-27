@@ -18,3 +18,11 @@ export function wallOffset(stack: number, start: number, total: number) {
 export const MAHJONG_OPENING_MS = 3400;
 export const MAHJONG_DEAL_AT_MS = 760;
 export const MAHJONG_PACKET_MS = 125;
+
+// Animate authoritative tail replacements in server order, one tile at a time.
+export const MAHJONG_REPLACEMENT_FLIGHT_MS = 210;
+export function replacementFlights(seats: readonly number[], before: number, after: number, total: number) {
+  return seats.slice(before,after).map((seat,i)=>({
+    seat, offsets:[total-1-before-i], delay:i*MAHJONG_REPLACEMENT_FLIGHT_MS,
+  }));
+}
