@@ -39,7 +39,7 @@ test("all 84 draws are playable when nobody wins or calls, including the final d
     const now = draw * 7000;
     expect(game.draw(seat)).toBe(true);
     expect(game.discard(seat, game.view(seat, now).concealed[13], now)).toBe(true);
-    game.advance(now + 5000);
+    game.advance(now + 6000);
   }
   const end = game.view(null, 600000);
   expect(end).toMatchObject({ phase: "exhausted", remaining: 0, deadline: null });
@@ -53,17 +53,17 @@ test("the scoring hook controls self-draw and discard wins and finished hands re
   game.draw(0);
   expect(game.selfDrawWin(0)).toBe(false);
   game.discard(0, game.view(0, 0).concealed[0], 100);
-  expect(game.view(null, 100)).toMatchObject({ phase: "claims", deadline: 5100, options: [] });
+  expect(game.view(null, 100)).toMatchObject({ phase: "claims", deadline: 6100, options: [] });
   expect(game.respond(2, { kind: "win" }, 200)).toBe(true);
   expect(game.draw(1)).toBe(false);
   expect(game.view(1,0).drawnTileIndex).toBeNull();
   expect(game.view(0,0).drawnTileIndex).toBeNull();
   expect(game.view(null,0).drawnTileIndex).toBeNull();
-  game.advance(5099);
-  expect(game.view(null, 5099).phase).toBe("claims");
-  game.advance(5100);
-  expect(game.view(null, 5100)).toMatchObject({ phase: "win", seat: 2, deadline: null });
-  expect(game.respond(1, { kind: "win" }, 5100)).toBe(false);
+  game.advance(6099);
+  expect(game.view(null, 6099).phase).toBe("claims");
+  game.advance(6100);
+  expect(game.view(null, 6100)).toMatchObject({ phase: "win", seat: 2, deadline: null });
+  expect(game.respond(1, { kind: "win" }, 6100)).toBe(false);
   expect(game.draw(2)).toBe(false);
   const other = new MahjongHand(0, seeded(4), (seat, _, __, ___, from) => seat === from);
   other.draw(0);
@@ -82,12 +82,12 @@ test.each([
   const claim = game.view(seat, 1).options.find(c => c.kind === kind);
   if (!claim) throw new Error("Missing seeded claim fixture");
   expect(game.respond(seat, claim, 1)).toBe(true);
-  game.advance(5000);
-  const result = game.view(seat, 5000);
+  game.advance(6000);
+  const result = game.view(seat, 6000);
   expect(result).toMatchObject({ phase: "discard", seat, river: [], remaining: kind === "kong" ? 82 : 83 });
   expect(result.concealed).toHaveLength(11);
   expect(result.drawnTileIndex).toBe(kind === "kong" ? 10 : null);
-  expect(game.view(null,5000).drawnTileIndex).toBeNull();
+  expect(game.view(null,6000).drawnTileIndex).toBeNull();
   expect(result.melds[seat]).toHaveLength(1);
   expect(result.melds[seat][0].tiles).toHaveLength(kind === "kong" ? 4 : 3);
   expect(game.selfDrawWin(seat)).toBe(kind === "kong");
@@ -108,8 +108,8 @@ test("four discard bots complete a deterministic hand using only their own view"
       for (const other of seats) {
         if (game.view(other, now).options.some(c => c.kind === "win")) game.respond(other, { kind: "win" }, now);
       }
-      game.advance(now + 5000);
-      if (game.view(null, now + 5000).phase === "win") break;
+      game.advance(now + 6000);
+      if (game.view(null, now + 6000).phase === "win") break;
     }
     return game.view(null, 600000);
   }

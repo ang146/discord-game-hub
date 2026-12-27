@@ -1,6 +1,6 @@
 export const MAHJONG_GAME_ID = "mahjong";
 export const MAHJONG_ACTION = "v2:mahjong:action";
-export const MAHJONG_CLAIM_WINDOW_MS = 5000;
+export const MAHJONG_CLAIM_WINDOW_MS = 6000;
 export const MAHJONG_COLLECTION_MS = 650;
 
 type Claim = { kind: "chow"; first: number } | { kind: "pung" | "kong" | "win" };
