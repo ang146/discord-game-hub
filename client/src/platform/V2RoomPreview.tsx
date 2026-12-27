@@ -16,7 +16,6 @@ type Props = Readonly<{
 const SEAT_POSITIONS = ["seatSouth", "seatWest", "seatNorth", "seatEast"] as const;
 
 function RoomStartCountdown({ deadline, serverTime }: { deadline: number; serverTime?: number }) {
-  const t = useMessages();
   const [started] = useState(Date.now);
   const [now, setNow] = useState(started);
   useEffect(() => {
@@ -25,7 +24,7 @@ function RoomStartCountdown({ deadline, serverTime }: { deadline: number; server
   }, []);
   const seconds = Math.ceil((deadline - (serverTime ?? started) - (now - started)) / 1000);
   return seconds > 0 && <div className={styles.roomStartCountdown} role="status">
-    <span key={seconds}>{t.seconds(seconds)}</span>
+    <span key={seconds}>{seconds}</span>
   </div>;
 }
 
