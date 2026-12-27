@@ -178,3 +178,24 @@ test("settled reveal includes formerly concealed kongs, while live hand never pu
   reveal[0].melds[0].tiles.pop();
   expect(game.settlementHands()![0].melds[0].tiles).toHaveLength(4);
 });
+
+test.each([true,false])("only thirteen orphans can rob a concealed kong (accept=%s)",accept=>{
+  const orphans=[0,8,9,17,18,26,27,28,29,30,32,33,0];
+  const fixed={...quad,...Object.fromEntries(orphans.map((t,i)=>[1+4*i,t]))};
+  const game=new MahjongHand(0,shuffle(fixed,false),(seat,_,__,___,____,context)=>seat!==0&&context.source==="robKong");
+  game.draw(0);const remaining=game.view(null,0).remaining;
+  expect(game.declareKong(0,31,100)).toBe(true);
+  expect(game.view(1,100).options).toEqual([{kind:"win"}]);
+  expect(game.view(2,100).options).toEqual([]);
+  expect(game.view(3,100).options).toEqual([]);
+  expect(game.respond(1,{kind:accept?"win":"pass"},101)).toBe(true);
+  if(accept){
+    expect(game.view(null,101)).toMatchObject({phase:"win",robbed:{from:0,tile:31},remaining});
+    expect(game.view(0,101).concealed.filter(t=>t===31)).toHaveLength(3);
+    expect(game.view(0,101).melds[0]).toEqual([]);
+  }else{
+    expect(game.view(null,101)).toMatchObject({phase:"discard",remaining:remaining-1});
+    expect(game.view(0,101).melds[0][0]).toMatchObject({concealed:true,tiles:[31,31,31,31]});
+  }
+  conserved(game);
+});

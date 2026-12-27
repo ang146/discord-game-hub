@@ -1,3 +1,4 @@
+import { winningShapes } from "../rules/hand";
 import { openingPackets, rollWallBreak } from "../rules/opening";
 import type { MahjongAction, MahjongRevealedHand } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { ClaimWindow, type Claim, type Claimant } from "../rules/claims";
@@ -22,7 +23,7 @@ function forbiddenAfterCall(claim: Claim, tile: Tile): Tile[] {
 type HandState =
   | { phase: "draw"; seat: Seat }
   | { phase: "discard"; seat: Seat; drawn: "draw" | "kongDraw" | "doubleKongDraw" | null; forbidden?: readonly Tile[] }
-  | { phase: "claims"; from: Seat; tile: Tile; window: ClaimWindow; upgrade?: { index: number; chained: boolean } }
+  | { phase: "claims"; from: Seat; tile: Tile; window: ClaimWindow; upgrade?: { index: number | "concealed"; chained: boolean } }
   | { phase: "seven"; seat: Seat; dealing: boolean; score: Score }
   | { phase: "win"; seat: Seat; from: Seat; tile: Tile; flowerScore?: Score; robbed?: boolean }
   | { phase: "exhausted" };
@@ -243,25 +244,25 @@ export class MahjongHand {
     const state = this.state;
     if (!Number.isFinite(now) || !this.wall.remaining || state.phase !== "discard" ||
         state.seat !== seat || !state.drawn) return false;
-    const hand = this.hands[seat];
     const index = this.kongType(seat, tile);
     if (index === null) return false;
     const chained = state.drawn !== "draw";
-    if (index === "concealed") {
-      this.hands[seat] = hand.filter(t => t !== tile);
-      this.melds[seat].push({ kind: "kong", from: seat, concealed: true, tiles: Array(4).fill(tile) });
-      this.takeTile(seat, true, chained ? "doubleKongDraw" : "kongDraw");
-      return true;
-    }
-    // Reserve the fourth tile in the declarer's hand until the last reply or deadline.
+    // Reserve the declared tile until all eligible robbing responses are resolved.
     const window = ClaimWindow.robKong(seat, other =>
+      (index !== "concealed" || winningShapes([...this.hands[other],tile],this.melds[other].length,"distinctPairs").some(shape=>shape.kind==="orphans")) &&
       this.canClaimWin(other, tile, seat, "robKong"), now);
     if (window) this.state = { phase: "claims", from: seat, tile, window, upgrade: { index, chained } };
     else this.upgrade(seat, tile, index, chained);
     return true;
   }
 
-  private upgrade(seat: Seat, tile: Tile, index: number, chained: boolean) {
+  private upgrade(seat: Seat, tile: Tile, index: number | "concealed", chained: boolean) {
+    if (index === "concealed") {
+      this.hands[seat] = this.hands[seat].filter(t=>t!==tile);
+      this.melds[seat].push({kind:"kong",from:seat,concealed:true,tiles:Array(4).fill(tile)});
+      this.takeTile(seat,true,chained?"doubleKongDraw":"kongDraw");
+      return;
+    }
     const pung = this.melds[seat][index];
     this.hands[seat].splice(this.hands[seat].indexOf(tile), 1);
     this.melds[seat][index] = { ...pung, kind: "kong", added: true, tiles: [...pung.tiles, tile] };
