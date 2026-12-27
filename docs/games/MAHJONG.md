@@ -4,7 +4,7 @@
 
 Four seats, 13 tiles per player, two to four seated humans. Bots fill vacant seats after Room readiness. Virtual scores only. 六獨 and 十八番 are outside this milestone.
 
-Before the start the host can configure minimum fan (雞 / 1 / 3 / 5), cap (4 / 8 / 10 / 13 / 18 / 30 / unlimited), flowers, 1 / 2 / 4 circles, 半銃 / 全銃, 半辣上 / 全辣上, win priority and optional 包牌 (off by default). Snapshot the selection at runtime creation. Default 截糊 follows seat order from the discarder. Discuss highest fan with seat tie-break or multiple winners before enabling either. Auto-draw defaults on as an individual preference.
+Before the start the host can configure minimum fan (0 / 1 / 3 / 5), cap (8 / 13 / 18 / unlimited), flowers, 1 / 2 / 4 circles, half/full discard and half/full ladder. The default is one circle, minimum zero, cap eight, flowers on, half ladder and half discard. Win priority follows seat order; no special hand liability. Auto-draw defaults on as an individual preference.
 
 Claim priority is win > pung / kong (same priority) > chow; response order does not determine the winner. A discard opens one six-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. The final discard permits only a winning claim; otherwise the hand is drawn. 流局過莊. Count a circle only when the last dealer passes.
 
@@ -22,9 +22,9 @@ Reference: [Hong Kong Mahjong scoring guide](https://www.mahjonggame.hk/zh-hk/le
 
 The local Mahjong trial rolls three server dice, counts wall sides from the dealer (dealer is one), and cuts after the dice total in stacks counted from that side’s right end. The server deals three groups of four per seat, then one per seat and one extra for the dealer. The dealer starts with 14 tiles after flower replacements. Legacy deterministic fixtures can still use their original 13-tile opening. A flowerless wall has 136 tiles and supplies no flower bonus. With 144 tiles, the dealer replaces first, then each following seat in order. Each seat replaces its initial deficit in the current dealer-to-North pass; any newly received flower is replenished on the next pass. A declined seven-flower offer resumes the exact replacement cursor. Flowers are exposed separately and every replacement comes from the tail, including a replacement that itself reveals a flower. A normal draw starts at the front. An empty wall during replacement ends the hand without a discard.
 
-Seat wind rotates relative to the dealer independently of circle wind. Each matching flower adds one. Zero flowers on a flower-enabled table adds one. The complete-group award requires explicit selection. With it disabled, only the group's matching flower counts.
+Seat wind rotates relative to the dealer independently of circle wind. Each matching flower adds one. Zero flowers on a flower-enabled table adds one. The standard room awards two fan per complete group including the matching flower; alternate group values are internal fixtures.
 
-Seven distinct flowers pause dealing or drawing for the owner alone to choose a fixed 3 fan win or continue from the same replacement. The server must explicitly select whether seven bypasses a 5 fan minimum. Eight distinct flowers win immediately for a fixed 8, including when dealt together. Neither special shape requires four sets and a pair or adds ordinary bonuses. Apply the room cap after determining the fixed award. No production defaults for the minimum exception or group award.
+Seven distinct flowers pause dealing or drawing for the owner alone to choose a fixed 3 fan win or continue from the same replacement. The server must explicitly select whether seven bypasses a 5 fan minimum. Eight distinct flowers win immediately for a fixed 8, including when dealt together. Neither special shape requires four sets and a pair or adds ordinary bonuses. Apply the room cap after determining the fixed award. The room defaults allow seven-flower wins below the minimum and fix complete groups at two fan.
 
 ## Phase 04 · Kongs and robbery
 
@@ -46,11 +46,11 @@ The server must select the scope before registration. The proposed `sameTile` bl
 
 The scorer checks minimum fan before the cap. Use the resulting payable fan for one base unit. 全辣上 doubles each fan starting at 1 for 雞. 半辣上 follows the same ladder through 4 fan, then doubles every two fan with the intervening value halfway between. From 4 through 10 this gives 16, 24, 32, 48, 64, 96, 128. These are base units, not the amount collected. Compare the [HK payout table](https://www.mahjonggame.hk/zh-hk/learn/hk-mahjong/payout-calculator) and [local scoring examples](https://hkmahjong.cc/zh-hk/scoring/). Use exact integer arithmetic without rounding.
 
-Half discard charges the discarder two units and the other losers one each. Full discard charges the discarder four. On robbery the added-kong declarer is the discarder. Each loser pays two on self-draw, including flower wins. An exhaustive draw transfers nothing. Only virtual points are recorded. No liability override until 包牌 triggers are approved.
+Half discard charges the discarder two units and the other losers one each. Full discard charges the discarder four. On robbery the declarer pays six units alone, covering all three self-draw shares. Each loser pays two on self-draw, including flower wins. An exhaustive draw transfers nothing. Only virtual points are recorded. Special hand liability (包牌) is excluded.
 
 ## Phase 06b · Server match
 
-`MahjongMatch` copies the starting dealer, 1 / 2 / 4 circles, scoring, payment, flowers and passed-win settings at creation. Start each hand explicitly and use the completed hand instance to settle once. Foreign, unfinished and previously settled hands cannot change scores. Only the selected winner's server score counts. The hand kernel identifies the dealer's opening self-draw and first discard before calls. No 人糊 timing is inferred.
+`MahjongMatch` copies the starting dealer, 1 / 2 / 4 circles, scoring, payment, flowers and passed-win settings at creation. Start each hand explicitly and use the completed hand instance to settle once. Foreign, unfinished and previously settled hands cannot change scores. Only the selected winner's server score counts. The hand kernel recognizes heavenly win from the dealer opening draw, earthly win on the dealer first discard, and human win from a nondealer first draw before any calls.
 
 The initial seat is the reference for each circle. The dealer repeats on their own win. All other wins and exhausted draws pass the deal. On the last dealer's pass, advance the circle wind or finish the match. Point changes and running totals are server-only integers (`bigint`). The test transport encodes totals and deltas as decimal strings. No persistence, liability, automatic restart or lobby registration.
 
