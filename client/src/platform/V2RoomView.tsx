@@ -71,6 +71,7 @@ function RoomContent({
   onTransferHost,
 }: Props & { voiceStatus: string }) {
   const t = useMessages();
+  const title = mahjong ? t.mahjong : room.selectedGame.displayName;
   const drawKey = "v2.mahjong.draw." + userId;
   const [autoDraw, setAutoDraw] = useState(() => {
     try { return !mahjong || localStorage.getItem(drawKey) !== "manual"; }
@@ -149,12 +150,12 @@ function RoomContent({
       <header className={styles.roomHeading}>
         {room.game ? (
           <div className={styles.gameHeading} data-mahjong={mahjong}>
-            <div><strong>{mahjong ? room.selectedGame.displayName : t.game.toUpperCase()}</strong><span>{room.name}</span> · {t.round(mahjong ? room.game.handNumber : room.game.round)}</div>
+            <div><strong>{mahjong ? title : t.game.toUpperCase()}</strong><span>{room.name}</span> · {t.round(mahjong ? room.game.handNumber : room.game.round)}</div>
           </div>
         ) : (
           <div className={styles.roomIdentity}>
             <h2>{room.name}</h2>
-            <span className={styles.gameTag}>{room.selectedGame.gameId === "big-two" ? t.game : room.selectedGame.displayName}</span>
+            <span className={styles.gameTag}>{room.selectedGame.gameId === "big-two" ? t.game : title}</span>
           </div>
         )}
         <div className={styles.roomHeaderActions}>
@@ -259,7 +260,7 @@ function RoomContent({
           <div className={styles.tableArea}>
             {mahjong || room.selectedGame.gameId === "big-two" ? (
               <V2RoomPreview
-                title={mahjong ? room.selectedGame.displayName : undefined}
+                title={mahjong ? title : undefined}
                 room={room}
                 currentUserId={userId}
                 currentSeatActions={currentSeatActions}
