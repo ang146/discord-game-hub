@@ -123,6 +123,7 @@ describe("V2 Room shell", () => {
         const started = renderRoom({ ...preview, startsAt: 6000, serverTime: 1000 }, "host", t);
         expect(started).toMatch(/role="status"[^>]*><span>5<\/span>/);
         expect(started).not.toContain(t.seconds(5));
+        expect(started).toMatch(/class="[^"]*tableIconAnchor[^"]*"><div class="[^"]*roomStartCountdown[^"]*" role="status"><span>5<\/span><\/div><span class="[^"]*tableSuit/);
         expect(started).not.toContain(t.waitingReady);
         const cancelled = renderRoom({ ...preview, startsAt: undefined }, "host", t);
         expect(cancelled).not.toContain(t.seconds(5));

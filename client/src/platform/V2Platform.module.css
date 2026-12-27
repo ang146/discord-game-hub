@@ -626,6 +626,7 @@
   transform: rotateX(9deg);
 }
 
+.tableIconAnchor { position: relative; display: grid; place-items: center; }
 .tableSuit {
   color: rgba(235, 216, 174, 0.72);
   font-size: 24px;
@@ -1222,7 +1223,10 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 
 .roomStartCountdown {
   position: absolute;
-  inset: 0;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  width: max-content;
+  transform: translateX(-50%);
   display: grid;
   place-items: center;
   z-index: 1;
