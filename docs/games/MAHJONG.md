@@ -6,7 +6,7 @@ Four seats, 13 tiles per player, two to four seated humans. Bots fill vacant sea
 
 Before the start the host can configure minimum fan (雞 / 1 / 3 / 5), cap (4 / 8 / 10 / 13 / 18 / 30 / unlimited), flowers, 1 / 2 / 4 circles, 半銃 / 全銃, 半辣上 / 全辣上, win priority and optional 包牌 (off by default). Snapshot the selection at runtime creation. Default 截糊 follows seat order from the discarder. Discuss highest fan with seat tie-break or multiple winners before enabling either. Auto-draw defaults on as an individual preference.
 
-Claim priority is win > pung / kong (same priority) > chow; response order does not determine the winner. A discard opens one six-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
+Claim priority is win > pung / kong (same priority) > chow; response order does not determine the winner. A discard opens one six-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. The final discard permits only a winning claim; otherwise the hand is drawn. 流局過莊. Count a circle only when the last dealer passes.
 
 Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Starting dealer is an explicit server input. Liability triggers remain undecided.
 

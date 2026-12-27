@@ -300,7 +300,7 @@ export class MahjongHand {
     const hands = this.hands.map((concealed, id): Claimant => ({
       concealed, canWin: id !== seat && this.canClaimWin(seats[id], tile, seat, "discard"),
     }));
-    const window = ClaimWindow.open(seat, tile, { 0: hands[0], 1: hands[1], 2: hands[2], 3: hands[3] }, this.wall.remaining > 0, now);
+    const window = ClaimWindow.open(seat, tile, { 0: hands[0], 1: hands[1], 2: hands[2], 3: hands[3] }, this.wall.remaining > 0, now, { winOnly: this.wall.remaining === 0 });
     this.hands[seat].splice(index, 1);
     this.river.push({ seat, tile });
     this.state = window ? { phase: "claims", from: seat, tile, window } : this.afterDiscard(seat);
