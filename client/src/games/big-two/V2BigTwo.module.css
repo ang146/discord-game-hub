@@ -255,7 +255,7 @@
 }
 
 .actions { top: 71.5%; gap: 1vw; height: max(6vh, 32px); font-weight: 600; }
-.actions button, .actions strong {
+.actions button {
   display: grid;
   place-items: center;
   height: 100%;
@@ -266,13 +266,38 @@
   border: 1px solid #495d70;
 }
 
-.actions strong, .actions .primary {
+.actions .primary {
   min-width: 12vw;
   background: #233b33;
   border-color: #62b892;
 }
 
 .actions .primary { background: #386e5b; border-color: var(--mint); }
+
+.turnIndicator {
+  position: absolute;
+  bottom: calc(100% + clamp(6px, 1.2vh, 10px));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--mint);
+  font-size: clamp(22px, 4.2vh, 32px);
+  line-height: 1;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+  transform-origin: center bottom;
+  animation: turnHeartbeat 1.5s ease-in-out infinite;
+}
+
+@keyframes turnHeartbeat {
+  0%, 30%, 60%, 100% { transform: translateX(-50%) scale(1); }
+  15% { transform: translateX(-50%) scale(1.1); }
+  45% { transform: translateX(-50%) scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turnIndicator { animation: none; }
+}
 .actions button:disabled { opacity: 0.55; }
 .actions button:enabled:hover { filter: brightness(1.24); }
 .hint { top: 81%; transform: translate(-50%, -50%); gap: 1em; font-size: 0.85em; color: #bcd3eb; }
@@ -314,7 +339,8 @@
 
 @media (max-height: 500px) {
   .actions { top: 69%; }
-  .hint { top: 81%; font-size: 11px; }
+  .actions:has(.turnIndicator) { top: 71.5%; }
+  .hint { top: 84%; font-size: 11px; }
   .bottom .player { top: 69%; left: 6%; }
   .hand button > div { font-size: min(2.3vw, 4.9vh); }
   .hand button > div > div { top: 2%; }
@@ -325,6 +351,20 @@
   .table { gap: 1.4vh; }
 }
 
+/* On the shortest supported displays, keep selection feedback beside the
+   turn indicator rather than between the buttons and the raised hand. */
+@media (max-height: 320px) {
+  .hint {
+    top: calc(71.5% - 14px);
+    left: 79%;
+    max-width: 24vw;
+    gap: 0.35em;
+    font-size: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .hint button { min-height: 18px; padding: 0; }
+}
 .guidance, .rotate { display: none; }
 
 /* Hide only the playing surface. React keeps the same hand, timers and session. */

@@ -2,7 +2,7 @@ import { V2Avatar } from "../../platform/V2Avatar";
 import { useCue } from "../../platform/audio/audio";
 import { useEffect, useState } from "react";
 import { Card } from "../../shared/components/Card";
-import { RANKS, SUITS, isError, parseCombo, sortCards, validatePlay, type Card as PlayingCard } from "../../shared/types";
+import { RANKS, SUITS, findSmallestLegalPlay, isError, parseCombo, sortCards, validatePlay, type Card as PlayingCard } from "../../shared/types";
 import type { BigTwoAction, BigTwoSnapshot } from "../../../../shared/games/big-two/v2BigTwo";
 import type { V2RoomSnapshot } from "../../platform/types";
 import { useMessages } from "../../shared/i18n/locale";
@@ -55,11 +55,15 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
   const myTurn = game.phase === "PLAYING" && game.currentTurn === userId && self >= 0;
   const actor = game.players.find(p => p.userId === game.currentTurn);
   const previous = game.freeTurn ? null : game.centerPile.at(-1);
+  const previousCards = previous?.cards ?? null;
+  const suggestion = myTurn
+    ? findSmallestLegalPlay(game.hand, previousCards, game.firstTurn)
+    : null;
   const hand = bySuit ? [...game.hand].sort((a, b) =>
     SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit) || RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank))
     : sortCards(game.hand);
   const selected = hand.filter(c => selection.includes(key(c)));
-  const validation = validatePlay(selected, previous?.cards ?? null, game.firstTurn);
+  const validation = validatePlay(selected, previousCards, game.firstTurn);
   const ready = game.nextReady.includes(userId);
 
   function comboName(cards: PlayingCard[]) {
@@ -131,7 +135,7 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
                 <span>{t.cards(count)}</span>
               </div>
               {offline ? <small>{t.reconnecting}</small> :
-                game.passedUserIds.includes(player.userId) && <small className={styles.passed}>{t.pass}</small>}
+                game.passedUserIds.includes(player.userId) && <small className={styles.passed}>Pass</small>}
             </div>
           </div>
         );
@@ -183,10 +187,16 @@ export function V2BigTwo({ game, room, userId, busy, bySuit, onToggleSort, onPla
           {myTurn && (
             <>
               <div className={styles.actions}>
-                <strong>{t.yourTurn}</strong>
-                <button disabled={busy || !previous} onClick={() => send({ action: "pass" })}>{t.pass}</button>
+                <span className={styles.turnIndicator}>{t.yourTurn}</span>
+                <button type="button" disabled={busy || !suggestion} onClick={() => {
+                  if (suggestion && !busy) {
+                    setSelection(suggestion.map(key));
+                    cue?.("select");
+                  }
+                }}>{t.autoSelect}</button>
                 <button className={styles.primary} disabled={busy || !validation.valid}
                   onClick={() => send({ action: "play", cards: selected })}>{t.play}</button>
+                <button disabled={busy || !previous} onClick={() => send({ action: "pass" })}>{t.pass}</button>
               </div>
               {selected.length > 0 && (
                 <div className={styles.hint}>
