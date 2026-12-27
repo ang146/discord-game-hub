@@ -291,13 +291,13 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
               {own === seat && (buttons.length > 0 || failed) && <div className={styles.actions} data-hand-actions>
                 {failed && <span role="alert">{hk ? "操作未完成" : "Action failed"}</span>}
                 {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
-                {buttons.map((action,i) => <button key={i} type="button" data-action-kind={action.kind} disabled={disabled}
+                <div className={styles.actionRows} data-action-rows>{buttons.map((action,i) => <button key={i} type="button" data-action-kind={action.kind} disabled={disabled}
                   onClick={() => void play(action, Date.now())}>
                   {action.kind === "declareKong" && action.kongType
                     ? action.kongType === "concealed" ? (hk ? "暗槓" : "Concealed kong") : (hk ? "加槓" : "Added kong")
                     : labels[action.kind]}
                   {actionPreviewTiles(action,hand).map((tile,n) => <Tile key={n} id={tile}/>)}
-                </button>)}
+                </button>)}</div>
               </div>}
           </div>
           <div className={styles.exposed} data-exposed={direction} data-many={flowers.length + melds.length * 4 > 14}>
