@@ -39,7 +39,7 @@ test("locked settings, dealer repeat, discard rotation, cumulative totals and st
   second.draw(2);
   second.discard(2,33,0);
   expect(second.respond(3,{ kind:"win" },10)).toBe(true);
-  second.advance(1500);
+  second.advance(3000);
   const next = match.settle(second)!;
   expect(next.outcome).toMatchObject({ kind:"discard", from:2, winner:3, score:{ intrinsic:10 } });
   expect(next.deltas).toEqual([-16n,-16n,-32n,64n]);
@@ -60,10 +60,10 @@ test.each([1,2,4] as const)("%i circles from nonzero dealer, with repeat at fina
     const hand = match.startHand(() => 0.999);
     for (let i=0;i<84;i++) {
       const seat = seats[(dealer+i)%4];
-      const now = i*2000;
+      const now = i*4000;
       hand.draw(seat);
       hand.discard(seat,hand.view(seat,now).concealed.at(-1)!,now);
-      hand.advance(now+1500);
+      hand.advance(now+3000);
     }
     expect(match.settle(hand)?.deltas).toEqual([0n,0n,0n,0n]);
   }
@@ -99,20 +99,20 @@ test("robbery pays from the declarer and uses the chosen claimant's own score", 
   hand.draw(0);
   hand.discard(0,2,0);
   hand.respond(1,{kind:"pung"},1);
-  hand.advance(1500);
-  hand.discard(1,hand.view(1,1600).concealed[0],1600);
-  hand.advance(3100);
+  hand.advance(3000);
+  hand.discard(1,hand.view(1,3200).concealed[0],3200);
+  hand.advance(6200);
   for (const [i,seat] of ([2,3,0] as const).entries()) {
-    const now = 4000+i*2000;
+    const now = 8000+i*4000;
     hand.draw(seat);
     hand.discard(seat,hand.view(seat,now).concealed.at(-1)!,now);
-    hand.advance(now+1500);
+    hand.advance(now+3000);
   }
   hand.draw(1);
-  expect(hand.declareKong(1,2,10000)).toBe(true);
-  hand.respond(3,{kind:"win"},10001);
-  hand.respond(2,{kind:"win"},10002);
-  hand.advance(11500);
+  expect(hand.declareKong(1,2,20000)).toBe(true);
+  hand.respond(3,{kind:"win"},20002);
+  hand.respond(2,{kind:"win"},20004);
+  hand.advance(23000);
   const result = match.settle(hand)!;
   expect(result.outcome).toMatchObject({ kind:"robKong", winner:2, from:1, score:{ intrinsic:3 } });
   expect(result.deltas).toEqual([0n,-32n,32n,0n]);

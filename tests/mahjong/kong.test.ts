@@ -52,8 +52,8 @@ test.each([true,false])("exposed kong replaces once, flowers interrupt kong scor
   game.draw(0);
   game.discard(0,31,0);
   expect(game.respond(1,{ kind: "kong" },1)).toBe(true);
-  game.advance(1500);
-  const view = game.view(null,1500);
+  game.advance(3000);
+  const view = game.view(null,3000);
   expect(view.river).toEqual([]);
   expect(view.melds[1][0].tiles).toEqual([31,31,31,31]);
   expect(view.flowers[1]).toEqual(flowers ? [34,35] : []);
@@ -64,15 +64,15 @@ test.each([true,false])("exposed kong replaces once, flowers interrupt kong scor
 function drawDiscard(game: MahjongHand, seat: Seat, time: number) {
   expect(game.draw(seat)).toBe(true);
   expect(game.discard(seat, game.view(seat,time).concealed.at(-1)!,time)).toBe(true);
-  game.advance(time+1500);
+  game.advance(time+3000);
 }
 
 test("empty wall blocks even an otherwise valid concealed kong", () => {
   const game = new MahjongHand(1, shuffle({ 3:31,7:31,11:31,15:31 },false), () => false);
-  for (let i=0; i<83; i++) drawDiscard(game, seats[(i+1)%4], i*2000);
+  for (let i=0; i<83; i++) drawDiscard(game, seats[(i+1)%4], i*4000);
   game.draw(0);
   expect(game.view(0,0).remaining).toBe(0);
-  expect(game.declareKong(0,31,170000)).toBe(false);
+  expect(game.declareKong(0,31,340000)).toBe(false);
   conserved(game);
 });
 
@@ -99,62 +99,62 @@ function added(minimum: 3 | 5 = 3) {
   game.draw(0);
   game.discard(0,2,0);
   expect(game.respond(1,{ kind: "pung" },1)).toBe(true);
-  game.advance(1500);
-  expect(game.declareKong(1,2,1501)).toBe(false);
-  game.discard(1,game.view(1,1600).concealed[0],1600);
-  game.advance(3100);
-  drawDiscard(game,2,4000);
-  drawDiscard(game,3,6000);
-  drawDiscard(game,0,8000);
+  game.advance(3000);
+  expect(game.declareKong(1,2,3002)).toBe(false);
+  game.discard(1,game.view(1,3200).concealed[0],3200);
+  game.advance(6200);
+  drawDiscard(game,2,8000);
+  drawDiscard(game,3,12000);
+  drawDiscard(game,0,16000);
   game.draw(1);
-  expect(game.declareKong(1,2,10000)).toBe(true);
+  expect(game.declareKong(1,2,20000)).toBe(true);
   return game;
 }
 
 test("robbing is win-only, clockwise priority beats arrival order, no tail draw or duplicate tile", () => {
   const game = added();
-  const publicBefore = game.view(null,10000);
-  const before = game.view(1,10000);
-  expect(before).toMatchObject({ deadline:11500, robbing:{ from:1,tile:2 }, options:[] });
+  const publicBefore = game.view(null,20000);
+  const before = game.view(1,20000);
+  expect(before).toMatchObject({ deadline:23000, robbing:{ from:1,tile:2 }, options:[] });
   expect(before.concealed).toContain(2);
   expect(before.melds[1][0].kind).toBe("pung");
-  expect(game.view(null,10000).options).toEqual([]);
-  expect(game.view(2,10000).options).toEqual([{ kind:"win" }]);
-  expect(game.respond(2,{ kind:"pung" },10001)).toBe(false);
-  expect(game.respond(0,{ kind:"win" },10001)).toBe(false);
-  expect(game.declareKong(1,2,10002)).toBe(false);
-  expect(game.discard(1,2,10002)).toBe(false);
-  expect(game.respond(3,{ kind:"win" },10003)).toBe(true);
-  expect(game.view(null,10003)).toEqual(publicBefore);
+  expect(game.view(null,20000).options).toEqual([]);
+  expect(game.view(2,20000).options).toEqual([{ kind:"win" }]);
+  expect(game.respond(2,{ kind:"pung" },20002)).toBe(false);
+  expect(game.respond(0,{ kind:"win" },20002)).toBe(false);
+  expect(game.declareKong(1,2,20004)).toBe(false);
+  expect(game.discard(1,2,20004)).toBe(false);
+  expect(game.respond(3,{ kind:"win" },20006)).toBe(true);
+  expect(game.view(null,20006)).toEqual(publicBefore);
   conserved(game);
-  expect(game.respond(2,{ kind:"win" },11499)).toBe(true);
-  game.advance(11500);
-  const end = game.view(1,11500);
+  expect(game.respond(2,{ kind:"win" },22999)).toBe(true);
+  game.advance(23000);
+  const end = game.view(1,23000);
   expect(end).toMatchObject({ phase:"win", seat:2, robbed:{ from:1,tile:2 }, remaining:before.remaining });
   expect(end.melds[1][0].tiles).toEqual([2,2,2]);
   expect(end.concealed).not.toContain(2);
-  expect(game.respond(3,{ kind:"win" },11500)).toBe(false);
+  expect(game.respond(3,{ kind:"win" },23000)).toBe(false);
   conserved(game);
 });
 
 test.each(["passes","deadline","below minimum"])("upgrade commits once after %s", mode => {
   const game = added(mode === "below minimum" ? 5 : 3);
   if (mode !== "below minimum") {
-    expect(game.respond(2,{ kind:"pass" },9999)).toBe(false);
-    expect(game.respond(2,{ kind:"pass" },10001)).toBe(true);
-    expect(game.respond(2,{ kind:"win" },10002)).toBe(false);
-    if (mode === "passes") expect(game.respond(3,{ kind:"pass" },10003)).toBe(true);
+    expect(game.respond(2,{ kind:"pass" },19998)).toBe(false);
+    expect(game.respond(2,{ kind:"pass" },20002)).toBe(true);
+    expect(game.respond(2,{ kind:"win" },20004)).toBe(false);
+    if (mode === "passes") expect(game.respond(3,{ kind:"pass" },20006)).toBe(true);
     else {
-      game.advance(11499);
-      expect(game.view(null,11499).phase).toBe("claims");
-      expect(game.respond(3,{ kind:"win" },11500)).toBe(false);
-      game.advance(11500);
+      game.advance(22999);
+      expect(game.view(null,22999).phase).toBe("claims");
+      expect(game.respond(3,{ kind:"win" },23000)).toBe(false);
+      game.advance(23000);
     }
   }
-  const view = game.view(1,11500);
+  const view = game.view(1,23000);
   expect(view).toMatchObject({ phase:"discard", deadline:null, remaining:78, robbing:null });
   expect(view.melds[1][0]).toMatchObject({ kind:"kong", added:true, from:0, tiles:[2,2,2,2] });
-  game.advance(12000);
+  game.advance(24000);
   expect(game.selfDrawWin(1)).toBe(true);
   conserved(game);
 });

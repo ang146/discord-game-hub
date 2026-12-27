@@ -1,5 +1,5 @@
 import { botTurn, resolveChoice, type MahjongStrategy } from "../bot/strategy";
-import { MAHJONG_GAME_ID, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_GAME_ID, MAHJONG_CLAIM_WINDOW_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
 import type { GameRuntime } from "../../../platform/domain";
@@ -54,7 +54,7 @@ type View = ReturnType<MahjongGame["snapshot"]>;
 // Internal fixture only. The caller supplies the clock interval and shuffle, never a Room client.
 export function mahjongTestRegistration(random: () => number, intervalMs: number, bots?: { strategy: MahjongStrategy; delayMs: number }, legacyTestSettings = false): GameRegistration<View> {
   if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) throw new RangeError("Invalid hand interval");
-  if (bots && (!Number.isSafeInteger(bots.delayMs) || bots.delayMs < 1 || bots.delayMs >= 1500)) throw new RangeError("Invalid bot delay");
+  if (bots && (!Number.isSafeInteger(bots.delayMs) || bots.delayMs < 1 || bots.delayMs >= MAHJONG_CLAIM_WINDOW_MS)) throw new RangeError("Invalid bot delay");
   const minHumanPlayers = bots ? 1 : 4;
   return {
     definition: { gameId, displayName: "Hong Kong Mahjong", minHumanPlayers, maxPlayers: 4 },

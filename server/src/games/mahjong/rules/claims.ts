@@ -1,3 +1,4 @@
+import { MAHJONG_CLAIM_WINDOW_MS } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { canStartSequence, nextSeat, tileCounts, type Seat, type Tile } from "./tiles";
 
 export type Claim =
@@ -39,7 +40,7 @@ export class ClaimWindow {
   private readonly replies = new Map<Seat, Response>();
 
   private constructor(now: number) {
-    this.deadline = now + 1500;
+    this.deadline = now + MAHJONG_CLAIM_WINDOW_MS;
   }
 
   static open(
@@ -65,7 +66,7 @@ export class ClaimWindow {
   }
 
   options(seat: Seat, now: number): Claim[] {
-    if (!Number.isFinite(now) || now < this.deadline - 1500 || now >= this.deadline || this.replies.has(seat)) return [];
+    if (!Number.isFinite(now) || now < this.deadline - MAHJONG_CLAIM_WINDOW_MS || now >= this.deadline || this.replies.has(seat)) return [];
     return (this.offers.get(seat) ?? []).map(option => ({ ...option }));
   }
 
