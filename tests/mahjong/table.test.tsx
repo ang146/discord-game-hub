@@ -37,14 +37,18 @@ test("the table hub names the active discarding player for any viewer", () => {
   expect(render()).not.toContain("Suki · Discard");
 });
 
-test("discard rivers use fixed grid sizing and mark overflow without dropping old tiles", () => {
+test("pinwheel rivers fill the long edge first, turn in seating order and preserve every discard", () => {
   const room = tableRoom();
-  room.game.hand.river = Array.from({length:28}, (_,tile) => ({seat:0,tile}));
+  room.game.hand.river = [0,1,2,3].flatMap(seat => Array.from({length:40}, (_,i) => ({seat,tile:i%34})));
   const markup = renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
-  expect(markup).toContain("data-river=\"bottom\" data-river-overflow=\"true\"");
-  expect(markup.match(/data-latest=/g)).toHaveLength(28);
+  const coords = (d:string) => [...markup.split(`data-river="${d}"`)[1].split("</section>")[0].matchAll(/grid-row:(\d+);grid-column:(\d+)/g)].map(m=>[Number(m[1]),Number(m[2])]);
+  expect(coords("top").slice(0,13).filter((_,i)=>[0,11,12].includes(i))).toEqual([[1,1],[1,12],[2,1]]);
+  expect(coords("bottom").slice(0,13).filter((_,i)=>[0,11,12].includes(i))).toEqual([[4,12],[4,1],[3,12]]);
+  expect(coords("left").slice(0,7).filter((_,i)=>[0,5,6].includes(i))).toEqual([[6,1],[1,1],[6,2]]);
+  expect(coords("right").slice(0,7).filter((_,i)=>[0,5,6].includes(i))).toEqual([[1,7],[6,7],[1,6]]);
+  expect(markup.match(/data-river-overflow="true"/g)).toHaveLength(4);
+  expect(markup.match(/data-latest=/g)).toHaveLength(160);
   expect(markup.match(/data-latest="true"/g)).toHaveLength(1);
-  expect(markup).not.toContain("grid-template-columns:repeat(");
 });
 
 test("declared concealed kong is visible to other seats", () => {
