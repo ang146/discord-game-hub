@@ -1,6 +1,6 @@
 import { MAHJONG_OPENING_MS } from "../../../../../shared/games/mahjong/opening";
 import { botTurn, resolveChoice, type MahjongStrategy } from "../bot/strategy";
-import { MAHJONG_GAME_ID, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_GAME_ID, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
 import type { GameRuntime } from "../../../platform/domain";
@@ -127,7 +127,7 @@ class MahjongGame implements GameRuntime {
   private checkResult() {
     this.settlement = this.match.settle(this.hand);
     this.botAt = null;
-    if (this.settlement) this.nextAt = Date.now() + this.intervalMs;
+    if (this.settlement) this.nextAt = Date.now() + this.intervalMs + (this.physicalOpening ? MAHJONG_REVEAL_HOLD_MS : 0);
     else if (this.bots && this.botSeats.some(seat => this.hand.legalActions(seat, Date.now()).length)) {
       this.botAt = Date.now() + this.bots.delayMs;
     }
