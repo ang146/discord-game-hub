@@ -12,6 +12,8 @@
   --felt-bottom: 84;
   --felt-near: 3.5;
   --felt-far: 15;
+  --river-side-width: 12.2vw;
+  --river-hub-height: 8.5vh;
   /* One edge angle for the felt, hands, exposed tiles and wall. */
   --edge-angle: atan2(calc((var(--felt-far) - var(--felt-near)) * 1cqw), calc((var(--felt-bottom) - var(--felt-top)) * 1cqh));
 }
@@ -227,7 +229,7 @@ button.avatar { cursor: pointer; }
   transform: translate(-50%,-50%);
 }
 .river .tile {
-  height: 1.09em;
+  height: 1.24em;
   box-shadow: inset 0 0 .06em #b79c75, .07em .04em #d7b888,
     .075em .125em #9c6945, .09em .16em .1em #0b2b20a6;
 }
@@ -268,7 +270,11 @@ button.avatar { cursor: pointer; }
 }
 
 .bottom .exposed[data-many="true"] { --size: min(2.25vw,2.9vh); }
+@media (min-width: 1000px) {
+  .board { --river-side-width: 14.5vw; }
+}
 @media (height < 360px) {
+  .board { --river-hub-height: max(8.5vh, 45px); }
   .top .player { font-size: 9px; }
   .hub { font-size: 9px; min-height: 45px; }
 }
