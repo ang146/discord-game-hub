@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { physicalWallStackIndex } from "../../../../shared/games/mahjong/wallGeometry";
-import { MAHJONG_DEAL_AT_MS, MAHJONG_OPENING_MS, MAHJONG_PACKET_MS, openingPackets, wallOffset } from "../../../../shared/games/mahjong/opening";
+import { MAHJONG_DEAL_AT_MS, MAHJONG_OPENING_MS, MAHJONG_PACKET_MS, openingPackets, wallOffset, replacementFlights, MAHJONG_REPLACEMENT_FLIGHT_MS } from "../../../../shared/games/mahjong/opening";
 import styles from "./MahjongWall.module.css";
 
 export type WallMotion = { runtimeId: string; handNumber: number; revision: number; back: number };
@@ -38,12 +38,10 @@ export function MahjongWall({wall, viewer, serverTime, hk, previousRef, runtimeI
     if (!layer || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const before = previousRef.current;
     previousRef.current = { runtimeId, handNumber, revision, back: wall.back };
-    const moves = packet ? [{seat:packet.seat, offsets:packet.offsets}] : [];
+    const moves = packet ? [{seat:packet.seat, offsets:packet.offsets, delay:0}] : [];
     if (!opening && before?.runtimeId === runtimeId && before.handNumber === handNumber &&
         revision === before.revision + 1 && wall.back > before.back) {
-      wall.replacementSeats?.slice(before.back, wall.back).forEach((seat,i) => {
-        moves.push({seat, offsets:[wall.total-1-before.back-i]});
-      });
+      moves.push(...replacementFlights(wall.replacementSeats ?? [],before.back,wall.back,wall.total));
     }
     const bounds=layer.getBoundingClientRect();
     const tiles: HTMLElement[] = [];
@@ -61,13 +59,15 @@ export function MahjongWall({wall, viewer, serverTime, hk, previousRef, runtimeI
         tile.style.left=(box.x-bounds.x+box.width/2)+"px";
         tile.style.top=(box.y-bounds.y+box.height/2)+"px";
         layer.append(tile);
-        tiles.push(tile);
+        if (packet) tiles.push(tile);
+        else tile.style.opacity="0";
         const dx=bounds.width*tx-(box.x-bounds.x+box.width/2);
         const dy=bounds.height*ty-(box.y-bounds.y+box.height/2);
-        tile.animate([
+        const animation=tile.animate([
           {transform:"translate(-50%,-50%)",opacity:1},
           {transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`,opacity:0},
-        ], { duration:packet ? MAHJONG_PACKET_MS : 210, easing:"ease-out",fill:"forwards" });
+        ], { duration:packet ? MAHJONG_PACKET_MS : MAHJONG_REPLACEMENT_FLIGHT_MS,delay:move.delay,easing:"ease-out",fill:"forwards" });
+        if(!packet) animation.finished.then(()=>tile.remove(),()=>tile.remove());
       }
     }
     return () => tiles.forEach(tile=>tile.remove());
