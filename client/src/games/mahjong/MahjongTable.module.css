@@ -167,6 +167,24 @@ button.avatar { cursor: pointer; }
   --angle: calc(var(--rail-angle) + 90deg);
   --size: min(3.15vh,2.65vw);
 }
+/* Revealed and explicitly shared hands keep each face readable from
+   the current viewer, while preserving the seat's original rail. */
+.top .rack[data-face-up="true"] { --angle: 0deg; }
+.left .rack[data-face-up="true"], .right .rack[data-face-up="true"] {
+  top: 47%;
+  --size: min(2.42vh, 2.22vw);
+}
+.left .rack[data-face-up="true"] { left: 17.5%; }
+.right .rack[data-face-up="true"] { left: 82.5%; }
+@media (max-height: 420px) {
+  .left .rack[data-face-up="true"], .right .rack[data-face-up="true"] { top: 45.3%; }
+}
+.left .rack[data-face-up="true"] .row,
+.right .rack[data-face-up="true"] .row { gap: .60em; }
+.left .rack[data-face-up="true"] .handTile,
+.right .rack[data-face-up="true"] .handTile {
+  transform: rotate(calc(-1 * var(--angle)));
+}
 .left .exposed { left: 22%; }
 .right .exposed { left: 78%; }
 .left .exposed, .right .exposed {

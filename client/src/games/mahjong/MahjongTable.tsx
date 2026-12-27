@@ -275,7 +275,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
             {result ? winner === seat && <b>{hk ? "勝" : "Win"}</b> : dealer !== null &&
               <b data-dealer={dealer === seat}>{dealer === seat ? (hk ? "東莊" : "E · D") : (hk ? winds : "ESWN")[(seat-dealer+4)%4]}</b>}
           </div>
-          <div className={styles.rack}>
+          <div className={styles.rack} data-face-up={tiles !== undefined}>
             <div className={styles.row}>
               {Array.from({ length: count }, (_,i) => {
                 const item = display[i];
