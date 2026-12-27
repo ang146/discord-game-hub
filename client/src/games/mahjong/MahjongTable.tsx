@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { MahjongAction, MahjongRequest, MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
+import { zhHK } from "../../shared/i18n/messages";
 import { V2Avatar } from "../../platform/V2Avatar";
 import type { V2RoomSnapshot } from "../../platform/types";
 import { useMessages } from "../../shared/i18n/locale";
@@ -39,14 +40,17 @@ function Pips({ rank, bamboo }: { rank: number; bamboo: boolean }) {
 }
 
 function Tile({ id }: { id: number | null }) {
+  const hk = useMessages() === zhHK;
   if (id === null) return <span className={styles.back} aria-hidden="true" />;
   const rank = id%9 + 1;
-  const label = id < 27 ? numbers[rank-1] + "萬筒索"[Math.floor(id/9)] : special[id-27];
+  const label = !hk ? (id < 27 ? rank + " " + ["Characters","Dots","Bamboo"][Math.floor(id/9)]
+    : ["East","South","West","North","Red dragon","Green dragon","White dragon","Spring","Summer","Autumn","Winter","Plum","Orchid","Chrysanthemum","Bamboo flower"][id-27])
+    : id < 27 ? numbers[rank-1] + "萬筒索"[Math.floor(id/9)] : special[id-27];
   return <span className={styles.tile} role="img" aria-label={label} title={label}>
     {id < 9 ? <><b>{numbers[id]}</b><b>萬</b></>
       : id < 27 ? <Pips rank={rank} bamboo={id >= 18} />
       : id === 33 ? <i /> : <strong style={{ color: ink[id === 31 ? 1 : id === 32 ? 2 : 0] }}>
-        {id >= 34 && <small>{(id-34)%4+1}</small>}{label}
+        {id >= 34 && <small>{(id-34)%4+1}</small>}{special[id-27]}
       </strong>}
   </span>;
 }
@@ -59,7 +63,7 @@ type Props = {
   send?: (request: MahjongRequest) => Promise<unknown>;
 };
 
-const labels = {
+const chinese = {
   discard: "打牌", draw: "摸牌", selfDraw: "自摸", win: "食糊", pass: "過", pung: "碰", kong: "槓",
   takeSeven: "七花糊", replaceSeven: "補花", chow: "上", declareKong: "開槓",
 };
@@ -73,6 +77,12 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
   const { game, seats, members } = room;
   const { hand, result, progress } = game;
   const t = useMessages();
+  const hk = t === zhHK;
+  const labels = hk ? chinese : {
+    discard:"Discard", draw:"Draw", selfDraw:"Self-draw", win:"Win", pass:"Pass", pung:"Pung", kong:"Kong",
+    takeSeven:"Win on 7", replaceSeven:"Replace", chow:"Chow", declareKong:"Kong",
+  };
+  const gameTitle = t.mahjong;
   const own = seats.findIndex(s => s.userId === userId);
   const spectator = members.some(m => m.userId === userId && m.role === "SPECTATOR");
   const actions = send && own >= 0 && !spectator && !result &&
@@ -125,20 +135,23 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
   const active = result ? result.winner : hand.robbing?.from ?? (hand.phase === "claims" ? hand.river.at(-1)?.seat : hand.seat);
   const dealer = progress.dealer;
   const winner = result?.winner;
-  const status = result ? (winner == null ? "流局" : `食糊 · ${result.fan} 番`)
-    : hand.robbing ? "搶槓" : hand.phase === "claims" ? "等候回應" : hand.phase === "seven" ? "七花"
-    : hand.phase === "draw" ? "摸牌" : "打牌";
+  const status = result ? (winner == null ? (hk ? "流局" : "Drawn") : labels.win + " · " + result.fan + (hk ? " 番" : " fan"))
+    : hand.robbing ? (hk ? "搶槓" : "Rob kong") : hand.phase === "claims" ? (hk ? "等候回應" : "Claims")
+    : hand.phase === "seven" ? (hk ? "七花" : "7 flowers") : hand.phase === "draw" ? labels.draw : labels.discard;
+  const wind = progress.roundWind ?? 0;
+  const stage = progress.finished ? (hk ? "完場" : "Final") : result ? (hk ? "結算" : "Result")
+    : hk ? winds[wind] + "圈" : ["East","South","West","North"][wind] + " round";
 
   return <>
-    <div className={styles.board} aria-label="香港麻雀">
+    <div className={styles.board} aria-label={gameTitle}>
       <div className={styles.hub} role="status">
-        <span>{progress.finished ? "完場" : result ? "結算" : winds[progress.roundWind ?? 0] + "圈"}</span>
+        <span>{stage}</span>
         <strong>{hand.remaining}</strong>
         <span>{status}</span>
         {hand.robbing && <Tile id={hand.robbing.tile} />}
       </div>
       {(buttons.length > 0 || failed) && <div className={styles.actions}>
-        {failed && <span role="alert">操作未完成</span>}
+        {failed && <span role="alert">{hk ? "操作未完成" : "Action failed"}</span>}
         {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
         {buttons.map((action,i) => <button key={i} type="button" disabled={disabled}
           onClick={() => void play(action, Date.now())}>
@@ -159,10 +172,10 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
           <div className={styles.player} data-active={active === seat}>
             <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
             <div><strong>{member.displayName}</strong>
-              <span>{member.disconnected ? t.offline : result ? result.deltas[seat] : count + " 張"}</span>
+              <span>{member.disconnected ? t.offline : result ? result.deltas[seat] : count + (hk ? " 張" : " tiles")}</span>
             </div>
-            {result ? winner === seat && <b>勝</b> : dealer !== null &&
-              <b data-dealer={dealer === seat}>{dealer === seat ? "東莊" : winds[(seat-dealer+4)%4]}</b>}
+            {result ? winner === seat && <b>{hk ? "勝" : "Win"}</b> : dealer !== null &&
+              <b data-dealer={dealer === seat}>{dealer === seat ? (hk ? "東莊" : "E · D") : (hk ? winds : "ESWN")[(seat-dealer+4)%4]}</b>}
           </div>
           <div className={styles.rack}>
             <div className={styles.row}>
@@ -191,8 +204,8 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
       })}
     </div>
     <div className={styles.guidance} role="status">
-      <b>{t.rotate.replace(t.game,room.selectedGame.displayName)}</b>
-      <strong>{t.expand.replace(t.game,room.selectedGame.displayName)}</strong>
+      <b>{t.rotate.replace(t.game,gameTitle)}</b>
+      <strong>{t.expand.replace(t.game,gameTitle)}</strong>
       <span>{t.continues}</span>
     </div>
   </>;

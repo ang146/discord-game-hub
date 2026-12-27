@@ -1,3 +1,5 @@
+import { LocaleContext } from "../../client/src/shared/i18n/locale";
+import { zhHK } from "../../client/src/shared/i18n/messages";
 import { MahjongSettings } from "../../client/src/games/mahjong/MahjongSettings";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -22,29 +24,29 @@ test("viewer sits at bottom, sees own tiles, all four avatars, dealer, turn and 
   expect(markup.match(/<button/g)).toHaveLength(3);
   expect(markup).toContain('data-speaking="true"');
   expect(markup).toContain('data-active="true"');
-  for (const text of ["東莊","東圈","打牌","春","白","46"]) expect(markup).toContain(text);
+  for (const text of ["E · D","East round","Discard","Spring","White dragon","46"]) expect(markup).toContain(text);
 });
 
 test("concealed kong stays hidden from others, even in a malformed shared snapshot", () => {
   const room = tableRoom();
   room.game.hand.melds[3][0].tiles = [33,33,33,33];
   const render = (id: string) => renderToStaticMarkup(<MahjongTable room={room} userId={id}/>);
-  expect(render("0")).not.toContain('aria-label="白"');
-  expect(render("3").match(/aria-label="白"/g)).toHaveLength(4);
+  expect(render("0")).not.toContain('aria-label="White dragon"');
+  expect(render("3").match(/aria-label="White dragon"/g)).toHaveLength(4);
 });
 
 test("only a spectator sees the projected hand and loses access on revocation or role change", () => {
   const room = tableRoom();
   const render = () => renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
   room.game.sharedHands = [{seat:1,tiles:[33]}];
-  expect(render()).not.toContain('aria-label="白"');
+  expect(render()).not.toContain('aria-label="White dragon"');
   const observer = { ...room.members[0], role:"SPECTATOR" as const, seatNumber:null };
   const watching = { ...room, members:[...room.members.slice(1),observer],
     seats:room.seats.map(s => s.userId === "0" ? {...s,userId:null} : s) };
   const watch = () => renderToStaticMarkup(<MahjongTable room={watching} userId="0"/>);
-  expect(watch()).toContain('aria-label="白"');
+  expect(watch()).toContain('aria-label="White dragon"');
   room.game.sharedHands = [];
-  expect(watch()).not.toContain('aria-label="白"');
+  expect(watch()).not.toContain('aria-label="White dragon"');
 });
 
 test("claims, score strings and results render without private response options", () => {
@@ -54,12 +56,12 @@ test("claims, score strings and results render without private response options"
   room.game.hand.seat = null;
   room.game.hand.options = [{kind:"win"}];
   const pending = render();
-  expect(pending).toContain("等候回應");
+  expect(pending).toContain("Claims");
   room.game.hand.options = [];
   expect(render()).toBe(pending);
   room.game.result = {kind:"discard",winner:1,from:0,deltas:["-8","16","-4","-4"],fan:2};
-  expect(render()).toContain("食糊 · 2 番");
-  expect(render()).toContain("結算");
+  expect(render()).toContain("Win · 2 fan");
+  expect(render()).toContain("Result");
 });
 
 test("only an authorized viewer gets buttons for issued actions, with distinct chow choices", () => {
@@ -91,4 +93,14 @@ test("internal host must choose settings explicitly and active tables cannot sub
   expect(render(false)).toContain('name="scoring.minimum" required=""');
   expect(render(true)).not.toContain("<button");
   expect(render(true).match(/disabled=""/g)).toHaveLength(13);
+});
+
+test("HK action names and tile labels follow the platform locale", () => {
+  const room = tableRoom();
+  room.game.actions = [{kind:"selfDraw"}];
+  const view = renderToStaticMarkup(
+    <LocaleContext.Provider value={{t:zhHK,preference:"zh-HK",change:()=>{}}}>
+      <MahjongTable room={room} userId="0" send={async()=>{}}/>
+    </LocaleContext.Provider>);
+  for (const label of ["香港麻雀","東莊","東圈","打牌","自摸","一萬"]) expect(view).toContain(label);
 });
