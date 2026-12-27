@@ -37,15 +37,15 @@ test("the table hub names the active discarding player for any viewer", () => {
   expect(render()).not.toContain("Suki · Discard");
 });
 
-test("pinwheel rivers fill the long edge first, turn in seating order and preserve every discard", () => {
+test("discard zones all fill left-to-right, top-to-bottom and preserve every discard", () => {
   const room = tableRoom();
   room.game.hand.river = [0,1,2,3].flatMap(seat => Array.from({length:40}, (_,i) => ({seat,tile:i%34})));
   const markup = renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
   const coords = (d:string) => [...markup.split(`data-river="${d}"`)[1].split("</section>")[0].matchAll(/grid-row:(\d+);grid-column:(\d+)/g)].map(m=>[Number(m[1]),Number(m[2])]);
   expect(coords("top").slice(0,13).filter((_,i)=>[0,11,12].includes(i))).toEqual([[1,1],[1,12],[2,1]]);
-  expect(coords("bottom").slice(0,13).filter((_,i)=>[0,11,12].includes(i))).toEqual([[4,12],[4,1],[3,12]]);
-  expect(coords("left").slice(0,7).filter((_,i)=>[0,5,6].includes(i))).toEqual([[6,1],[1,1],[6,2]]);
-  expect(coords("right").slice(0,7).filter((_,i)=>[0,5,6].includes(i))).toEqual([[1,7],[6,7],[1,6]]);
+  expect(coords("bottom").slice(0,13).filter((_,i)=>[0,11,12].includes(i))).toEqual([[1,1],[1,12],[2,1]]);
+  expect(coords("left").slice(0,7).filter((_,i)=>[0,5,6].includes(i))).toEqual([[1,1],[1,6],[2,1]]);
+  expect(coords("right").slice(0,7).filter((_,i)=>[0,5,6].includes(i))).toEqual([[1,1],[1,6],[2,1]]);
   expect(markup.match(/data-river-overflow="true"/g)).toHaveLength(4);
   expect(markup.match(/data-latest=/g)).toHaveLength(160);
   expect(markup.match(/data-latest="true"/g)).toHaveLength(1);
