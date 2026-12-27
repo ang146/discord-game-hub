@@ -61,13 +61,28 @@ function Tile({ id }: { id: number | null }) {
 
 type RiverEntry = MahjongSnapshot["hand"]["river"][number];
 function DiscardRiver({direction,river,latest}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined}) {
+  const vertical = direction === "left" || direction === "right";
+  const perLine = vertical ? 6 : 12;
+  const lines = Math.max(vertical ? 6 : 3, Math.ceil(river.length / perLine));
+  const overflow = river.length > 36;
   const scroll = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (scroll.current && river.length > 24) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [river.length]);
-  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={river.length > 24}>
-    <div className={styles.riverGrid}>
-      {river.map((r,i) => <div key={i} data-latest={r === latest}><Tile id={r.tile}/></div>)}
+    if (!scroll.current || !overflow) return;
+    const element = scroll.current;
+    element.scrollTop = direction === "top" ? element.scrollHeight : 0;
+    element.scrollLeft = direction === "left" ? element.scrollWidth : 0;
+  }, [direction, river.length, overflow]);
+  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow}>
+    <div className={styles.riverGrid} style={{
+      gridTemplateColumns: `repeat(${vertical ? lines : perLine}, 1em)`,
+      gridTemplateRows: `repeat(${vertical ? perLine : lines}, 1.24em)`,
+    }}>
+      {river.map((r,i) => {
+        const line = Math.floor(i / perLine), offset = i % perLine;
+        const gridRow = direction === "top" ? line + 1 : direction === "bottom" ? lines - line : direction === "left" ? perLine - offset : offset + 1;
+        const gridColumn = direction === "top" ? offset + 1 : direction === "bottom" ? perLine - offset : direction === "left" ? line + 1 : lines - line;
+        return <div key={i} data-latest={r === latest} style={{gridRow,gridColumn}}><Tile id={r.tile}/></div>;
+      })}
     </div>
   </div>;
 }

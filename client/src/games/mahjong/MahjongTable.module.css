@@ -219,34 +219,39 @@ button.avatar { cursor: pointer; }
 }
 
 .river {
-  --discard-size: min(2.48vh, calc((var(--river-side-width) - 10px) / 9.3));
-  font-size: var(--discard-size);
-  width: calc(9.3em + 10px);
-  max-height: 4.48em;
-  overflow-y: auto;
-  overflow-x: hidden;
+  font-size: min(2.6vh, 1.6vw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   scrollbar-width: thin;
   scrollbar-color: #d6b97999 transparent;
   padding: .08em .12em .14em;
-  transform: translate(-50%,-50%);
+  transform: none;
 }
 .riverGrid {
   display: grid;
-  grid-template-columns: repeat(8, 1em);
+  flex: none;
+  width: max-content;
+  height: max-content;
   gap: .26em .13em;
 }
+.top .river { left: 46%; top: 31.5%; width: 22.7%; height: 11.5%; }
+.bottom .river { left: 31.5%; top: 57%; width: 22.5%; height: 11.8%; }
+.left .river { left: 31.5%; top: 31.5%; width: 13%; height: 23.5%; }
+.right .river { left: 55.5%; top: 43%; width: 13.2%; height: 25.8%; }
+.bottom .riverGrid { margin: auto 0 0 auto; }
+.left .riverGrid { margin-top: auto; }
+.right .riverGrid { margin-left: auto; }
+.top .river[data-river-overflow="true"], .bottom .river[data-river-overflow="true"] { overflow-y: auto; }
+.left .river[data-river-overflow="true"], .right .river[data-river-overflow="true"] { overflow-x: auto; }
 .river .tile {
   height: 1.24em;
   box-shadow: inset 0 0 .06em #b79c75, .07em .04em #d7b888,
     .075em .125em #9c6945, .09em .16em .1em #0b2b20a6;
 }
 .river [data-latest="true"] .tile { outline: .10em solid #ffce60; }
-.bottom .river { top: 64%; }
-.top .river { top: 35%; }
-.left .river { left: 38%; top: 49%; }
-.right .river { left: 62%; top: 49%; }
 .hub {
-  inset: 48% auto auto 50%;
+  inset: 50% auto auto 50%;
   flex-direction: column;
   min-width: 0;
   max-width: 11vw;
