@@ -15,28 +15,56 @@
   /* One edge angle for the felt, hands, exposed tiles and wall. */
   --edge-angle: atan2(calc((var(--felt-far) - var(--felt-near)) * 1cqw), calc((var(--felt-bottom) - var(--felt-top)) * 1cqh));
 }
-.board::before, .board::after {
-  content: "";
+.tabletop {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-.board::before {
-  background: #9e8b59;
-  clip-path: polygon(calc(var(--felt-far)*1%) calc(var(--felt-top)*1%),
-    calc(100% - var(--felt-far)*1%) calc(var(--felt-top)*1%),
-    calc(100% - var(--felt-near)*1%) calc(var(--felt-bottom)*1%),
-    calc(var(--felt-near)*1%) calc(var(--felt-bottom)*1%));
-}
-.board::after {
   z-index: -1;
-  background: radial-gradient(ellipse at 50% 34%, #246e50, #114637 80%);
-  clip-path: polygon(calc(var(--felt-far)*1% + 2px) calc(var(--felt-top)*1% + 2px),
-    calc(100% - var(--felt-far)*1% - 2px) calc(var(--felt-top)*1% + 2px),
-    calc(100% - var(--felt-near)*1% - 2px) calc(var(--felt-bottom)*1% - 2px),
-    calc(var(--felt-near)*1% + 2px) calc(var(--felt-bottom)*1% - 2px));
+  --far-x: calc(var(--felt-far) * 1%);
+  --near-x: calc(var(--felt-near) * 1%);
+  --far-y: calc(var(--felt-top) * 1%);
+  --near-y: calc(var(--felt-bottom) * 1%);
+  --rim: clamp(7px, 1.65vmin, 17px);
+  --lip: clamp(4px, 1.25vmin, 12px);
+  --inner-far-x: calc(var(--far-x) + var(--rim) * .84);
+  --inner-near-x: calc(var(--near-x) + var(--rim) * 1.42);
+  --inner-far-y: calc(var(--far-y) + var(--rim) * .68);
+  --inner-near-y: calc(var(--near-y) - var(--rim));
+  filter: drop-shadow(0 .6vh 1vh #0317119c);
 }
-.board::before { z-index: -2; }
+.tabletop::before, .tabletop::after, .felt {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.tabletop::before {
+  background: repeating-linear-gradient(1deg, #56250730 0 1px, transparent 2px 5px),
+    linear-gradient(to bottom, #d6984d 83.9%, #aa6433 84.2%, #80502d 86%, #58341c 87%);
+  clip-path: polygon(var(--far-x) var(--far-y),
+    calc(100% - var(--far-x)) var(--far-y),
+    calc(100% - var(--near-x)) var(--near-y),
+    calc(100% - var(--near-x) - 2px) calc(var(--near-y) + var(--lip)),
+    calc(var(--near-x) + 2px) calc(var(--near-y) + var(--lip)),
+    var(--near-x) var(--near-y));
+}
+.tabletop::after {
+  background: repeating-linear-gradient(1deg, #73411e23 0 1px, transparent 2px 4px, #ffedb84a 5px 6px, transparent 7px 11px),
+    linear-gradient(172deg, #c48a51 5%, #f0ce96 21%, #d9a267 60%, #bc8048 80%, #edbf78 84%);
+  clip-path: polygon(var(--far-x) var(--far-y),
+    calc(100% - var(--far-x)) var(--far-y),
+    calc(100% - var(--near-x)) var(--near-y),
+    var(--near-x) var(--near-y));
+}
+.felt {
+  z-index: 1;
+  background: repeating-linear-gradient(115deg, #cfffe009 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(25deg, #002a1a13 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 43%, #277c4b 5%, #14623b 49%, #0c482e 79%);
+  clip-path: polygon(var(--inner-far-x) var(--inner-far-y),
+    calc(100% - var(--inner-far-x)) var(--inner-far-y),
+    calc(100% - var(--inner-near-x)) var(--inner-near-y),
+    var(--inner-near-x) var(--inner-near-y));
+}
 .board { isolation: isolate; }
 .tableInfo {
   position: absolute;

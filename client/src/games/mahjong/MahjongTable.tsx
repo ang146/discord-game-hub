@@ -155,6 +155,7 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
 
   return <>
     <div className={styles.board} aria-label={gameTitle}>
+      <div className={styles.tabletop} aria-hidden="true"><span className={styles.felt}/></div>
       {game.wall && <MahjongWall key={game.handNumber} wall={game.wall} viewer={Math.max(0,own)} serverTime={room.serverTime} hk={hk} />}
       <footer className={styles.tableInfo}>
         <span>{t.round(game.handNumber)}</span>
