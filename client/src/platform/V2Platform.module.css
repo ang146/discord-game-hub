@@ -1190,3 +1190,33 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   .modeRow { gap:5px; }
   .roomMode .rulesButton { width:25px; height:25px; min-height:25px; padding:0; }
 }
+
+.roomStartCountdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  pointer-events: none;
+  color: #fff5d5;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: clamp(1.35rem, 5vh, 3.5rem);
+  text-shadow: 0 2px 6px #132b18;
+}
+
+.roomStartCountdown span {
+  padding: .18em .52em;
+  border-radius: .4em;
+  background: #142d1bed;
+  animation: room-countdown-fade 1s ease-in both;
+}
+
+@keyframes room-countdown-fade {
+  0%, 56% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roomStartCountdown span { animation: none; }
+}
