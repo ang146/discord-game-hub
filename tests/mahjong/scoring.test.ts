@@ -172,3 +172,11 @@ test("double kong includes self draw and uses eight fan",()=>{
 test("human opening is a fixed thirteen fan award",()=>{
   expect(score(flat,{source:"draw",opening:"人糊",seatWind:1},standard)).toMatchObject({intrinsic:13,fixed:true,awards:[{name:"人糊",fan:13}]});
 });
+
+test("mixed terminals and four concealed pungs stack only the independent terminal fan",()=>{
+  const tiles=[0,0,0,8,8,8,17,17,17,26,26,26,28,28];
+  expect(score(tiles,{},standard)).toMatchObject({intrinsic:9,awards:[{name:"坎坎糊",fan:8},{name:"花么九",fan:1}]});
+  const winds=[0,0,0,8,8,8,17,17,17,27,27,27,28,28];
+  expect(score(winds,{source:"draw"},standard)?.intrinsic).toBe(12);
+  expect(score(tiles,{},{...standard,cap:8})).toMatchObject({intrinsic:9,payable:8});
+});
