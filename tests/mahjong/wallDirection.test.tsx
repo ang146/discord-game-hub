@@ -13,12 +13,12 @@ function expectedIndex(seat:number,direction:string,index:number,stacks:number) 
 }
 
 test.each([136,144])("all dealer/dice values break after clockwise counted stack (%s)", total=>{
-  for(const dealer of seats) for(let a=1;a<=6;a++) for(let b=1;b<=6;b++){
-    const values=[(a-.5)/6,(b-.5)/6];
+  for(const dealer of seats) for(let a=1;a<=6;a++) for(let b=1;b<=6;b++) for(let c=1;c<=6;c++){
+    const values=[(a-.5)/6,(b-.5)/6,(c-.5)/6];
     const result=rollWallBreak(dealer,total,()=>values.shift()!);
-    const sum=a+b,selectedSeat=(dealer+sum-1)%4,side=(4-selectedSeat)%4;
-    expect(result.dice).toEqual([a,b]);
-    expect(result.start).toBe((side*(total/8)+sum)*2);
+    const sum=a+b+c,selectedSeat=(dealer+sum-1)%4,side=(4-selectedSeat)%4;
+    expect(result.dice).toEqual([a,b,c]);
+    expect(result.start).toBe(((side*(total/8)+sum)*2)%total);
   }
 });
 
