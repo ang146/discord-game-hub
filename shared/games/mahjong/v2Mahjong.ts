@@ -1,0 +1,53 @@
+export const MAHJONG_GAME_ID = "mahjong";
+export const MAHJONG_ACTION = "v2:mahjong:action";
+
+type Claim = { kind: "chow"; first: number } | { kind: "pung" | "kong" | "win" };
+export type MahjongAction = Claim
+  | { kind: "discard" | "declareKong"; tile: number }
+  | { kind: "draw" | "selfDraw" | "pass" | "takeSeven" | "replaceSeven" };
+
+export type MahjongRequest = {
+  roomId: string;
+  runtimeId: string;
+  handNumber: number;
+  revision: number;
+  action: MahjongAction;
+};
+
+type KongTile = { from: number; tile: number };
+export type MahjongSnapshot = {
+  runtimeId: string;
+  handNumber: number;
+  revision: number;
+  nextAt: number | null;
+  sharedHands: { seat: number; tiles: number[] }[];
+  hand: {
+    phase: "draw" | "discard" | "claims" | "seven" | "win" | "exhausted";
+    seat: number | null;
+    remaining: number;
+    flowers: number[][];
+    flowerScore: { intrinsic: number; payable: number } | null;
+    counts: number[];
+    river: { seat: number; tile: number }[];
+    melds: { kind: "chow" | "pung" | "kong"; from: number; tiles: number[]; concealed?: boolean; added?: boolean }[][];
+    robbing: KongTile | null;
+    robbed: KongTile | null;
+    concealed: number[];
+    deadline: number | null;
+    options: Claim[];
+  };
+  progress: {
+    dealer: number | null;
+    roundWind: number | null;
+    completedCircles: number;
+    finished: boolean;
+    totals: string[];
+  };
+  result: {
+    kind: "selfDraw" | "discard" | "robKong" | "exhausted";
+    deltas: string[];
+    winner: number | null;
+    from: number | null;
+    fan: number | null;
+  } | null;
+};

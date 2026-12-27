@@ -1,3 +1,4 @@
+import { MAHJONG_GAME_ID, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
 import type { GameRuntime } from "../../../platform/domain";
@@ -28,7 +29,7 @@ function valid(settings: unknown): settings is MatchSettings {
     (scoring.fullFlowerSet === undefined || scoring.fullFlowerSet === 1 || scoring.fullFlowerSet === 2);
 }
 
-const gameId = "mahjong";
+const gameId = MAHJONG_GAME_ID;
 type Settlement = NonNullable<ReturnType<MahjongMatch["settle"]>>;
 type View = ReturnType<MahjongGame["snapshot"]>;
 
@@ -105,14 +106,23 @@ class MahjongGame implements GameRuntime {
     return number ? seats[number-1] : null;
   }
 
-  snapshot(viewerId: string) {
+  snapshot(viewerId: string, sharing?: ReadonlySet<string>): MahjongSnapshot {
     if (this.shouldEnd) throw new Error("Inactive Mahjong runtime");
     const { totals, ...progress } = this.match.progress;
     const result = this.settlement;
     const win = result?.outcome;
+    const sharedHands: MahjongSnapshot["sharedHands"] = [];
+    if (!result && sharing?.size && this.room.getMember(viewerId)?.role === "SPECTATOR") {
+      for (const { memberId, seatNumber } of this.room.seats) {
+        if (!memberId || !sharing.has(memberId)) continue;
+        const seat = seats[seatNumber-1];
+        sharedHands.push({ seat, tiles: this.hand.view(seat, Date.now()).concealed });
+      }
+    }
     // Do not project the decomposition, which includes the winning player's concealed sets.
     return {
       runtimeId: this.runtimeId, revision: this.revision, handNumber: this.handNumber,
+      sharedHands,
       hand: this.hand.view(this.seat(viewerId), Date.now()), nextAt: this.nextAt,
       progress: { ...progress, totals: totals.map(String) },
       result: result && win ? {
