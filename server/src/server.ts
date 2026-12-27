@@ -26,6 +26,7 @@ const io     = new Server(server, { cors: { origin: '*' } });
 const enableMahjong = process.env.ENABLE_MAHJONG === "1";
 const dispose = attachV2Platform(io, v2Sessions, {
   enableMahjong,
+  localModelRoot: enableMahjong ? process.env.MAHJONG_MODEL_ROOT : undefined,
 });
 server.on('close', dispose);
 
