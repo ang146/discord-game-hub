@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MahjongTable } from "../../client/src/games/mahjong/MahjongTable";
 import { MAHJONG_COLLECTION_MS } from "../../shared/games/mahjong/v2Mahjong";
 import { MAHJONG_OPENING_MS } from "../../shared/games/mahjong/opening";
 import { rollWallBreak } from "../../server/src/games/mahjong/rules/opening";
@@ -303,5 +306,26 @@ test("physical tables keep the finished hand during collection before opening th
     expect(next.result).toBeNull();
     expect(next.wall?.readyAt).toBe(Date.now() + MAHJONG_OPENING_MS);
     expect(next.hand.concealed).toEqual([]);
+  } finally { app.dispose(); }
+});
+
+test("the live table offers a concealed kong and publishes only the declared meld", () => {
+  const {app,start,act,view} = fixture(shuffle({0:31,4:31,8:31,52:31,135:24},false));
+  try {
+    start();
+    const game=act(0,{kind:"draw"});
+    const action=game.actions.find(a=>a.kind==="declareKong");
+    expect(action).toEqual({kind:"declareKong",tile:31,kongType:"concealed"});
+    const html = renderToStaticMarkup(createElement(MahjongTable,{
+      room:{...app.getRoom(host),game,serverTime:Date.now()},userId:host.userId,
+      send:async()=>{},
+    }));
+    expect(html).toContain("Concealed kong");
+    expect(view(4).hand.melds[0]).toEqual([]);
+    act(0,action);
+    expect(view(0).hand.concealed.at(-1)).toBe(24);
+    expect(view(4).hand.melds[0]).toEqual([{kind:"kong",from:0,concealed:true,tiles:[31,31,31,31]}]);
+    expect(view(4).hand.concealed).toEqual([]);
+    expect(view(4).actions).toEqual([]);
   } finally { app.dispose(); }
 });

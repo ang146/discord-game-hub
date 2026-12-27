@@ -28,11 +28,11 @@ test("viewer sits at bottom, sees own tiles, all four avatars, dealer, turn and 
   for (const text of ["E · D","East round","Discard","Spring","White dragon","46"]) expect(markup).toContain(text);
 });
 
-test("concealed kong stays hidden from others, even in a malformed shared snapshot", () => {
+test("declared concealed kong is visible to other seats", () => {
   const room = tableRoom();
   room.game.hand.melds[3][0].tiles = [33,33,33,33];
   const render = (id: string) => renderToStaticMarkup(<MahjongTable room={room} userId={id}/>);
-  expect(render("0")).not.toContain('aria-label="White dragon"');
+  expect(render("0").match(/aria-label="White dragon"/g)).toHaveLength(4);
   expect(render("3").match(/aria-label="White dragon"/g)).toHaveLength(4);
 });
 

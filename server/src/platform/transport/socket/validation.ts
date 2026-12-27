@@ -257,7 +257,8 @@ function parseMahjongAction(payload: unknown): MahjongAction {
   const { kind, tile, first } = action;
   switch (kind) {
     case "discard": case "declareKong":
-      requireExactKeys(action, ["kind","tile"]);
+      requireExactKeys(action, kind === "declareKong" && "kongType" in action ? ["kind","tile","kongType"] : ["kind","tile"]);
+      if ("kongType" in action && action.kongType !== "concealed" && action.kongType !== "added") break;
       if (typeof tile === "number" && Number.isInteger(tile) && tile >= 0 && tile < 34) return { kind, tile };
       break;
     case "chow":

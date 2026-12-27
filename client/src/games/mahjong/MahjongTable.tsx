@@ -187,7 +187,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
         {buttons.map((action,i) => <button key={i} type="button" disabled={disabled}
           onClick={() => void play(action, Date.now())}>
-          {labels[action.kind]}
+          {action.kind === "declareKong" && action.kongType
+            ? action.kongType === "concealed" ? (hk ? "暗槓" : "Concealed kong") : (hk ? "加槓" : "Added kong")
+            : labels[action.kind]}
           {action.kind === "chow" && [0,1,2].map(n => <Tile key={n} id={action.first+n}/>)}
           {action.kind === "declareKong" && <Tile id={action.tile}/>}
         </button>)}
@@ -252,7 +254,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
           <div className={styles.exposed} data-exposed={direction} data-many={flowers.length + melds.length * 4 > 14}>
             {melds.map((m,i) =>
               <div key={i} className={styles.row}>
-                {m.concealed && own !== seat && !reveal
+                {m.concealed && m.tiles.length === 0
                   ? [0,1,2,3].map(k => <Tile key={k} id={null}/>)
                   : m.tiles.map((tile,k) => <Tile key={k} id={tile}/>)}
               </div>)}

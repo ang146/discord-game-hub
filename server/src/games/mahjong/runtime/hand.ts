@@ -172,8 +172,8 @@ export class MahjongHand {
       flowerScore: state.phase === "win" && state.flowerScore ? structuredClone(state.flowerScore) : null,
       counts: this.hands.map(hand => hand.length),
       river: this.river.map(entry => ({ ...entry })),
-      melds: this.melds.map((sets, id) => sets.map(m => ({
-        ...m, tiles: m.concealed && viewer !== id ? [] : [...m.tiles],
+      melds: this.melds.map(sets => sets.map(m => ({
+        ...m, tiles: [...m.tiles],
       }))),
       robbing: state.phase === "claims" && state.upgrade ? { from: state.from, tile: state.tile } : null,
       robbed: state.phase === "win" && state.robbed ? { from: state.from, tile: state.tile } : null,
@@ -210,9 +210,8 @@ export class MahjongHand {
     const actions: MahjongAction[] = [];
     for (const tile of new Set(this.hands[seat])) {
       actions.push({ kind: "discard", tile });
-      if (state.drawn && this.wall.remaining && this.kongType(seat, tile) !== null) {
-        actions.push({ kind: "declareKong", tile });
-      }
+      const kong = state.drawn && this.wall.remaining ? this.kongType(seat, tile) : null;
+      if (kong !== null) actions.push({ kind: "declareKong", tile, kongType: kong === "concealed" ? "concealed" : "added" });
     }
     if (this.canSelfDraw(seat)) actions.push({ kind: "selfDraw" });
     return actions;
