@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
+import { minimumFanAdjustments } from "./fanAware";
 import type { BotTurn, MahjongStrategy } from "./strategy";
 
 const winds = ["east","south","west","north"];
@@ -38,18 +39,24 @@ export function championPrompt({seat,hand,actions,roundWind,dealer,handNumber}: 
 
 type Prompt = ReturnType<typeof championPrompt>;
 type Action = Prompt["actions"][number];
+type EvaluationWeights = {shanten:number;fan:number;draw:number;danger:number;winRate:number};
+export type ChampionRoomTuning = {fanWeightPerMinimum:number;waitScale:number};
+const defaultTuning:ChampionRoomTuning = {fanWeightPerMinimum:.55,waitScale:1};
+export function roomFanWeights(base: EvaluationWeights, minimum:number, tuning:ChampionRoomTuning|false=defaultTuning):EvaluationWeights {
+  return tuning && minimum>0 ? {...base,fan:base.fan*(1+tuning.fanWeightPerMinimum*minimum)} : base;
+}
 type ModelModules = {
   champion: {CHAMPION_CONFIG:{profile:string;neuralScale:number;blendMode:string}};
   features: {stateFeaturesFromPrompt(p:Prompt):Float32Array;actionFeaturesFromPrompt(p:Prompt,a:Action):Float32Array};
   mlp: {PolicyValueNet:new(weights:unknown)=>{forward(state:Float32Array,actions:Float32Array[]):Float32Array}};
-  context: {resolveWeights(profile:string,view:Prompt["view"],seat:string):unknown};
+  context: {resolveWeights(profile:string,view:Prompt["view"],seat:string):EvaluationWeights};
   scorer: {scoreAllActions(p:Prompt,weights:unknown):{action:Action;ev:number}[]};
 };
 
 // Local only. Load the pinned upstream modules with Node 22.12+ require(esm).
 // Use the champion components directly because its convenience wrapper catches
 // inference failures and silently drops the neural term.
-export function loadLocalChampion(root: string, measured?: (ms:number)=>void): MahjongStrategy {
+export function loadLocalChampion(root: string, measured?: (ms:number)=>void, tuning:ChampionRoomTuning|false=defaultTuning): MahjongStrategy {
   if (!root || !isAbsolute(root)) throw new Error("Set MAHJONG_MODEL_ROOT to the absolute local mahjong-bot path");
   const data = readFileSync(join(root,"models/policy-value.v1.json"));
   if (createHash("sha256").update(data).digest("hex") !== "40151ffc1f2efcc2cb82bfffd1e16746a47666f60c0651af9f054853be90be33")
@@ -67,7 +74,10 @@ export function loadLocalChampion(root: string, measured?: (ms:number)=>void): M
     const win = prompt.actions.findIndex(a=>["hu","flower_win"].includes(a.command.type));
     if (win >= 0) return pick(win);
     const start = performance.now();
-    const weights = modules.context.resolveWeights(profile,prompt.view,prompt.seat);
+    const baseWeights = modules.context.resolveWeights(profile,prompt.view,prompt.seat);
+    const minimum=turn.rules?.scoring.minimum??0;
+    const weights=roomFanWeights(baseWeights,minimum,tuning);
+    const adjustments=tuning && minimum>0 ? minimumFanAdjustments(turn).map(v=>v*tuning.waitScale) : turn.actions.map(()=>0);
     const scores = modules.scorer.scoreAllActions(prompt,weights);
     const logits = net.forward(modules.features.stateFeaturesFromPrompt(prompt),
       prompt.actions.map(a=>modules.features.actionFeaturesFromPrompt(prompt,a)));
@@ -75,7 +85,7 @@ export function loadLocalChampion(root: string, measured?: (ms:number)=>void): M
       throw new Error("Invalid champion output");
     let best = -Infinity, index = -1;
     scores.forEach(({action,ev},i)=>{
-      const value = ev + neuralScale * logits[i];
+      const value = ev + neuralScale * logits[i] + adjustments[i];
       if (!Number.isFinite(value) || action !== prompt.actions[i]) throw new Error("Invalid champion score");
       if (value > best) { best = value; index = i; }
     });
