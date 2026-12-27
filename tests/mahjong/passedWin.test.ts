@@ -79,10 +79,10 @@ test("below-minimum pung offer cannot start a restriction when chow skips the wa
   // Two pairs wait. Completing 中 adds one fan to 對對糊 and 無花.
   const fixed: Record<number,number> = {52:30,53:30,54:30,55:30,56:2,1:3,5:4,9:31};
   [2,2,31,31,9,9,9,12,12,12,18,18,18].forEach((tile,i) => fixed[3+4*i] = tile);
-  const game = new MahjongHand(0,shuffle(fixed), (seat, concealed, melds, tile, _, context) =>
+  const game = new MahjongHand(0,shuffle(fixed,false), (seat, concealed, melds, tile, _, context) =>
     seat === 3 && !!evaluateWin({ ...context, concealed, melds, tile, roundWind:0 },
       { minimum:5, cap:8, profile:"house", pairs:"distinctPairs", smallWinds:"off", fourConcealed:false }),
-    { minimum:5,cap:8,sevenBypassesMinimum:false },"allDiscards");
+    undefined,"allDiscards");
   // Clear the opening discard first so 地糊 cannot override the minimum check.
   for (const seat of [0,1,2,3] as const) {
     turn(game,seat,seat*8000);

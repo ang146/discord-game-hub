@@ -129,10 +129,13 @@ export class MahjongHand {
   }
 
   private context(seat: Seat, source: Win["source"]) {
-    const opening = !this.river.length && this.melds.every(sets => !sets.length);
+    const uninterrupted = this.melds.every(sets => !sets.length);
+    const offset = (seat-this.dealer+4)%4;
+    const opening = uninterrupted && source==="draw" && this.river.length===offset
+      ? (offset===0 ? "天糊" as const : "人糊" as const)
+      : uninterrupted && source==="discard" && this.river.length===0 ? "地糊" as const : undefined;
     return {
-      opening: opening && source === "draw" ? "天糊" as const
-        : opening && source === "discard" ? "地糊" as const : undefined,
+      opening,
       source, last: !this.wall.remaining,
       seatWind: seats[(seat - this.dealer + 4) % 4],
       flowers: this.flowerRules ? [...this.flowers[seat]] : undefined,

@@ -94,7 +94,7 @@ function added(minimum: 3 | 5 = 3) {
       profile: "house", minimum, cap: 8, smallWinds: "fixed10", pairs: "distinctPairs", fourConcealed: false,
     });
     if (seat >= 2 && minimum === 3) {
-      expect(score?.intrinsic).toBe(3);
+      expect(score?.intrinsic).toBe(4);
       expect(score?.awards.map(a => a.name)).toContain("搶槓");
     }
     return !!score;

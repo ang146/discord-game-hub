@@ -49,11 +49,12 @@ export function RadioGroup<T extends string | number | boolean>({ title, value, 
 export function RulesDialog({ mahjong, close }: { mahjong:boolean; close:()=>void }) {
   const t = useMessages(), hk = t === zhHK;
   const rows = [
-    ["1", "平糊、自摸、中發白（刻／槓）、門風、圈風、搶槓、槓上自摸、河底撈魚、海底撈月、無花、靚花", "All sequences, self draw, dragon/wind pung or kong, rob kong, kong draw, last tile, no flowers, matching flower"],
+    ["1","平糊、門前清、自摸、中發白、門風、圈風、搶槓、槓上自摸、河底撈魚、海底撈月、無花、正花","All chows, concealed hand, self draw, dragon/wind pung or kong, rob kong, kong draw bonus, last tile, no flowers, matching flower"],
     ["2","一台花","Complete flower set"],["3","對對糊、混一色、七花糊","All pungs, half flush, seven flowers"],
-    ["5","小三元、槓上槓自摸","Little dragons, double kong draw"],["7","清一色、七對子","Full flush, seven distinct pairs"],
-    ["8","大三元、八大花糊","Big dragons, eight flowers"],["10","天糊、地糊、小四喜、字一色、四暗刻","Heavenly/earthly win, little winds, all honours, four concealed pungs"],
-    ["12","十八羅漢","Four kongs"],["13","十三么","Thirteen orphans"],["15","大四喜、九子連環","Big winds, nine gates"],
+    ["4","花么九、七對子","Mixed terminals, seven distinct pairs"],["5","小三元","Little dragons"],["6","小四喜","Little winds"],
+    ["7","清一色","Full flush"],["8","大三元、坎坎糊、槓上槓自摸、八大花糊","Big dragons, concealed pungs, double kong draw, eight flowers"],
+    ["10","字一色、清么九、九子連環","All honours, pure terminals, nine gates"],
+    ["13","天糊、地糊、人糊、大四喜、十八羅漢、十三么","Heavenly/earthly/human win, big winds, four kongs, thirteen orphans"],
   ];
   return <Modal title={(mahjong?t.mahjong:t.game)+(hk?"規則":" rules")} close={close}>
     {mahjong ? <><p>{hk?"四人遊戲，摸牌、打牌，可上、碰、槓、食糊。一般糊牌為四組加一對；截糊按座位順序，過水同一隻牌限制，流局過莊。":"Four players draw and discard, claiming chow, pung, kong or win. A standard win has four sets and a pair. Discard wins follow seat order; passed wins restrict the same tile; a draw passes the dealer."}</p>
