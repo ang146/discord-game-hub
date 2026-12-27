@@ -4,6 +4,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {rollWallBreak,openingPackets} from "../../server/src/games/mahjong/rules/opening";
 import {buildWall,Wall,seats,nextSeat} from "../../server/src/games/mahjong/rules/tiles";
 import {MahjongWall} from "../../client/src/games/mahjong/MahjongWall";
+import {replacementFlights,MAHJONG_REPLACEMENT_FLIGHT_MS,MAHJONG_OPENING_MS} from "../../shared/games/mahjong/opening";
 import {physicalWallStackIndex} from "../../shared/games/mahjong/wallGeometry";
 
 const directions=["bottom","right","top","left"];
@@ -81,4 +82,18 @@ test.each([136,144])("rendered wall agrees with server physical break and front/
     expect(count).toBe(total-front-back);
     expect(breaks).toBe(1);
   }
+});
+
+test("replacement flights preserve authoritative order and sequential tail offsets",()=>{
+  expect(replacementFlights([0,1,0,2],0,3,144)).toEqual([
+    {seat:0,offsets:[143],delay:0},
+    {seat:1,offsets:[142],delay:MAHJONG_REPLACEMENT_FLIGHT_MS},
+    {seat:0,offsets:[141],delay:2*MAHJONG_REPLACEMENT_FLIGHT_MS},
+  ]);
+  expect(replacementFlights([0,1,0,2],3,4,144)).toEqual([{seat:2,offsets:[140],delay:0}]);
+});
+test("the opening markup includes all three dice",()=>{
+  const roll=rollWallBreak(0,144,()=>0.5);
+  const markup=renderToStaticMarkup(<MahjongWall previousRef={{current:undefined}} runtimeId="wall" handNumber={1} revision={1} viewer={0} hk={false} wall={{...roll,dealer:0,total:144,front:0,back:0,readyAt:Date.now()+MAHJONG_OPENING_MS}}/>);
+  expect([...markup.matchAll(/data-face="\d"/g)]).toHaveLength(3);
 });
