@@ -1,11 +1,16 @@
 .wall { position:absolute; inset:0; pointer-events:none; --stack:min(2vh,1.42vw); }
 .wall > div:not(.dice):not(.packet) { position:absolute; display:flex; gap:1px; }
 .top,.bottom { left:50%; transform:translateX(-50%); }
-.top { top:15%; }
-.bottom { top:73%; }
-.left,.right { top:48%; --stack:min(1.63vh,1.36vw); flex-direction:column; transform:translateY(-50%); }
-.left { left:25.5%; }
-.right { right:25.5%; }
+.top { top:28%; }
+.bottom { top:71.5%; }
+.left,.right {
+  top:49.5%;
+  --stack:min(1.63vh,1.36vw);
+  flex-direction:column;
+  transform:translate(-50%,-50%) rotate(var(--rail-angle));
+}
+.left { left:28%; --rail-angle:var(--edge-angle); }
+.right { left:72%; --rail-angle:calc(-1 * var(--edge-angle)); }
 .wall > div > span[data-height], .packet i {
   width:var(--stack); height:calc(var(--stack)*1.13);
   background:linear-gradient(150deg,#fff1d8,#e8c9a3);
