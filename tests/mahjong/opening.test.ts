@@ -50,3 +50,23 @@ test("opening is synchronized, exposes no private tiles and rejects commands unt
     expect(()=>app.gameAction(command)).toThrow();
   } finally {app.dispose();vi.useRealTimers();}
 });
+
+test("a stale bot answer ends the local fixture without transferring a human seat", ()=>{
+  vi.useFakeTimers();
+  const app=new PlatformApplication([mahjongTestRegistration(()=>0.26,6000,{
+    delayMs:550,
+    strategy: turn=>({...turn,revision:turn.revision-1,index:0}),
+  },false,true)]);
+  const host={roomId:"r",guildId:"g",userId:"host",displayName:"Host"};
+  try {
+    app.createRoom({...host,roomName:"Test"});
+    app.setReady({...host,ready:true});
+    vi.advanceTimersByTime(7400);
+    expect(app.getRoom(host).game?.hand.seat).toBe(1);
+    vi.advanceTimersByTime(550);
+    const room=app.getRoom(host);
+    expect(room.status).toBe("WAITING");
+    expect(room.seats.filter(seat=>seat.userId).map(seat=>seat.userId)).toEqual(["host"]);
+    expect(room.game).toBeUndefined();
+  } finally {app.dispose();vi.useRealTimers();}
+});
