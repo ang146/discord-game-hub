@@ -6,7 +6,7 @@ Four seats, 13 tiles per player, two to four seated humans. Bots fill vacant sea
 
 Before the start the host can configure minimum fan (雞 / 1 / 3 / 5), cap (4 / 8 / 10 / 13 / 18 / 30 / unlimited), flowers, 1 / 2 / 4 circles, 半銃 / 全銃, 半辣上 / 全辣上, win priority and optional 包牌 (off by default). Snapshot the selection at runtime creation. Default 截糊 follows seat order from the discarder. Discuss highest fan with seat tie-break or multiple winners before enabling either. Auto-draw defaults on as an individual preference.
 
-A discard opens one five-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
+A discard opens one six-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
 
 Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Starting dealer is an explicit server input. Liability triggers remain undecided.
 
@@ -49,7 +49,7 @@ Seven distinct flowers pause dealing or drawing for the owner alone to choose a 
 
 ## Phase 04 · Kongs and robbery
 
-A kong requires at least one physical tile left for replacement. A discard claim uses the existing exposed kong path. After drawing, the actor may declare four concealed copies or add a held fourth tile to their own exposed pung. No declaration immediately after a chow or pung. Only the owner sees concealed kong faces. Robbing a concealed kong, including a thirteen-orphans exception, remains disabled pending agreement.
+A kong requires at least one physical tile left for replacement. A discard claim uses the existing exposed kong path. After drawing, the actor may declare four concealed copies or add a held fourth tile to their own exposed pung. No declaration immediately after a chow or pung. Once a concealed kong is declared, all viewers see its four faces. The concealed flag is retained for scoring. Robbing a concealed kong, including a thirteen-orphans exception, remains disabled pending agreement.
 
 An added kong leaves the fourth tile in hand and the pung intact during the 1,500 ms win-only response window. The server tests each opponent with 搶槓 +1 and the minimum. Skip waiting if nobody qualifies. After all replies or expiry, resolve by seat order from the declarer. A winner takes the fourth tile separately from the river. Otherwise upgrade once, retain the original pung source and draw from the tail.
 
@@ -87,13 +87,13 @@ Test fixtures inject the shuffle and result interval. Application deadlines reso
 
 Only the loopback test opts into the Mahjong socket handler and four-human registration. Production still registers Big Two alone. The dedicated client and shared contract use `v2:mahjong:action`. The event determines game ID. The authenticated connection determines guild and actor. Exact request fields are room ID, runtime ID, hand number, revision and action. The server checks current membership, turn and legal options. A pending claim accepts one reply per eligible seat without exposing the choice to others.
 
-Spectator sharing defaults off. At each projection the runtime checks the current spectator role and each current seat owner's platform preference. Only consenting concealed hands appear in the separate shared list, never private options, concealed kong faces, wall order or claim replies. Sharing ends at settlement. Revocation refreshes connected viewers. A reconnect receives the current projection.
+Spectator sharing defaults off. At each projection the runtime checks the current spectator role and each current seat owner's platform preference. Only consenting concealed hands appear in the separate shared list, never private options, undeclared tile identities, wall order or claim replies. Sharing ends at settlement. Revocation refreshes connected viewers. A reconnect receives the current projection.
 
 The existing guild-scoped 60-second reservation starts after the last connection closes. Reconnecting preserves the seat, hand and current turn. Live claim deadlines continue. Explicit seated leave or expiry ends this internal four-human runtime. Bot takeover, mixed rosters, UI and live Discord acceptance remain pending.
 
 ## Phase 10 · Read-only table
 
-The internal Mahjong variant of `V2RoomView` renders typed snapshots with the existing Room header, voice and egg-aware avatars and spectator controls. Seat positions rotate around the viewer. A spectator sees only server-projected hands. A concealed kong shows four backs to everyone except its owner. Discards preserve each seat's order. The centre shows wall count and public state, with a result indicator instead of the next circle during settlement.
+The internal Mahjong variant of `V2RoomView` renders typed snapshots with the existing Room header, voice and egg-aware avatars and spectator controls. Seat positions rotate around the viewer. A spectator sees only server-projected hands. A declared concealed kong shows all four faces. Discards preserve each seat's order. The centre shows wall count and public state, with a result indicator instead of the next circle during settlement.
 
 The table uses the available landscape viewport from 4:3 and 480 × 280. Smaller or narrower views show guidance without changing game state. The test fixture exercises layout only. Action controls, full localisation, preferences, live composition and Discord device acceptance remain pending.
 
@@ -157,7 +157,7 @@ Score distinct ordinary awards once. A matching flower included in a complete fl
 ### Hand order
 The viewer's concealed hand is automatically sorted characters, bamboo, dots, honours (East, South, West, North, red, green, white), ascending inside each suit. A genuine draw, including the dealer's first draw and a flower/kong replacement, appears at the far right with a gap until discard. The server exposes only the authenticated viewer's drawn index in the concealed-hand snapshot, preserving duplicate tile identity and reconnect. A chow/pung claim does not falsely mark a draw. The underlying tile order and canonical legal actions remain unchanged.
 
-Claim windows (including robbing kong) allow up to 5 seconds from the server deadline; if every eligible player has answered, claims resolve immediately.
+Claim windows (including robbing kong) allow up to 6 seconds from the server deadline; if every eligible player has answered, claims resolve immediately.
 
 After every settled hand (discard win, self-draw, robbed kong, flower win or exhausted wall), all four seats reveal their concealed tiles, full declared melds (including concealed kongs) and flowers to all players and spectators. The claimed winning tile is shown once in the winning hand; a self-draw is not added twice. Live-hand privacy remains unchanged; the reveal clears when the next hand starts.
 

@@ -102,7 +102,7 @@ describe("V2 Room shell", () => {
     expect(html).toContain(">設定</button>");
     expect(html).toContain("房間設定");
     expect(html).toContain("遊戲規則");
-    expect(html).toContain("5 秒");
+    expect(html).toMatch(/role="status"[^>]*><span>5<\/span>/);
     expect(html).not.toContain("Take Seat");
   });
 
@@ -121,7 +121,8 @@ describe("V2 Room shell", () => {
       for (const gameId of ["big-two", "mahjong"]) {
         const preview = { ...room, selectedGame: { ...room.selectedGame, gameId } };
         const started = renderRoom({ ...preview, startsAt: 6000, serverTime: 1000 }, "host", t);
-        expect(started).toContain(t.seconds(5));
+        expect(started).toMatch(/role="status"[^>]*><span>5<\/span>/);
+        expect(started).not.toContain(t.seconds(5));
         expect(started).not.toContain(t.waitingReady);
         const cancelled = renderRoom({ ...preview, startsAt: undefined }, "host", t);
         expect(cancelled).not.toContain(t.seconds(5));

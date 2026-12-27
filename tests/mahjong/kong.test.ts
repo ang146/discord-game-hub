@@ -18,7 +18,7 @@ function conserved(game: MahjongHand, size = 136) {
   tileCounts(tiles);
 }
 
-test("concealed kongs require own draw and four tiles, redact faces and chain tail draws", () => {
+test("concealed kongs require own draw and four tiles, publish declared faces and chain tail draws", () => {
   const sources: string[] = [];
   const game = new MahjongHand(0, shuffle({ ...quad,16:32,20:32,24:32,28:32,135:24,134:23 }, false),
     (_, __, ___, ____, _____, context) => { sources.push(context.source); return false; });
@@ -26,13 +26,16 @@ test("concealed kongs require own draw and four tiles, redact faces and chain ta
   game.draw(0);
   expect(game.declareKong(1,31,1)).toBe(false);
   expect(game.declareKong(0,33,1)).toBe(false);
+  expect(game.legalActions(0,1)).toContainEqual({kind:"declareKong",tile:31,kongType:"concealed"});
+  expect(game.legalActions(1,1)).toEqual([]);
+  sources.length = 0;
   expect(game.declareKong(0,31,1)).toBe(true);
   expect(game.declareKong(0,31,1)).toBe(false);
   expect(game.view(0,1).concealed.at(-1)).toBe(24);
   expect(game.view(0,1).drawnTileIndex).toBe(10);
   expect(game.view(0,1).melds[0][0].tiles).toEqual([31,31,31,31]);
   for (const viewer of [null,1,2,3] as const) {
-    expect(game.view(viewer,1).melds[0][0]).toMatchObject({ concealed: true, tiles: [] });
+    expect(game.view(viewer,1).melds[0][0]).toMatchObject({ concealed: true, tiles: [31,31,31,31] });
   }
   game.selfDrawWin(0);
   expect(game.declareKong(0,32,2)).toBe(true);
@@ -52,8 +55,8 @@ test.each([true,false])("exposed kong replaces once, flowers interrupt kong scor
   game.draw(0);
   game.discard(0,31,0);
   expect(game.respond(1,{ kind: "kong" },1)).toBe(true);
-  game.advance(5000);
-  const view = game.view(null,5000);
+  game.advance(6000);
+  const view = game.view(null,6000);
   expect(view.river).toEqual([]);
   expect(view.melds[1][0].tiles).toEqual([31,31,31,31]);
   expect(view.flowers[1]).toEqual(flowers ? [34,35] : []);
@@ -64,7 +67,7 @@ test.each([true,false])("exposed kong replaces once, flowers interrupt kong scor
 function drawDiscard(game: MahjongHand, seat: Seat, time: number) {
   expect(game.draw(seat)).toBe(true);
   expect(game.discard(seat, game.view(seat,time).concealed.at(-1)!,time)).toBe(true);
-  game.advance(time+5000);
+  game.advance(time+6000);
 }
 
 test("empty wall blocks even an otherwise valid concealed kong", () => {
@@ -99,7 +102,7 @@ function added(minimum: 3 | 5 = 3) {
   game.draw(0);
   game.discard(0,2,0);
   expect(game.respond(1,{ kind: "pung" },1)).toBe(true);
-  game.advance(5000);
+  game.advance(6000);
   expect(game.declareKong(1,2,6004)).toBe(false);
   game.discard(1,game.view(1,6400).concealed[0],6400);
   game.advance(12400);
@@ -115,7 +118,7 @@ test("robbing is win-only, clockwise priority beats arrival order, no tail draw 
   const game = added();
   const publicBefore = game.view(null,40000);
   const before = game.view(1,40000);
-  expect(before).toMatchObject({ deadline:45000, robbing:{ from:1,tile:2 }, options:[] });
+  expect(before).toMatchObject({ deadline:46000, robbing:{ from:1,tile:2 }, options:[] });
   expect(before.concealed).toContain(2);
   expect(before.melds[1][0].kind).toBe("pung");
   expect(game.view(null,40000).options).toEqual([]);
@@ -127,13 +130,13 @@ test("robbing is win-only, clockwise priority beats arrival order, no tail draw 
   expect(game.respond(3,{ kind:"win" },40012)).toBe(true);
   expect(game.view(null,40012)).toEqual(publicBefore);
   conserved(game);
-  expect(game.respond(2,{ kind:"win" },44999)).toBe(true);
-  game.advance(45000);
-  const end = game.view(1,45000);
+  expect(game.respond(2,{ kind:"win" },45999)).toBe(true);
+  game.advance(46000);
+  const end = game.view(1,46000);
   expect(end).toMatchObject({ phase:"win", seat:2, robbed:{ from:1,tile:2 }, remaining:before.remaining });
   expect(end.melds[1][0].tiles).toEqual([2,2,2]);
   expect(end.concealed).not.toContain(2);
-  expect(game.respond(3,{ kind:"win" },45000)).toBe(false);
+  expect(game.respond(3,{ kind:"win" },46000)).toBe(false);
   conserved(game);
 });
 
@@ -145,13 +148,13 @@ test.each(["passes","deadline","below minimum"])("upgrade commits once after %s"
     expect(game.respond(2,{ kind:"win" },40008)).toBe(false);
     if (mode === "passes") expect(game.respond(3,{ kind:"pass" },40012)).toBe(true);
     else {
-      game.advance(44999);
-      expect(game.view(null,44999).phase).toBe("claims");
-      expect(game.respond(3,{ kind:"win" },45000)).toBe(false);
-      game.advance(45000);
+      game.advance(45999);
+      expect(game.view(null,45999).phase).toBe("claims");
+      expect(game.respond(3,{ kind:"win" },46000)).toBe(false);
+      game.advance(46000);
     }
   }
-  const view = game.view(1,45000);
+  const view = game.view(1,46000);
   expect(view).toMatchObject({ phase:"discard", deadline:null, remaining:78, robbing:null });
   expect(view.melds[1][0]).toMatchObject({ kind:"kong", added:true, from:0, tiles:[2,2,2,2] });
   game.advance(48000);
@@ -165,7 +168,7 @@ test("settled reveal includes formerly concealed kongs, while live hand never pu
   game.draw(0);
   expect(game.declareKong(0,31,1)).toBe(true);
   expect(game.settlementHands()).toBeNull();
-  expect(game.view(null,1).melds[0][0].tiles).toEqual([]);
+  expect(game.view(null,1).melds[0][0].tiles).toEqual([31,31,31,31]);
   expect(game.selfDrawWin(0)).toBe(true);
   const reveal = game.settlementHands()!;
   expect(reveal[0].melds[0].tiles).toEqual([31,31,31,31]);

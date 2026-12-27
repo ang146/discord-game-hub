@@ -25,7 +25,7 @@ test.each(["sameTile","allDiscards"] as const)("pass suppresses only the selecte
   expect(game.respond(0,{ kind:"pass" },1)).toBe(false);
   expect(game.respond(3,{ kind:"pass" },1)).toBe(true);
   expect(game.respond(3,{ kind:"win" },2)).toBe(false);
-  game.advance(5000);
+  game.advance(6000);
   expect(game.draw(3)).toBe(false);
   turn(game,1,8000);
   expect(offered(game,3,8000)).toBe(false);
@@ -47,9 +47,9 @@ test("timeout counts, invalid replies do not consume a win and self draw is inde
   const game = cycle("sameTile");
   turn(game,0,0);
   expect(game.respond(3,{ kind:"chow", first:0 },10)).toBe(false);
-  expect(offered(game,3,4999)).toBe(true);
-  expect(game.respond(3,{ kind:"win" },5000)).toBe(false);
-  game.advance(5000);
+  expect(offered(game,3,5999)).toBe(true);
+  expect(game.respond(3,{ kind:"win" },6000)).toBe(false);
+  game.advance(6000);
   turn(game,1,8000);
   expect(offered(game,3,8000)).toBe(false);
   game.advance(14000);
@@ -66,7 +66,7 @@ test("lower call with an eligible win starts restriction, another pung does not 
   expect(offered(game,1,0)).toBe(true);
   for (const now of [0,16000]) {
     expect(game.respond(1,{ kind:"pung" },now+1)).toBe(true);
-    game.advance(now+5000);
+    game.advance(now+6000);
     expect(game.discard(1,game.view(1,now+6400).concealed.at(-1)!,now+6400)).toBe(true);
     game.advance(now+12400);
     turn(game,2,now+16000);
@@ -86,7 +86,7 @@ test("below-minimum pung offer cannot start a restriction when chow skips the wa
   // Clear the opening discard first so 地糊 cannot override the minimum check.
   for (const seat of [0,1,2,3] as const) {
     turn(game,seat,seat*8000);
-    game.advance(seat*8000+5000);
+    game.advance(seat*8000+6000);
   }
   turn(game,0,32000);
   expect(offered(game,3,32000)).toBe(false);
@@ -105,7 +105,7 @@ test.each([true,false])("kong replacement completes the cycle, including flowers
   turn(game,0,0);
   expect(offered(game,2,0)).toBe(true);
   expect(game.respond(2,{ kind:"kong" },1)).toBe(true);
-  game.advance(5000);
+  game.advance(6000);
   expect(game.discard(2,22,6400)).toBe(true);
   game.advance(12400);
   turn(game,3,16000);
@@ -117,7 +117,7 @@ test.each(["sameTile","allDiscards"] as const)("passing a robbery carries over t
     (seat,_,__,tile,___,ctx) => seat===2 && (ctx.source==="robKong" || tile===24), undefined,mode);
   turn(game,0,0);
   game.respond(1,{ kind:"pung" },1);
-  game.advance(5000);
+  game.advance(6000);
   game.discard(1,game.view(1,6400).concealed[0],6400);
   game.advance(12400);
   for (const [i,s] of ([2,3,0] as const).entries()) {

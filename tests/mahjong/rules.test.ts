@@ -91,7 +91,7 @@ test("no eligible claim skips the window, all passes finish early", () => {
 
 test("private offers, illegal and duplicate replies, priority and exact expiry", () => {
   const pending = ClaimWindow.open(3, 2, { 0: chow, 1: pung, 2: win, 3: empty }, true, 50)!;
-  expect(pending.deadline).toBe(5050);
+  expect(pending.deadline).toBe(6050);
   expect(pending.options(3, 60)).toEqual([]);
   expect(pending.options(2, 4500)).toContainEqual({kind:"win"});
   expect(pending.respond(3, { kind: "pass" }, 60)).toBe(false);
@@ -99,10 +99,10 @@ test("private offers, illegal and duplicate replies, priority and exact expiry",
   expect(pending.respond(1, { kind: "win" }, 60)).toBe(false);
   expect(pending.respond(0, { kind: "chow", first: 1 }, 70)).toBe(true);
   expect(pending.respond(0, { kind: "pass" }, 71)).toBe(false);
-  expect(pending.respond(1, { kind: "pung" }, 5049)).toBe(true);
-  expect(pending.result(5049)).toBeUndefined();
-  expect(pending.respond(2, { kind: "win" }, 5050)).toBe(false);
-  expect(pending.result(5050)).toEqual({ seat: 1, claim: { kind: "pung" } });
+  expect(pending.respond(1, { kind: "pung" }, 6049)).toBe(true);
+  expect(pending.result(6049)).toBeUndefined();
+  expect(pending.respond(2, { kind: "win" }, 6050)).toBe(false);
+  expect(pending.result(6050)).toEqual({ seat: 1, claim: { kind: "pung" } });
 });
 
 test("截糊 follows seat order across seat zero even when the farther player replies first", () => {

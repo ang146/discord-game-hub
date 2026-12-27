@@ -44,9 +44,9 @@ test("ordinary front draw replaces multiple flowers and passes dealer-relative f
   expect(game.selfDrawWin(2)).toBe(false);
   expect(game.discard(2, 34, 0)).toBe(false);
   game.discard(2, 23, 0);
-  game.advance(5000);
+  game.advance(6000);
   expect(game.draw(3)).toBe(true);
-  expect(game.view(3, 5000).concealed.at(-1)).toBe(17);
+  expect(game.view(3, 6000).concealed.at(-1)).toBe(17);
   conserved(game);
 });
 
@@ -111,7 +111,7 @@ test("last tile flower exhausts the wall without a phantom discard", () => {
     const seat: Seat = seats[i%4];
     expect(game.draw(seat)).toBe(true);
     expect(game.discard(seat, game.view(seat, 0).concealed.at(-1)!, i*8000)).toBe(true);
-    game.advance(i*8000+5000);
+    game.advance(i*8000+6000);
   }
   expect(game.draw(0)).toBe(true);
   expect(game.view(null, 0)).toMatchObject({ phase: "exhausted", remaining: 0, counts: [13,13,13,13] });
