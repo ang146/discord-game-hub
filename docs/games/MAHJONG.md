@@ -6,7 +6,7 @@ Four seats, 13 tiles per player, two to four seated humans. Bots fill vacant sea
 
 Before the start the host can configure minimum fan (雞 / 1 / 3 / 5), cap (4 / 8 / 10 / 13 / 18 / 30 / unlimited), flowers, 1 / 2 / 4 circles, 半銃 / 全銃, 半辣上 / 全辣上, win priority and optional 包牌 (off by default). Snapshot the selection at runtime creation. Default 截糊 follows seat order from the discarder. Discuss highest fan with seat tie-break or multiple winners before enabling either. Auto-draw defaults on as an individual preference.
 
-A discard opens one 1,500 ms window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
+A discard opens one five-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. 流局過莊. Count a circle only when the last dealer passes.
 
 Seven distinct pairs win for 7 fan. The dealer repeats on a win. Robbing an added kong charges the declarer as discarder. At seven flowers the player can choose 3 fan or continue replacing, eight flowers win immediately for 8. Starting dealer is an explicit server input. Liability triggers remain undecided.
 
@@ -41,7 +41,7 @@ References for comparison include the [HKMA rules index](https://www.hkmahjong.o
 
 ## Phase 03 · Flowers
 
-The server deals 13 physical tiles per seat from the front. A flowerless wall has 136 tiles and supplies no flower bonus. With 144 tiles, the dealer replaces first, then each following seat in order. Finish each seat before moving on. Flowers are exposed separately and every replacement comes from the tail, including a replacement that itself reveals a flower. A normal draw starts at the front. An empty wall during replacement ends the hand without a discard.
+The local Mahjong trial rolls two server dice, counts wall sides from the dealer (dealer is one), and cuts after the dice total in stacks counted from that side’s right end. The server deals three groups of four per seat, then one per seat and one extra for the dealer. The dealer starts with 14 tiles after flower replacements. Legacy deterministic fixtures can still use their original 13-tile opening. A flowerless wall has 136 tiles and supplies no flower bonus. With 144 tiles, the dealer replaces first, then each following seat in order. Finish each seat before moving on. Flowers are exposed separately and every replacement comes from the tail, including a replacement that itself reveals a flower. A normal draw starts at the front. An empty wall during replacement ends the hand without a discard.
 
 Seat wind rotates relative to the dealer independently of circle wind. Each matching flower adds one. Zero flowers on a flower-enabled table adds one. The complete-group award requires explicit selection. With it disabled, only the group's matching flower counts.
 
@@ -129,7 +129,47 @@ Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays 
 | 11a | `feat/mahjong-table-actions` | Internal table sends only private server offers with hand and revision. Claim countdown follows server time. The server advances hands automatically. |
 | 11b | `feat/mahjong-room-settings` | Internal host config in More, locked after start. Auto-draw defaults on, stored per user on this device. Only a private draw offer can trigger it. |
 | 11c–d | Table locale and audio | HK and English controls, labels and settings. Shared platform music and effects only. Consecutive table updates trigger discard, private turn, win and next-deal cues. |
-| 11 | `feat/mahjong-actions-and-settings` | Draw/discard/chow/pung/kong/win/pass choices and 1.5s indicators; personal auto/manual draw, locale, audio/voice/global interaction reuse, config and result views. Split if needed into separately reviewable branches. |
+| 11 | `feat/mahjong-actions-and-settings` | Draw/discard/chow/pung/kong/win/pass choices and 5s indicators; personal auto/manual draw, locale, audio/voice/global interaction reuse, config and result views. Split if needed into separately reviewable branches. |
 | 12 | `test/mahjong-acceptance` | Test authentic Discord sessions (2-3 humans + bots, reconnect, spectator privacy, scoring and match completion), mobile layout, bot latency and Big Two regression; surface remaining issues and acceptance. |
 
 Before starting each task, state inputs, scope, dependencies, unresolved decisions, and concrete acceptance criteria. A later task can proceed only when preceding dependencies are verified. Prefer read-only planning first; preserve existing code/architecture and avoid speculative abstractions. The provisional fan research is in the prior development worktree's ignored report `codex-reports/035-MAHJONG-SCORING-RESEARCH.md`; copy the agreed decisions into permanent rules documentation as confirmed instead of duplicating the source rulebook.
+
+## Confirmed house room rules (local room UX branch, 2026-12-27)
+
+Waiting room starts with 1 circle, minimum 0 (chicken), cap 8, flowers on, half ladder and half discard payment. Host room settings offer only circles 1/2/4, minimum 0/1/3/5, cap 8/13/18/unlimited, flowers yes/no, half/full ladder and discard payment. First dealer is randomly assigned by the server at each match, not a room option. Same-tile passed-win restriction, seven distinct pairs (a quad is not two pairs), house scoring and full flower set are fixed. Seven flowers may win for 3 fan; eight for 8. Settings and game switches are waiting-room host-only, reset readiness, and never alter an active match. Personal automatic draw defaults to on and is independent of room settings.
+
+| Fan | Confirmed awards |
+|---|---|
+| 1 | 平糊、自摸、中發白各刻／槓、門風刻／槓、圈風刻／槓、搶槓、槓上自摸、河底撈魚、海底撈月、無花、靚花 |
+| 2 | 一台花 (same set 1–4; includes matching flower) |
+| 3 | 對對糊、混一色、七花糊 |
+| 5 | 小三元、槓上槓自摸 |
+| 7 | 清一色、七對子 |
+| 8 | 大三元、八大花糊 |
+| 10 | 天糊、地糊、小四喜、字一色、四暗刻 |
+| 12 | 十八羅漢 |
+| 13 | 十三么 |
+| 15 | 大四喜、九子連環 |
+
+Score distinct ordinary awards once. A matching flower included in a complete flower set is not counted again; little and big dragons include dragon sets; special fixed patterns take the highest applicable fixed award rather than stacking ordinary awards. Single kong draw (槓上自摸) 1 + self-draw 1 = 2; consecutive kong draw (槓上槓自摸) 5 + self-draw 1 = 6 without the single-kong bonus. Last-wall selfdraw adds 1 separately to selfdraw; last discard adds 1 only. The room cap changes payable fan, not raw fan. Four concealed pungs are fixed 10, distinct from four kongs (十八羅漢 raw 12). Research-only alternate rules remain internal deterministic fixtures, not selectable room settings.
+
+
+### Hand order
+The viewer's concealed hand is automatically sorted characters, bamboo, dots, honours (East, South, West, North, red, green, white), ascending inside each suit. A genuine draw, including the dealer's first draw and a flower/kong replacement, appears at the far right with a gap until discard. The server exposes only the authenticated viewer's drawn index in the concealed-hand snapshot, preserving duplicate tile identity and reconnect. A chow/pung claim does not falsely mark a draw. The underlying tile order and canonical legal actions remain unchanged.
+
+Claim windows (including robbing kong) allow up to 5 seconds from the server deadline; if every eligible player has answered, claims resolve immediately.
+
+After every settled hand (discard win, self-draw, robbed kong, flower win or exhausted wall), all four seats reveal their concealed tiles, full declared melds (including concealed kongs) and flowers to all players and spectators. The claimed winning tile is shown once in the winning hand; a self-draw is not added twice. Live-hand privacy remains unchanged; the reveal clears when the next hand starts.
+
+Lobby and in-room personal preferences use one Settings / 設定 dialog, separate from host Room settings. Click outside a dialog to dismiss it without committing staged room settings; immediate personal preferences retain their normal behavior.
+
+### Local perspective table and physical opening
+
+The landscape table reserves the felt for seat-specific discards and the four two-high wall rows. The local rack stays upright and the footer shows hand number, prevailing wind and the local seat wind. During the 2.4-second opening, clients derive the displayed deal packets from the server deadline. The runtime withholds concealed tile faces and actions until that deadline. It rejects commands using the opening revision after play begins. Wall snapshots contain only dice, cut position and public tile counts. Live draws remove from the front and flower or kong replacements remove from the tail.
+
+### Authenticated Discord Activity DEV
+Normal startup advertises Big Two only. To enable Hong Kong Mahjong in a genuine authenticated Discord Activity development session, set `ENABLE_MAHJONG=1`, then run `npm run dev`. This uses the existing Discord OAuth/server-issued session and platform socket adapter. Four human seats are required in the gameplay branch. The strategy-neutral runtime can accept test strategies, but no model adapter, model loader or simulated identity fixture is shipped from this branch.
+
+### Branch workflow
+Branch each independent gameplay task from `mahjong-dev`, test, commit, and merge it back into `mahjong-dev` before starting the next task. Prefer a local `git merge --no-ff <feature-branch>` to retain the task boundary. Keep the local-only pretrained Bot adapter and trial fixture exclusively on `mahjong-bot`. For testing with Bots, merge the latest `mahjong-dev` one way into `mahjong-bot` (e.g. `git merge --no-ff mahjong-dev`), never the reverse. Historical feature refs from the earlier Bot-inclusive stack are retained for provenance; new gameplay branches must use `mahjong-dev`, not those historical tips. Model weights remain external and untracked; no model distribution or publication is authorized.
+
