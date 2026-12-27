@@ -1,16 +1,18 @@
-.wall { position:absolute; inset:0; pointer-events:none; --stack:min(1.45vh,1vw); }
+.wall { position:absolute; inset:0; pointer-events:none; --stack:min(2vh,1.42vw); }
 .wall > div:not(.dice):not(.packet) { position:absolute; display:flex; gap:1px; }
 .top,.bottom { left:50%; transform:translateX(-50%); }
-.top { top:19%; }
-.bottom { top:72%; }
-.left,.right { top:46%; flex-direction:column; transform:translateY(-50%); }
-.left { left:23%; }
-.right { right:23%; }
+.top { top:15%; }
+.bottom { top:73%; }
+.left,.right { top:48%; --stack:min(1.63vh,1.36vw); flex-direction:column; transform:translateY(-50%); }
+.left { left:25.5%; }
+.right { right:25.5%; }
 .wall > div > span[data-height], .packet i {
   width:var(--stack); height:calc(var(--stack)*1.13);
-  background:#c2edce; border:1px solid #4b9278; border-radius:2px;
+  background:linear-gradient(150deg,#fff1d8,#e8c9a3);
+  border:1px solid #ab7853; border-radius:2px;
+  box-shadow:.16vh .23vh #b87d52, .24vh .35vh #70492e;
 }
-.wall [data-height="2"] { box-shadow:0 .4vh #58a891, 0 .65vh #255349; }
+.wall [data-height="2"] { box-shadow: .18vh .25vh #ae7048, .24vh .49vh #eed0a9, .25vh .7vh #8f5a3d, .28vh .86vh #0c3629; }
 .wall [data-height="1"] { transform:translateY(.35vh); }
 .wall [data-height="0"] { visibility:hidden; }
 .wall [data-break="true"] { border-color:#ebac42; }

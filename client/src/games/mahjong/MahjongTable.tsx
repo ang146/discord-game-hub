@@ -191,6 +191,9 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
         // copy of that physical tile in the river during the reveal.
         const river = hand.river.filter((r,i) => r.seat === seat &&
           !(result?.kind === "discard" && i === hand.river.length-1 && r.seat === result.from));
+        const columns = river.length > 24 ? 10 : river.length > 12 ? 8 : 6;
+        const rows = Math.max(1, Math.ceil(river.length / columns));
+        const riverWidth = direction === "left" || direction === "right" ? 16 : 19;
         const count = reveal?.tiles.length ?? hand.counts[seat];
         const melds = reveal?.melds ?? hand.melds[seat];
         const flowers = reveal?.flowers ?? hand.flowers[seat];
@@ -226,7 +229,9 @@ function Turn({ room, userId, busy, send, autoDraw }: Props) {
               {flowers.map(tile => <Tile key={tile} id={tile}/>)}
             </div>
           </div>
-          <div className={styles.river} data-dense={river.length > 18} data-long={river.length > 24}>
+          <div className={styles.river} data-river={direction}
+            style={{gridTemplateColumns: `repeat(${columns}, 1em)`,
+              fontSize: `min(4.4vh, ${15 / (1.38 * rows)}vh, ${riverWidth / (columns * 1.13)}vw)`}}>
             {river.map((r,i) => <div key={i} data-latest={r === hand.river.at(-1)}><Tile id={r.tile}/></div>)}
           </div>
         </section>;
