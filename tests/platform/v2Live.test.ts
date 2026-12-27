@@ -78,6 +78,28 @@ test("eggs follow authenticated lobby and room membership across tabs without ch
   }
 });
 
+test("egg cooldown is 300ms per authenticated sender across tabs", async () => {
+  const { connect, close } = await livePlatform();
+  try {
+    const [a, tab, b] = await Promise.all([connect("a"), connect("a"), connect("b")]);
+    const events: EggThrow[] = [];
+    b.socket.on(V2_EGG, event => events.push(event));
+    const request = { roomId: null, targetUserId: "b" };
+    const first = new Promise<EggThrow>(resolve => b.socket.once(V2_EGG, resolve));
+    a.socket.emit(V2_EGG, request);
+    expect(await first).toEqual({ ...request, senderUserId: "a" });
+    a.socket.emit(V2_EGG, request);
+    tab.socket.emit(V2_EGG, request);
+    await Promise.all([a.client.sync(), tab.client.sync()]);
+    expect(events).toHaveLength(1);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    tab.socket.emit(V2_EGG, request);
+    await expect.poll(() => events).toHaveLength(2);
+  } finally {
+    await close();
+  }
+});
+
 test("authenticated clients sync through countdown, reconnect, win, next deal and leave", async () => {
   const { connect, close } = await livePlatform();
   const roomId = "shared";

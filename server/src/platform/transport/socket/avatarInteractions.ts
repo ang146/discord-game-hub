@@ -1,5 +1,5 @@
 import type { Server, Socket } from "socket.io";
-import { V2_EGG, V2_LOBBY_PEOPLE, type EggThrow, type LobbyPerson } from "../../../../../shared/platform/v2SocketEvents";
+import { V2_EGG, V2_LOBBY_PEOPLE, type EggThrow, type LobbyPerson, V2_EGG_COOLDOWN_MS } from "../../../../../shared/platform/v2SocketEvents";
 import type { PlatformApplication } from "../../application";
 import type { TrustedSocketContextResolver } from "./context";
 
@@ -61,7 +61,7 @@ export function registerAvatarInteractions(
       const scope = platform.memberRoomId(sender);
       if (scope !== data.roomId) return;
       cooldown.add(userId);
-      setTimeout(() => cooldown.delete(userId), 1000).unref();
+      setTimeout(() => cooldown.delete(userId), V2_EGG_COOLDOWN_MS).unref();
       const { people, sockets } = audience(guildId, scope);
       if (!people.has(targetUserId)) return;
       const event: EggThrow = { roomId: scope, senderUserId: userId, targetUserId };
