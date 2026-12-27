@@ -6,11 +6,11 @@ import { evaluateFlowers, type FlowerRules, type Score, type Win } from "../rule
 import { canStartSequence, nextSeat, seats, Wall, type Seat, type Tile } from "../rules/tiles";
 
 type Meld = { kind: "chow" | "pung" | "kong"; from: Seat; tiles: Tile[]; concealed?: boolean; added?: boolean };
-function callTiles(claim: Claim, tile: Tile): Tile[] {
+export function callTiles(claim: Claim, tile: Tile): Tile[] {
   return claim.kind === "chow" ? [claim.first, claim.first+1, claim.first+2] : Array<Tile>(claim.kind === "kong" ? 4 : 3).fill(tile);
 }
 
-function forbiddenAfterCall(claim: Claim, tile: Tile): Tile[] {
+export function forbiddenAfterCall(claim: Claim, tile: Tile): Tile[] {
   if (claim.kind === "pung") return [tile];
   if (claim.kind !== "chow") return [];
   const own = callTiles(claim,tile).filter(t => t !== tile);
