@@ -12,8 +12,8 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 - Complete persistent authenticated personal preferences, including language, audio, auto-draw and spectator hand privacy.
 - Complete the physical deal animation: visible stacked tiles, authoritative dice and wall break, clockwise physical draws, three four-tile packets per seat, final single tiles and dealer jump, and tail replacement draws.
 - Verify the tilted table layout, tile walls, hands and discards, reconnect and privacy across real Discord clients and mobile; complete a full circle.
-- Keep the pretrained Mahjong Bot integration on the local-only mahjong-bot branch pending explicit weights licensing confirmation. Merge mahjong-dev into mahjong-bot for testing, never the reverse.
-- Follow the milestone guide in [games/MAHJONG.md](games/MAHJONG.md). Merge the completed pure game into dev only at the agreed acceptance milestone.
+- During deployment, package or provision the pinned Mahjong Bot dependency with its MIT notice, record any model-author clarification, and validate Pi performance.
+- Follow the milestone guide in [games/MAHJONG.md](games/MAHJONG.md). Merge the completed Mahjong game and Bot integration into dev only at the agreed acceptance milestone.
 - Finalize release only after both Big Two and Mahjong are accepted.
 ## Deployment & Infrastructure Strategy
 - **Environment Separation**: Create distinct Discord dev/prod applications with a stable development URL and separate environment variables.

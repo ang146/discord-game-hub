@@ -142,7 +142,7 @@ Start each independent feature or fix on its own focused branch from the latest 
 
 Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge that individual branch back into its local integration branch using `git merge --no-ff` before starting the next task. No separate manual review or per-commit approval is required unless the user explicitly requests acceptance first.
 
-Keep the local pretrained Mahjong Bot adapter, model loader and simulated identity fixture on `mahjong-bot` only. To test accepted gameplay changes with Bots, merge `mahjong-dev` one way into `mahjong-bot`; never merge `mahjong-bot` back into `mahjong-dev` or `dev`. Model weights must remain external/untracked. Historical feature branches are retained for provenance, not as bases for new gameplay tasks.
+The Mahjong Bot adapter, loader and loopback-only test fixture are part of normal `mahjong-dev` development. Start feature branches from `mahjong-dev`, test, commit and merge each task there. Use the dedicated `testing-dev` worktree to run authenticated Discord DEV acceptance tests; fast-forward it from the latest `mahjong-dev` before testing. Do not develop features directly on `testing-dev`. Keep the upstream model checkout external, pinned and untracked with its MIT licence; do not publish files or deploy the model without the owner's release approval. Historical feature branches are retained for provenance, not as bases for new gameplay tasks.
 
 Do not push, open a pull request or deploy unless the user explicitly requests it.
 
