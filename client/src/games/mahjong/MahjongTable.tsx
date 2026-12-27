@@ -240,7 +240,12 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
                   ? [0,1,2,3].map(k => <Tile key={k} id={null}/>)
                   : m.tiles.map((tile,k) => <Tile key={k} id={tile}/>)}
               </div>)}
-            {flowers.map(tile => <Tile key={tile} id={tile}/>)}
+            {[34,38].map(first => {
+              const group = flowers.filter(tile => tile >= first && tile < first + 4).sort((a,b) => a-b);
+              return group.length > 0 && <div key={first} className={styles.row}>
+                {group.map(tile => <Tile key={tile} id={tile}/>)}
+              </div>;
+            })}
           </div>
           <div className={styles.river} data-river={direction}
             style={{gridTemplateColumns: `repeat(${columns}, 1em)`,
