@@ -784,7 +784,7 @@ These rules should be treated as the V2 contract unless this document is deliber
 24. Empty Rooms are destroyed when no human member/reservation remains.
 25. The server is authoritative.
 26. Discord/Socket.IO transport details should not be embedded in pure game rules.
-27. Initial V2 supports only Big Two.
+27. Initial V2 started with Big Two; the accepted Hong Kong Mahjong runtime now shares the same platform boundary.
 28. Future-game abstractions are added only when real requirements justify them.
 
 ## Deferred decisions

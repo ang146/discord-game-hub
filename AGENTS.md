@@ -4,7 +4,7 @@
 
 This repository is a Discord Embedded Activity for a server-authoritative multiplayer tabletop game platform.
 
-The current implemented game is Big Two.
+The current implemented games are Big Two and Hong Kong Mahjong.
 
 The V2 direction is **not** to add features directly onto the old single-room Big Two architecture. The platform is being reorganized around:
 
@@ -43,11 +43,11 @@ A Room can exist without a Game Runtime.
 
 Selecting a game is not the same as starting a game.
 
-### Initial V2 supports only Big Two
+### V2 supports Big Two and Hong Kong Mahjong
 
 Do not build speculative abstractions for future games unless a current task explicitly requires them.
 
-Prefer the smallest architecture that cleanly supports the current Room model and Big Two.
+Prefer the smallest architecture that cleanly supports the current Room model and both implemented games.
 
 ### Do not over-engineer
 
@@ -138,11 +138,11 @@ Do not silently fix unrelated issues in the same task.
 
 ### Git commits
 
-Start each independent feature or fix on its own focused branch from the latest appropriate local integration branch. During the Mahjong milestone, branch gameplay/platform changes from `mahjong-dev`; other established Big Two/project work uses `dev`.
+Start each independent feature or fix on its own focused branch from the latest appropriate local integration branch. The accepted Mahjong milestone is integrated into `dev`; create new feature branches from the latest appropriate integration branch (normally `dev`). Separate future game milestones may use their own agreed integration branch.
 
 Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge that individual branch back into its local integration branch using `git merge --no-ff` before starting the next task. No separate manual review or per-commit approval is required unless the user explicitly requests acceptance first.
 
-The Mahjong Bot adapter, loader and loopback-only test fixture are part of normal `mahjong-dev` development. Start feature branches from `mahjong-dev`, test, commit and merge each task there. Use the dedicated `testing-dev` worktree to run authenticated Discord DEV acceptance tests; fast-forward it from the latest `mahjong-dev` before testing. Do not develop features directly on `testing-dev`. Keep the upstream model checkout external, pinned and untracked with its MIT licence; do not publish files or deploy the model without the owner's release approval. Historical feature branches are retained for provenance, not as bases for new gameplay tasks.
+The Mahjong Bot adapter, loader and loopback-only test fixture are part of normal `dev` development. Start feature branches from `dev`, test, commit and merge each task there. Use the dedicated `testing-dev` worktree to run authenticated Discord DEV acceptance tests; fast-forward it from the latest `dev` before testing. Do not develop features directly on `testing-dev`. Keep the upstream model checkout external, pinned and untracked with its MIT licence; do not publish files or deploy the model without the owner's release approval. Historical feature branches are retained for provenance, not as bases for new gameplay tasks.
 
 Do not push, open a pull request or deploy unless the user explicitly requests it.
 
@@ -257,7 +257,7 @@ Do not promote an item from Future Features into architecture merely because it 
 
 - Keep `docs/CURRENT-STATE.md` concise and current at verified milestones: implementation, testing, acceptance, branch status and blockers are distinct.
 - Keep `docs/FUTURE-FEATURES.md` as an unfinished backlog, not a changelog. Remove completed entries when the user accepts them or when relevant verification confidently establishes completion. Preserve uncertain or deferred ideas instead of silently dropping them.
-- Keep game-specific behavior and rules in `docs/games/`, and update the affected guide when rules or behavior change. Until Mahjong integration, its guide and task plan live on `mahjong-dev`.
+- Keep game-specific behavior and rules in `docs/games/`, and update the affected guide when rules or behavior change. The accepted Mahjong guide and rules are now on `dev`.
 - Move durable verified decisions to the appropriate game guide/current-state or architecture/product contract. Keep working notes and handoffs in ignored `codex-reports/`; do not duplicate stale statuses or claim unverified results.
 
 ### Agent planning, model selection and verification

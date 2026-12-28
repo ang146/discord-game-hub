@@ -90,7 +90,7 @@ Run `npm test -- tests/mahjong --maxWorkers=1 --no-file-parallelism` from the pr
 
 ## Implementation queue and integration workflow
 
-Mahjong has its own integration branch: `mahjong-dev`. The original `dev` stays unchanged until the full game is ready for combined acceptance. Start each independent task on a focused branch from the latest local `mahjong-dev`. Test, make one scoped conventional commit (or several logically related commits when justified), then merge into `mahjong-dev` using `git merge --no-ff` only after verification. Do not push, deploy or merge into the original `dev` without the agreed release/integration step. Reuse the existing Mahjong development workspace; keep parallel worktrees isolated. The original phase-two partial work remains untouched on `wip/mahjong-phase2-preserved` and is a reference, not a merged implementation. Split it by task and independently test each piece.
+The Mahjong milestone was developed on `mahjong-dev` and accepted and merged into local `dev` on 2026-12-29 (HKT). New gameplay tasks branch from latest `dev`, test, commit and merge locally with `git merge --no-ff`. Do not push or deploy without approval. Historical branches and the preserved partial phase-two worktree remain for reference.
 
 | Order | Task / proposed branch | Done when |
 |---|---|---|
@@ -155,7 +155,7 @@ The landscape table reserves the felt for seat-specific discards and the four tw
 Normal startup advertises Big Two only. To enable Hong Kong Mahjong in a genuine authenticated Discord Activity development session, set `ENABLE_MAHJONG=1`, then run `npm run dev`. This uses the existing Discord OAuth/server-issued session and platform socket adapter. Four human seats are required in the gameplay branch. The strategy-neutral runtime can accept test strategies, but no model adapter, model loader or simulated identity fixture is shipped from this branch.
 
 ### Branch workflow
-Branch each independent gameplay task from `mahjong-dev`, test, commit, and merge it back into `mahjong-dev` before starting the next task. Prefer a local `git merge --no-ff <feature-branch>` to retain the task boundary. The pretrained Bot adapter and loopback test fixture are now part of `mahjong-dev`. For Discord acceptance testing, fast-forward the `testing-dev` worktree to the latest `mahjong-dev` (`git merge --ff-only mahjong-dev`) and run `npm run dev` there. Historical feature refs from the earlier Bot-inclusive stack are retained for provenance; new gameplay branches must use `mahjong-dev`, not those historical tips. Model weights remain external and untracked with the upstream MIT notice. Publication and production deployment require separate release approval.
+Branch each independent gameplay task from `dev`, test, commit, and merge it back into `dev` before starting the next task. Prefer a local `git merge --no-ff <feature-branch>` to retain the task boundary. The pretrained Bot adapter and loopback test fixture are part of `dev`. For Discord acceptance testing, fast-forward the `testing-dev` worktree to the latest `dev` (`git merge --ff-only dev`) before building and starting the server. Historical feature refs are retained for provenance. Model weights remain external and untracked with the upstream MIT notice. Publication and production deployment require separate release approval.
 
 
 ### Physical draw direction
