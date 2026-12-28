@@ -59,7 +59,8 @@ test("the same lobby renders translated controls and leaves an edited room name 
   const hk = render(zhHK);
   expect(hk).toContain("暫時未有房間");
   expect(hk).toContain("房間列表");
-  expect(hk).toContain('aria-label="語言"');
+  expect(hk).toContain(">設定</button>");
+  expect(hk).not.toContain('aria-label="語言"');
   expect(hk).toContain('value="Ready · Angus"');
   expect(hk).not.toContain("Create Room");
   expect(getDefaultV2RoomName("Angus", zhHK)).toBe("Angus 嘅房間");

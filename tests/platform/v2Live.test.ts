@@ -1,20 +1,25 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { FileSpectatorSharingStore } from "../../server/src/platform/storage/fileSpectatorSharingStore";
+import type { SpectatorSharingStore } from "../../server/src/platform/application/spectatorSharingStore";
 import { Server } from "socket.io";
 import { io, type Socket } from "socket.io-client";
 import { expect, test } from "vitest";
 import { V2SessionStore } from "../../server/src/auth/session";
 import { attachV2Platform } from "../../server/src/platform/attachV2Platform";
-import { createV2SocketClient, type V2Snapshot } from "../../client/src/platform/v2SocketClient";
+import { createMahjongSocketClient, createV2SocketClient, type V2Snapshot } from "../../client/src/platform/v2SocketClient";
 import type { BigTwoSnapshot } from "../../shared/games/big-two/v2BigTwo";
 import { sortCards } from "../../shared/games/big-two/cardLogic";
 import { V2_EGG, V2_LOBBY_PEOPLE, V2_SOCKET_EVENTS, type EggThrow, type LobbyPerson } from "../../shared/platform/v2SocketEvents";
 
-async function livePlatform() {
+async function livePlatform(enableMahjong = false, sharingStore?: SpectatorSharingStore) {
   const http = createServer();
   const server = new Server(http);
   const sessions = new V2SessionStore();
-  const dispose = attachV2Platform(server, sessions);
+  const dispose = attachV2Platform(server, sessions, { enableMahjong, sharingStore });
   const sockets: Socket[] = [];
   http.listen(0, "127.0.0.1");
   await once(http, "listening");
@@ -73,6 +78,28 @@ test("eggs follow authenticated lobby and room membership across tabs without ch
     await Promise.all(peers.map(p => p.client.sync()));
     expect(deliveries.map(events => events.length)).toEqual([2, 2, 2, 1, 0]);
     expect((await a.client.getRoom(roomId)).spectators.map(p => p.userId)).toEqual(["b"]);
+  } finally {
+    await close();
+  }
+});
+
+test("egg cooldown is 300ms per authenticated sender across tabs", async () => {
+  const { connect, close } = await livePlatform();
+  try {
+    const [a, tab, b] = await Promise.all([connect("a"), connect("a"), connect("b")]);
+    const events: EggThrow[] = [];
+    b.socket.on(V2_EGG, event => events.push(event));
+    const request = { roomId: null, targetUserId: "b" };
+    const first = new Promise<EggThrow>(resolve => b.socket.once(V2_EGG, resolve));
+    a.socket.emit(V2_EGG, request);
+    expect(await first).toEqual({ ...request, senderUserId: "a" });
+    a.socket.emit(V2_EGG, request);
+    tab.socket.emit(V2_EGG, request);
+    await Promise.all([a.client.sync(), tab.client.sync()]);
+    expect(events).toHaveLength(1);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    tab.socket.emit(V2_EGG, request);
+    await expect.poll(() => events).toHaveLength(2);
   } finally {
     await close();
   }
@@ -186,3 +213,103 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     await close();
   }
 }, 25_000);
+
+test("the authenticated Activity composition advertises and creates Mahjong when enabled", async () => {
+  const {connect,close} = await livePlatform(true);
+  try {
+    const {client} = await connect("player");
+    expect((await client.sync()).games?.map(game => game.gameId)).toEqual(["big-two","mahjong"]);
+    const room = await client.createRoom({roomId:"mahjong",roomName:"Mahjong",gameId:"mahjong"});
+    expect(room.selectedGame.gameId).toBe("mahjong");
+    expect(room.preGameConfiguration).toMatchObject({circles:1});
+    const switched = await client.changeSelectedGame(room.roomId,"big-two");
+    expect(switched.selectedGame.gameId).toBe("big-two");
+    await client.changeSelectedGame(room.roomId,"mahjong");
+    const guests = await Promise.all(["south","west","north","observer"].map(id=>connect(id)));
+    for(const guest of guests.slice(0,3)) await guest.client.joinRoom(room.roomId,"AUTO_SEAT");
+    await guests[3].client.joinRoom(room.roomId,"SPECTATE");
+    const players = [client,...guests.slice(0,3).map(g=>g.client)];
+    for(const player of players) await player.setReady(room.roomId,true);
+    // Real authenticated Activity transport, default production settings and physical opening.
+    const observer = createMahjongSocketClient(guests[3].socket);
+    await expect.poll(async()=>(await observer.sync()).room?.game?.wall?.readyAt,{timeout:10_000}).toBeNull();
+    const view = (await observer.sync()).room?.game;
+    expect(view?.hand.concealed).toEqual([]);
+    expect(view?.actions).toEqual([]);
+    expect(view?.hand.counts.reduce((total,count)=>total+count,0)).toBe(53);
+    expect(view?.wall?.front).toBe(53);
+  } finally { await close(); }
+}, 20_000);
+
+test("authenticated default Activity advertises and permits only Big Two", async () => {
+  const {connect,close} = await livePlatform();
+  try {
+    const {client}=await connect("player");
+    expect((await client.sync()).games?.map(game=>game.gameId)).toEqual(["big-two"]);
+    await expect(client.createRoom({roomId:"invalid",roomName:"Mahjong",gameId:"mahjong"}))
+      .rejects.toMatchObject({code:"INVALID_GAME"});
+  } finally { await close(); }
+});
+
+
+test("authenticated spectator sharing survives server restart and revocation remains account-scoped", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "game-hub-sharing-"));
+  const file = join(dir, "sharing.json");
+  const roomId = "sharing-restart";
+  try {
+    let instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    try {
+      const a = await instance.connect("saved-user");
+      const b = await instance.connect("another-user");
+      expect((await a.client.createRoom({roomId, roomName:"Table"})).spectatorSharing).toBe(false);
+      await b.client.joinRoom(roomId, "SPECTATE");
+      expect((await a.client.setSpectatorSharing(roomId,true)).spectatorSharing).toBe(true);
+      expect((await b.client.getRoom(roomId)).spectatorSharing).toBe(false);
+    } finally { await instance.close(); }
+
+    instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    try {
+      const a = await instance.connect("saved-user");
+      const b = await instance.connect("another-user");
+      const watcher = await instance.connect("watcher");
+      const outsider = await instance.connect("outsider");
+      expect((await a.client.createRoom({roomId,roomName:"Restored table"})).spectatorSharing).toBe(true);
+      expect((await b.client.joinRoom(roomId, "AUTO_SEAT")).spectatorSharing).toBe(false);
+      await watcher.client.joinRoom(roomId, "SPECTATE");
+      await expect(outsider.client.setSpectatorSharing(roomId, true)).rejects.toMatchObject({ code:"NOT_ROOM_MEMBER" });
+      await a.client.setReady(roomId,true);
+      await b.client.setReady(roomId,true);
+      await expect.poll(() => watcher.latest()?.game?.phase,{timeout:7000}).toBe("PLAYING");
+      const ownerHand = (await a.client.getRoom(roomId)).game!.hand;
+      expect((await watcher.client.getRoom(roomId)).game!.sharedHands).toEqual([{userId:"saved-user",cards:ownerHand}]);
+      expect((await b.client.getRoom(roomId)).game!.sharedHands).toBeUndefined();
+      expect((await a.client.setSpectatorSharing(roomId,false)).spectatorSharing).toBe(false);
+      await expect.poll(() => watcher.latest()?.game?.sharedHands).toBeUndefined();
+    } finally { await instance.close(); }
+
+    instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    try {
+      const a = await instance.connect("saved-user");
+      expect((await a.client.createRoom({roomId,roomName:"Revoked"})).spectatorSharing).toBe(false);
+      const unrelated = await instance.connect("new-user");
+      expect((await unrelated.client.joinRoom(roomId,"SPECTATE")).spectatorSharing).toBe(false);
+    } finally { await instance.close(); }
+  } finally {
+    try { unlinkSync(file); } catch { /* No file if setup failed. */ }
+    rmdirSync(dir);
+  }
+}, 20_000);
+
+test("sharing update fails rather than falsely acknowledging a failed save", async () => {
+  const { connect, close } = await livePlatform(false, {
+    load: () => [],
+    save: () => { throw new Error("disabled for test"); },
+  });
+  try {
+    const a = await connect("a");
+    const roomId="blocked-save";
+    await a.client.createRoom({roomId,roomName:"Table"});
+    await expect(a.client.setSpectatorSharing(roomId, true)).rejects.toMatchObject({code:"INVALID_OPERATION"});
+    expect((await a.client.getRoom(roomId)).spectatorSharing).toBe(false);
+  } finally { await close(); }
+});

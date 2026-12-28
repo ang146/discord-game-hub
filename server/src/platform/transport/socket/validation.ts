@@ -1,3 +1,4 @@
+import type { MahjongRequest } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { readBigTwoRequest } from "../../../games/big-two/runtime/bigTwoRequest";
 import type { BigTwoRequest } from "../../../../../shared/games/big-two/v2BigTwo";
 import type { JsonObject, JsonValue } from "../../application";
@@ -249,4 +250,40 @@ export function parseBigTwoRequest(payload: unknown): BigTwoRequest {
   const request = readBigTwoRequest(payload);
   if (!request) throw new TransportPayloadValidationError("Invalid Big Two action");
   return request;
+}
+
+function parseMahjongAction(payload: unknown): MahjongRequest["action"] {
+  const action = requireObject(payload);
+  const { kind, tile, first } = action;
+  switch (kind) {
+    case "discard": case "declareKong":
+      requireExactKeys(action, kind === "declareKong" && "kongType" in action ? ["kind","tile","kongType"] : ["kind","tile"]);
+      if ("kongType" in action && action.kongType !== "concealed" && action.kongType !== "added") break;
+      if (typeof tile === "number" && Number.isInteger(tile) && tile >= 0 && tile < 34) return { kind, tile };
+      break;
+    case "chow":
+      requireExactKeys(action, ["kind","first"]);
+      if (typeof first === "number" && Number.isInteger(first) && first >= 0 && first < 27) return { kind, first };
+      break;
+    case "draw": case "selfDraw": case "pass": case "takeSeven": case "replaceSeven":
+    case "pung": case "kong": case "win": case "skipFinalRanking":
+      requireExactKeys(action, ["kind"]);
+      return { kind };
+  }
+  throw new TransportPayloadValidationError("Invalid Mahjong action");
+}
+
+export function parseMahjongRequest(payload: unknown): MahjongRequest {
+  const request = requireObject(payload);
+  requireExactKeys(request, ["roomId","runtimeId","handNumber","revision","action"]);
+  const { handNumber, revision } = request;
+  if (typeof handNumber !== "number" || !Number.isSafeInteger(handNumber) || handNumber < 1 ||
+      typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1) {
+    throw new TransportPayloadValidationError("Invalid Mahjong revision");
+  }
+  return {
+    roomId: requireNonEmptyString(request, "roomId"),
+    runtimeId: requireNonEmptyString(request, "runtimeId"),
+    handNumber, revision, action: parseMahjongAction(request.action),
+  };
 }

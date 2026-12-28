@@ -1,18 +1,22 @@
+import type { BigTwoSnapshot } from "../../../shared/games/big-two/v2BigTwo";
+import type { MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
 import { en } from "../shared/i18n/messages";
 import type { V2LobbySnapshot, V2RoomSnapshot, V2TransportErrorCode } from "./types";
 import type { V2ConnectionState } from "./v2SocketClient";
 
+export type V2GameView = BigTwoSnapshot | MahjongSnapshot;
+
 export type V2PlatformDataState = Readonly<{
   lobby: V2LobbySnapshot | null;
-  room: V2RoomSnapshot | null;
+  room: V2RoomSnapshot<V2GameView> | null;
   errorCode: V2TransportErrorCode | "UNKNOWN" | null;
 }>;
 
 export type V2PlatformDataAction =
   | Readonly<{ type: "connection-lost" }>
-  | Readonly<{ type: "sync"; lobby: V2LobbySnapshot; room: V2RoomSnapshot | null }>
+  | Readonly<{ type: "sync"; lobby: V2LobbySnapshot; room: V2RoomSnapshot<V2GameView> | null }>
   | Readonly<{ type: "lobby-loaded"; snapshot: V2LobbySnapshot }>
-  | Readonly<{ type: "room-loaded"; snapshot: V2RoomSnapshot }>
+  | Readonly<{ type: "room-loaded"; snapshot: V2RoomSnapshot<V2GameView> }>
   | Readonly<{ type: "room-left" }>
   | Readonly<{ type: "request-started" }>
   | Readonly<{ type: "request-failed"; code: V2TransportErrorCode | "UNKNOWN" }>;
@@ -113,7 +117,10 @@ export function reduceV2PlatformDataState(
     case "connection-lost": {
       const room = state.room;
       if (!room?.game?.sharedHands) return state;
-      return { ...state, room: { ...room, game: { ...room.game, sharedHands: undefined } } };
+      const game = "handNumber" in room.game
+        ? { ...room.game, sharedHands: [] }
+        : { ...room.game, sharedHands: undefined };
+      return { ...state, room: { ...room, game } };
     }
     case "sync":
       return { lobby: action.lobby, room: action.room, errorCode: null };

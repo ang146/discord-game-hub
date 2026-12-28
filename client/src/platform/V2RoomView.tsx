@@ -1,8 +1,12 @@
+import { MahjongSettings } from "../games/mahjong/MahjongSettings";
+import type { createMahjongSocketClient } from "./v2SocketClient";
+import type { MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
+import { MahjongTable } from "../games/mahjong/MahjongTable";
 import { V2Avatar } from "./V2Avatar";
 import { AudioControls } from "./audio/AudioControls";
 import { BOT_LEVELS, type BigTwoAction } from "../../../shared/games/big-two/v2BigTwo";
 import { isBotLevel, type BotLevel } from "../../../shared/platform/types";
-import { Countdown, V2BigTwo } from "../games/big-two/V2BigTwo";
+import { V2BigTwo } from "../games/big-two/V2BigTwo";
 import { BigTwoViewport } from "../games/big-two/BigTwoViewport";
 import type { OrientationClient } from "../games/big-two/bigTwoOrientation";
 import { SpeakingUsers, useRoomVoice, type VoiceSource } from "./useVoiceState";
@@ -10,35 +14,53 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
 import { V2RoomPreview } from "./V2RoomPreview";
+import { GameSelector, Modal, RadioGroup, RulesDialog } from "./GameDialogs";
+import { gameName } from "./gameName";
+import { zhHK } from "../shared/i18n/messages";
+import type { V2GameDefinitionSnapshot } from "./types";
 import { useMessages } from "../shared/i18n/locale";
 import { LanguageSelect } from "../shared/i18n/Language";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
+  games?: readonly V2GameDefinitionSnapshot[];
+  onChangeGame?: (id:string)=>Promise<void>;
   sdk?: OrientationClient & VoiceSource;
-  room: V2RoomSnapshot;
   userId: string;
   isBusy: boolean;
-  onPlay: (action: BigTwoAction) => Promise<void>;
-  onSetBotLevel: (level: BotLevel) => Promise<void>;
   onLeave: () => Promise<void>;
   onTakeSeat: (seatNumber?: number) => Promise<void>;
   onBecomeSpectator: () => Promise<void>;
   onSetReady: (ready: boolean) => Promise<void>;
   onSetSpectatorSharing: (enabled: boolean) => Promise<void>;
   onTransferHost: (newHostUserId: string) => Promise<void>;
-}>;
+}> & ({
+  mahjong: true;
+  mahjongClient: Pick<ReturnType<typeof createMahjongSocketClient>, "mahjong" | "updatePreGameConfig">;
+  room: V2RoomSnapshot<MahjongSnapshot>;
+  onPlay?: never;
+  onSetBotLevel?: never;
+} | {
+  mahjong?: false;
+  mahjongClient?: never;
+  room: V2RoomSnapshot;
+  onPlay: (action: BigTwoAction) => Promise<void>;
+  onSetBotLevel: (level: BotLevel) => Promise<void>;
+});
 
 export function V2RoomView(props: Props) {
   const voice = useRoomVoice(props.sdk);
   return (
     <SpeakingUsers.Provider value={voice.speakers}>
-      <RoomContent {...props} />
+      <RoomContent key={props.userId + props.room.selectedGame.gameId} {...props} />
     </SpeakingUsers.Provider>
   );
 }
 
 function RoomContent({
+  mahjong,
+  mahjongClient,
+  games, onChangeGame,
   sdk,
   room,
   userId,
@@ -53,6 +75,15 @@ function RoomContent({
   onTransferHost,
 }: Props) {
   const t = useMessages();
+  const title = gameName(room.selectedGame,t);
+  const hk = t === zhHK;
+  const [dialog,setDialog] = useState<"game"|"settings"|"rules"|"personal"|null>(null);
+  const [botLevel,setBotLevelDraft] = useState<BotLevel>("easy");
+  const drawKey = "v2.mahjong.draw." + userId;
+  const [autoDraw, setAutoDraw] = useState(() => {
+    try { return !mahjong || localStorage.getItem(drawKey) !== "manual"; }
+    catch { return true; }
+  });
   const [bySuit, setBySuit] = useState(false);
   const [transferTarget, setTransferTarget] = useState("");
   const currentMember = room.members.find((member) => member.userId === userId);
@@ -125,13 +156,13 @@ function RoomContent({
     <section className={room.game ? styles.liveRoom : styles.roomView} aria-label={t.room(room.name)}>
       <header className={styles.roomHeading}>
         {room.game ? (
-          <div className={styles.gameHeading}>
-            <div><strong>{t.game.toUpperCase()}</strong><span>{room.name}</span> · {t.round(room.game.round)}</div>
+          <div className={styles.gameHeading} data-mahjong={mahjong}>
+            <div><strong>{mahjong ? title : t.game.toUpperCase()}</strong><span>{room.name}</span> · {t.round(mahjong ? room.game.handNumber : room.game.round)}</div>
           </div>
         ) : (
           <div className={styles.roomIdentity}>
             <h2>{room.name}</h2>
-            <span className={styles.gameTag}>{room.selectedGame.gameId === "big-two" ? t.game : room.selectedGame.displayName}</span>
+            <span className={styles.gameTag}>{room.selectedGame.gameId === "big-two" ? t.game : title}</span>
           </div>
         )}
         <div className={styles.roomHeaderActions}>
@@ -143,38 +174,34 @@ function RoomContent({
           >
             {t.leave}
           </button>
-          <details className={styles.moreMenu}>
-            <summary>{t.more}</summary>
-            <div className={styles.morePanel}>
+          <button type="button" className={styles.secondaryButton + " " + styles.settingsTrigger} onClick={()=>setDialog("personal")}>{t.settings}</button>
+        </div>
+      </header>
+      {dialog === "personal" && <Modal title={t.settings} close={()=>setDialog(null)}>
+        <div className={styles.personalSettings}>
+              <h3>{hk?"個人設定":"Personal preferences"}</h3>
+              <h4>{hk?"通用":"General"}</h4>
               <label className={styles.sharing}>
                 <input type="checkbox" checked={room.spectatorSharing ?? false} disabled={isBusy}
                   onChange={event => void onSetSpectatorSharing(event.target.checked)} />
                 {t.sharing}
               </label>
+              <label className={styles.fieldLabel}>
+                {t.language}
+                <LanguageSelect />
+              </label>
               {room.game && spectators}
               <AudioControls />
+              {mahjong && <section><h4>{hk?"遊戲專屬設定":"Game-specific preferences"}: {t.mahjong}</h4>
+                <RadioGroup title={t.autoDraw} value={autoDraw} options={[[true,hk?"自動":"Automatic"],[false,hk?"手動":"Manual"]]} onChange={auto=>{
+                  setAutoDraw(auto); try {localStorage.setItem(drawKey,auto?"auto":"manual");} catch { /* Session only. */ }
+                }}/>
+              </section>}
               <dl className={styles.roomDetails}>
                 <div><dt>{t.host}</dt><dd>{hostName}</dd></div>
                 <div><dt>{t.players}</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
                 <div><dt>{t.status}</dt><dd>{room.status === "WAITING" ? t.waiting : t.playing}</dd></div>
               </dl>
-              <label className={styles.fieldLabel}>
-                {t.language}
-                <LanguageSelect />
-              </label>
-              <label className={styles.fieldLabel}>
-                {t.difficulty}
-                <select value={isBotLevel(room.preGameConfiguration.botLevel) ? room.preGameConfiguration.botLevel : "easy"}
-                  disabled={isBusy || !isHost || room.status !== "WAITING"}
-                  onChange={event => {
-                    const level = event.target.value;
-                    if (isBotLevel(level)) void onSetBotLevel(level);
-                  }}>
-                  {BOT_LEVELS.map(level => (
-                    <option key={level} value={level}>{t.levels[level]}</option>
-                  ))}
-                </select>
-              </label>
               {isHost && otherMembers.length > 0 && (
                 <div className={styles.hostControls}>
                   <label className={styles.fieldLabel} htmlFor="v2-host-target">
@@ -206,12 +233,27 @@ function RoomContent({
               {isHost && otherMembers.length === 0 && (
                 <p className={styles.menuNote}>{t.hostNote}</p>
               )}
-            </div>
-          </details>
         </div>
-      </header>
+      </Modal>}
+      {dialog === "game" && <GameSelector games={games ?? [room.selectedGame]} selected={room.selectedGame.gameId}
+        choose={id=>{if(id!==room.selectedGame.gameId) void onChangeGame?.(id);}} close={()=>setDialog(null)}/>}
+      {dialog === "rules" && <RulesDialog mahjong={!!mahjong} close={()=>setDialog(null)}/>}
+      {dialog === "settings" && <Modal title={hk?"房間設定":"Room settings"} close={()=>setDialog(null)}>
+        {mahjong ? <MahjongSettings config={room.preGameConfiguration}
+          disabled={!isHost || room.status !== "WAITING" || isBusy} save={value=>mahjongClient.updatePreGameConfig(room.roomId,value)}
+          cancel={()=>setDialog(null)}/> : <form onSubmit={async event=>{
+            event.preventDefault(); if(!isHost || isBusy || room.status!=="WAITING") return;
+            await onSetBotLevel(botLevel); setDialog(null);
+          }}>
+          <RadioGroup title={t.difficulty} value={botLevel} options={BOT_LEVELS.map(level=>[level,t.levels[level]] as const)}
+            onChange={setBotLevelDraft} disabled={!isHost || isBusy || room.status!=="WAITING"}/>
+          <div className={styles.modalActions}><button type="button" className={styles.secondaryButton} onClick={()=>setDialog(null)}>{hk?"取消":"Cancel"}</button>
+            {isHost && room.status==="WAITING" && <button className={styles.primaryButton} disabled={isBusy}>{hk?"儲存設定":"Save settings"}</button>}</div>
+        </form>}
+      </Modal>}
 
-      {room.game ? (
+      {mahjong && room.game ? <MahjongTable autoDraw={autoDraw} room={{...room,game:room.game}} userId={userId} busy={isBusy}
+        send={mahjongClient.mahjong} /> : !mahjong && room.game ? (
         <BigTwoViewport sdk={sdk}>
           <V2BigTwo key={[room.game.runtimeId, room.game.round, userId, currentMember?.role, room.game.hand.length].join(":")}
             room={room} game={room.game}
@@ -221,8 +263,17 @@ function RoomContent({
       ) : (
         <div className={styles.roomWorkspace}>
           <div className={styles.tableArea}>
-            {room.selectedGame.gameId === "big-two" ? (
+            <div className={styles.roomMode}>
+              <div className={styles.modeRow}><span>{hk?"遊戲模式":"Game Mode"}:</span>
+              <button type="button" className={styles.secondaryButton} disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
+                onClick={()=>setDialog("game")}>{title}</button>
+              <button type="button" className={styles.secondaryButton + " " + styles.rulesButton} aria-label={hk?"遊戲規則":"Game rules"} onClick={()=>setDialog("rules")}>?</button></div>
+              <button type="button" className={styles.secondaryButton} onClick={()=>{setBotLevelDraft(isBotLevel(room.preGameConfiguration.botLevel)?room.preGameConfiguration.botLevel:"easy");setDialog("settings");}}>
+                {hk?"房間設定":"Room settings"}</button>
+            </div>
+            {mahjong || room.selectedGame.gameId === "big-two" ? (
               <V2RoomPreview
+                title={mahjong ? title : undefined}
                 room={room}
                 currentUserId={userId}
                 currentSeatActions={currentSeatActions}
@@ -240,11 +291,6 @@ function RoomContent({
           <aside className={styles.roomSidePanel}>
             {spectators}
 
-            <div className={room.canStart ? styles.eligibilityReady : styles.eligibilityWaiting} role="status">
-              {room.startsAt ? (
-                <>{t.starting} <Countdown key={room.serverTime} deadline={room.startsAt} serverTime={room.serverTime} /></>
-              ) : t.waitingReady}
-            </div>
             {!currentMember && (
               <p className={styles.mutedText}>{t.missingMember}</p>
             )}

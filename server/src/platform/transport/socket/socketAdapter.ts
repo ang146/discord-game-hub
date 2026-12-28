@@ -1,3 +1,4 @@
+import { MAHJONG_ACTION, MAHJONG_GAME_ID, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { V2_SNAPSHOT_EVENT } from "../../../../../shared/platform/v2SocketEvents";
 import { BIG_TWO_GAME_ID, type BigTwoSnapshot } from "../../../../../shared/games/big-two/v2BigTwo";
 import type { PlayerPresenceManager } from "../../application/playerPresenceManager";
@@ -12,10 +13,10 @@ import {
   type TransportFailure,
   type TransportResponse,
   type V2EventResponseData,
-  type V2SocketEventName,
 } from "./contracts";
 import {
   parseBigTwoRequest,
+  parseMahjongRequest,
   parseChangeSelectedGameRequest,
   parseCreateRoomRequest,
   parseJoinRoomRequest,
@@ -30,7 +31,7 @@ import {
 } from "./validation";
 
 export type PlatformApplicationPort = Pick<
-  PlatformApplication<BigTwoSnapshot>,
+  PlatformApplication<BigTwoSnapshot | MahjongSnapshot>,
   | "sync"
   | "subscribe"
   | "gameAction"
@@ -54,6 +55,7 @@ export type V2SocketAdapterLogger = Readonly<{
 
 export type V2SocketAdapterOptions = Readonly<{
   resolveTrustedContext: TrustedSocketContextResolver;
+  enableMahjong?: boolean;
   presence?: PlayerPresenceManager;
   logger?: V2SocketAdapterLogger;
 }>;
@@ -95,6 +97,12 @@ export function registerV2SocketHandlers(
     (request, context) => application.setSpectatorSharing({
       ...request, guildId: context.guildId, userId: context.userId,
     }));
+  if (options.enableMahjong) {
+    registerCommand(socket, MAHJONG_ACTION, parseMahjongRequest, options,
+      ({ roomId, ...request }, { guildId, userId }) => application.gameAction({
+        guildId, userId, roomId, gameId: MAHJONG_GAME_ID, request,
+      }));
+  }
   registerCommand(socket, V2_SOCKET_EVENTS.BIG_TWO, parseBigTwoRequest, options,
     (request, context) => application.gameAction({
       guildId: context.guildId, userId: context.userId, roomId: request.roomId,
@@ -248,7 +256,7 @@ export function registerV2SocketHandlers(
   );
 }
 
-function registerCommand<TRequest, TEvent extends V2SocketEventName>(
+function registerCommand<TRequest, TEvent extends keyof V2EventResponseData>(
   socket: Socket,
   event: TEvent,
   parseRequest: RequestParser<TRequest>,
@@ -307,7 +315,7 @@ function assertTrustedContext(
 }
 
 function mapError(
-  event: V2SocketEventName,
+  event: keyof V2EventResponseData,
   socket: Socket,
   error: unknown,
   logger: V2SocketAdapterLogger,

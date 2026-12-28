@@ -9,6 +9,7 @@ import {
   type RoomMember,
 } from "../domain";
 import { PlatformApplicationError } from "./errors";
+import type { SpectatorSharingStore } from "./spectatorSharingStore";
 import {
   cloneJsonObject,
   toLobbySnapshot,
@@ -65,6 +66,8 @@ export type GameRoom = Pick<Room,
 
 export type GameRegistration<View> = Readonly<{
   definition: GameDefinition;
+  requiresConfiguration?: boolean;
+  defaultConfiguration?: JsonObject;
   configurationError?: (configuration: JsonObject) => string | undefined;
   create?: (room: GameRoom) => GameRuntime<View>;
 }>;
@@ -72,7 +75,7 @@ export type GameRegistration<View> = Readonly<{
 export class PlatformApplication<View = unknown> {
   private readonly lobbiesByGuildId = new Map<string, Lobby<View>>();
   private readonly gamesById = new Map<string, GameRegistration<View>>();
-  private readonly sharingUsers = new Set<string>();
+  private sharingUsers: Set<string>;
 
   private readonly timers = new Map<Room<View>, ReturnType<typeof setTimeout>>();
   private readonly listeners = new Set<(guildId: string) => void>();
@@ -101,7 +104,7 @@ export class PlatformApplication<View = unknown> {
   sync({ guildId, userId }: { guildId: string; userId: string }) {
     const lobby = this.lobbiesByGuildId.get(guildId);
     const room = lobby && this.findMemberRoom(lobby, userId);
-    return { lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers) : null };
+    return { games: [...this.gamesById.values()].map(game => game.definition), lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers) : null };
   }
 
   setSpectatorSharing(command: RoomMemberCommand & { enabled: boolean }): RoomSnapshot<View> {
@@ -111,8 +114,17 @@ export class PlatformApplication<View = unknown> {
     if (typeof enabled !== "boolean" || room.isDisconnected(userId)) {
       throw new PlatformApplicationError("INVALID_OPERATION", "Cannot update sharing preference");
     }
-    if (enabled) this.sharingUsers.add(userId);
-    else this.sharingUsers.delete(userId);
+    if (this.sharingUsers.has(userId) !== enabled) {
+      const next = new Set(this.sharingUsers);
+      if (enabled) next.add(userId);
+      else next.delete(userId);
+      try {
+        this.sharingStore?.save(next);
+      } catch {
+        throw new PlatformApplicationError("INVALID_OPERATION", "Unable to save sharing preference");
+      }
+      this.sharingUsers = next;
+    }
     // An account may have active sessions in more than one guild.
     for (const [id, lobby] of this.lobbiesByGuildId) {
       if (!this.findMemberRoom(lobby, userId)) continue;
@@ -178,7 +190,9 @@ export class PlatformApplication<View = unknown> {
   constructor(
     games: readonly GameRegistration<View>[],
     private readonly defaultGameId: string = games[0]?.definition.gameId,
+    private readonly sharingStore?: SpectatorSharingStore,
   ) {
+    this.sharingUsers = new Set(sharingStore?.load() ?? []);
     for (const registration of games) {
       const game = registration.definition;
       assertValidGameDefinition(game);
@@ -207,13 +221,15 @@ export class PlatformApplication<View = unknown> {
       );
     }
 
-    const selectedGame = this.resolveGame(command.gameId ?? this.defaultGameId).definition;
+    const registration = this.resolveGame(command.gameId ?? this.defaultGameId);
+    const selectedGame = registration.definition;
     const room = lobby.createRoom({
       roomId: command.roomId,
       name: command.roomName,
       creator: toMemberIdentity(command),
       selectedGame,
     });
+    if (registration.defaultConfiguration) room.updatePreGameConfiguration(command.userId, cloneJsonObject(registration.defaultConfiguration));
     return this.changed(command.guildId, room, command.userId);
   }
 
@@ -310,6 +326,10 @@ export class PlatformApplication<View = unknown> {
     if (this.requireMember(room, command.userId).role !== "SEATED_PLAYER" || room.activeGame) {
       throw new PlatformApplicationError("INVALID_OPERATION", "Only seated players may ready before start");
     }
+    if (command.ready && this.resolveGame(room.selectedGame.gameId).requiresConfiguration &&
+        !Object.keys(room.preGameConfiguration).length) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Game settings required before ready");
+    }
     room.setReady(command.userId, command.ready);
     return this.changed(command.guildId, room, command.userId);
   }
@@ -327,9 +347,9 @@ export class PlatformApplication<View = unknown> {
     const room = this.requireRoom(command.guildId, command.roomId);
     this.requireHost(room, command.userId);
     if (room.activeGame) throw new PlatformApplicationError("INVALID_OPERATION", "Game in progress");
-    const game = this.resolveGame(command.gameId).definition;
-
-    room.selectGame(command.userId, game);
+    const registration = this.resolveGame(command.gameId);
+    room.selectGame(command.userId, registration.definition);
+    if (registration.defaultConfiguration) room.updatePreGameConfiguration(command.userId, cloneJsonObject(registration.defaultConfiguration));
     return this.changed(command.guildId, room, command.userId);
   }
 

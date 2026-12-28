@@ -2,19 +2,12 @@
 
 This is the outstanding product and development backlog, not a changelog. Deferred ideas are not automatically approved requirements and do not override [ARCHITECTURE-V2.md](ARCHITECTURE-V2.md). Remove entries once accepted or confidently verified; record verified behavior in the relevant game guide or [CURRENT-STATE.md](CURRENT-STATE.md).
 
-## Current Big Two closeout
-
-### Enhanced global egg feedback (unmerged)
-- Retest the existing `fix/qwen-egg-feedback` branch: 300ms cooldown, pan-free fried egg PNG, existing sender/third-party avatar animation, and victim screen splat at approximately 30% opacity.
-- Rebuild and preview hashed assets before real Discord acceptance; do not merge until accepted.
-
-## Mahjong Engine Integration
-- Build the Hong Kong Mahjong game on the dedicated `mahjong-dev` integration branch.
-- Follow the twelve-task plan in that branch's `docs/games/MAHJONG.md`; do not merge an incomplete game into dev.
-- Scoring is next, followed by flower, kong/rob-kong, passed-win and match settlement rules, Bot, runtime, realtime privacy, UI, settings and acceptance.
-- Await confirmation of the pretrained Bot weights license before importing weights; independent Mahjong work continues.
-- **Release Criteria**: Finalize release only after both Big Two and Mahjong games are accepted.
-
+## Mahjong closeout
+- Native Discord acceptance of packet dealing, round-robin opening flower replacement, and competing claim priority remains optional after automated coverage; the physical deal is implemented.
+- Confirm final standings and the unanimous Skip / fifteen-second return at the end of the configured circles in native Discord. Choose the replacement victory sound.
+- During deployment, package or provision the pinned Mahjong Bot dependency with its MIT notice, record any model-author clarification, and validate Pi performance.
+- Follow the milestone guide in [games/MAHJONG.md](games/MAHJONG.md). Merge the completed Mahjong game and Bot integration into dev only at the agreed acceptance milestone.
+- Finalize release only after both Big Two and Mahjong are accepted.
 ## Deployment & Infrastructure Strategy
 - **Environment Separation**: Create distinct Discord dev/prod applications with a stable development URL and separate environment variables.
 - **Stability Controls**: Pin supported Node LTS versions; implement CI/CD pipelines via GitHub Actions for staging and production.

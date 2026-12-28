@@ -1,3 +1,5 @@
+import { MAHJONG_ACTION, type MahjongRequest, type MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
+import type { BigTwoSnapshot } from "../../../shared/games/big-two/v2BigTwo";
 import type { BigTwoRequest } from "../../../shared/games/big-two/v2BigTwo";
 import type {
   V2CreateRoomRequest,
@@ -13,11 +15,11 @@ import { V2_SOCKET_EVENTS, V2_SNAPSHOT_EVENT } from "../../../shared/platform/v2
 
 export { V2_SOCKET_EVENTS as V2_CLIENT_EVENTS };
 
-export type V2Snapshot = { lobby: V2LobbySnapshot; room: V2RoomSnapshot | null };
+export type V2Snapshot<View = BigTwoSnapshot> = { games?: readonly import("./types").V2GameDefinitionSnapshot[]; lobby: V2LobbySnapshot; room: V2RoomSnapshot<View> | null };
 
-export interface V2SocketLike {
-  on(event: typeof V2_SNAPSHOT_EVENT, listener: (snapshot: V2Snapshot) => void): unknown;
-  off(event: typeof V2_SNAPSHOT_EVENT, listener: (snapshot: V2Snapshot) => void): unknown;
+export interface V2SocketLike<View = BigTwoSnapshot> {
+  on(event: typeof V2_SNAPSHOT_EVENT, listener: (snapshot: V2Snapshot<View>) => void): unknown;
+  off(event: typeof V2_SNAPSHOT_EVENT, listener: (snapshot: V2Snapshot<View>) => void): unknown;
   readonly connected: boolean;
   on(event: "connect" | "disconnect", listener: () => void): unknown;
   off(event: "connect" | "disconnect", listener: () => void): unknown;
@@ -48,30 +50,30 @@ export class V2ClientError extends Error {
   }
 }
 
-export interface V2SocketClient {
+export interface V2SocketClient<View = BigTwoSnapshot> {
   getConnectionState(): V2ConnectionState;
   subscribeConnectionState(
     listener: (state: V2ConnectionState) => void,
   ): () => void;
   retryConnection(): void;
-  subscribe(listener: (snapshot: V2Snapshot) => void): () => void;
-  sync(): Promise<V2Snapshot>;
-  bigTwo(payload: BigTwoRequest): Promise<V2RoomSnapshot>;
+  subscribe(listener: (snapshot: V2Snapshot<View>) => void): () => void;
+  sync(): Promise<V2Snapshot<View>>;
+  bigTwo(payload: BigTwoRequest): Promise<V2RoomSnapshot<View>>;
   listRooms(): Promise<V2LobbySnapshot>;
-  getRoom(roomId: string): Promise<V2RoomSnapshot>;
-  createRoom(request: V2CreateRoomRequest): Promise<V2RoomSnapshot>;
-  joinRoom(roomId: string, preference: V2JoinPreference): Promise<V2RoomSnapshot>;
-  leaveRoom(roomId: string): Promise<V2LeaveRoomResult>;
-  takeSeat(roomId: string, seatNumber?: number): Promise<V2RoomSnapshot>;
-  becomeSpectator(roomId: string): Promise<V2RoomSnapshot>;
-  setReady(roomId: string, ready: boolean): Promise<V2RoomSnapshot>;
-  setSpectatorSharing(roomId: string, enabled: boolean): Promise<V2RoomSnapshot>;
-  transferHost(roomId: string, newHostUserId: string): Promise<V2RoomSnapshot>;
-  changeSelectedGame(roomId: string, gameId: string): Promise<V2RoomSnapshot>;
+  getRoom(roomId: string): Promise<V2RoomSnapshot<View>>;
+  createRoom(request: V2CreateRoomRequest): Promise<V2RoomSnapshot<View>>;
+  joinRoom(roomId: string, preference: V2JoinPreference): Promise<V2RoomSnapshot<View>>;
+  leaveRoom(roomId: string): Promise<V2LeaveRoomResult<View>>;
+  takeSeat(roomId: string, seatNumber?: number): Promise<V2RoomSnapshot<View>>;
+  becomeSpectator(roomId: string): Promise<V2RoomSnapshot<View>>;
+  setReady(roomId: string, ready: boolean): Promise<V2RoomSnapshot<View>>;
+  setSpectatorSharing(roomId: string, enabled: boolean): Promise<V2RoomSnapshot<View>>;
+  transferHost(roomId: string, newHostUserId: string): Promise<V2RoomSnapshot<View>>;
+  changeSelectedGame(roomId: string, gameId: string): Promise<V2RoomSnapshot<View>>;
   updatePreGameConfig(
     roomId: string,
     configuration: Readonly<Record<string, V2JsonValue>>,
-  ): Promise<V2RoomSnapshot>;
+  ): Promise<V2RoomSnapshot<View>>;
 }
 
 const ACK_TIMEOUT_MS = 10_000;
@@ -89,9 +91,17 @@ const TRANSPORT_ERROR_CODES = new Set<V2TransportErrorCode>([
   "INTERNAL_ERROR",
 ]);
 
-export function createV2SocketClient(
-  socket: V2SocketLike,
-): V2SocketClient {
+export function createMahjongSocketClient(socket: V2SocketLike<MahjongSnapshot>) {
+  return {
+    ...createV2SocketClient<MahjongSnapshot>(socket),
+    mahjong: (payload: MahjongRequest) =>
+      request<V2RoomSnapshot<MahjongSnapshot>>(socket, MAHJONG_ACTION, payload, "Could not play Mahjong"),
+  };
+}
+
+export function createV2SocketClient<View = BigTwoSnapshot>(
+  socket: V2SocketLike<View>,
+): V2SocketClient<View> {
   let connectionState: V2ConnectionState = socket.connected ? "READY" : "CONNECTING";
   let hasConnected = socket.connected;
   let isListening = false;
@@ -221,7 +231,7 @@ export function createV2SocketClient(
 }
 
 function request<T>(
-  socket: V2SocketLike,
+  socket: Pick<V2SocketLike, "connected" | "emit">,
   event: string,
   payload: unknown,
   fallbackMessage: string,

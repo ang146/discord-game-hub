@@ -626,6 +626,7 @@
   transform: rotateX(9deg);
 }
 
+.tableIconAnchor { position: relative; display: grid; place-items: center; }
 .tableSuit {
   color: rgba(235, 216, 174, 0.72);
   font-size: 24px;
@@ -710,10 +711,28 @@
   animation: toss 460ms linear forwards;
 }
 .egg::after {
-  content: "🍳";
+  content: "";
   position: absolute;
   inset: 0;
+  background: url('./assets/fried-egg.png') center/contain no-repeat;
   animation: splat 380ms 460ms ease-out both;
+}
+.eggTarget {
+  left: 50vw;
+  top: 50vh;
+  font-size: clamp(80px, 20vh, 200px);
+}
+.eggTarget::before {
+  animation: tossTarget 360ms linear forwards;
+}
+.eggTarget::after {
+  animation: splatTarget 650ms 360ms ease-out both;
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: min(70vw, 65vh);
+  height: min(50vw, 45vh);
+  translate: -50% -50%;
 }
 @keyframes toss {
   from { transform: translate(var(--dx), var(--dy)); }
@@ -726,9 +745,20 @@
   30% { transform: scale(1.6); opacity: 1; }
   to { transform: scale(1.2) translateY(30%); opacity: 0; }
 }
+@keyframes tossTarget {
+  from { transform: translate(var(--dx), var(--dy)) scale(0.5); opacity: 0.30; }
+  to { transform: translate(0, 0) scale(1); opacity: 0; }
+}
+@keyframes splatTarget {
+  from { transform: scale(0.4); opacity: 0; }
+  25%, 65% { transform: scale(1.1); opacity: 0.30; }
+  to { transform: scale(1.15); opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .egg::before { display: none; }
   .egg::after { animation-delay: 0s; }
+  .eggTarget::before { display: none; }
+  .eggTarget::after { animation-delay: 0s; }
 }
 
 .avatarCircle,
@@ -910,9 +940,14 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   pointer-events: none;
 }
 
+@media (height < 365px) {
+  .liveRoom .roomHeading:has(.gameHeading[data-mahjong="true"]) { top: 0; }
+  .gameHeading[data-mahjong="true"] { line-height: 1.1; }
+}
+
 .liveRoom .roomHeaderActions { pointer-events: auto; gap: 0.7vw; }
 .liveRoom .roomHeaderActions .dangerButton,
-.liveRoom .moreMenu summary {
+.liveRoom .settingsTrigger {
   font: 600 clamp(11px, 1vw, 17px) "Segoe UI", system-ui, sans-serif;
   background: #222e3c;
   color: #deebff;
@@ -922,7 +957,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 }
 
 .liveRoom .dangerButton:hover { background: #6f383d; }
-.liveRoom .moreMenu summary:hover { background: #35485d; }
+.liveRoom .settingsTrigger:hover { background: #35485d; }
 .liveRoom .morePanel { background: #182534; }
 
 .gameHeading {
@@ -944,6 +979,8 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   font-size: 1.65em;
   border-radius: 28%;
 }
+
+.gameHeading[data-mahjong="true"]::before { content: "發"; }
 
 .gameHeading strong { display: block; color: white; font-size: 1.45em; }
 .gameHeading span {
@@ -1104,7 +1141,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   }
 
   .roomHeaderActions .dangerButton,
-  .moreMenu summary {
+  .settingsTrigger {
     min-height: 32px;
     padding: 0 8px;
     font-size: 9px;
@@ -1149,4 +1186,75 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   .avatarCircle { grid-row: span 2; width: 26px; height: 26px; }
   .seatActions { grid-column: span 2; margin-top: 1px; }
   .seatActions .primaryButton, .seatActions .secondaryButton { padding: 0 5px; }
+}
+
+.tableArea { flex-direction: column; align-items: stretch; justify-content: flex-start; }
+.roomMode { display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:10px; flex-shrink:0; font-size:13px; }
+.roomMode button { min-height:32px; }
+.roomMode + .previewSection { flex:1; height:auto; }
+.modal { position:fixed; width:min(520px,90vw); max-height:86vh; overflow:auto; margin:auto; padding:20px; border:1px solid rgba(220,196,151,.28); border-radius:14px; color:#f0dfbc; background:#172017; box-shadow:0 14px 50px #0008; }
+.modal::backdrop { background:#0009; }
+.modal header {display:flex; justify-content:space-between; gap:12px; align-items:center; margin-bottom:12px}
+.modal h2 {font-size:20px}
+.modal h3 {font-size:16px; margin:12px 0;}
+.modal p {line-height:1.5;margin:10px 0}
+.gameOptions {display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.gameOption {border:1px solid #b1c39a; background:#2c4130;color:inherit;border-radius:12px;padding:14px;font:inherit;opacity:.5;cursor:pointer}
+.gameOption[aria-pressed=true] {opacity:1}
+.radioGroup {border:0; padding:6px 0 10px; min-width:0; margin:0}
+.radioGroup legend {font-size:13px;font-weight:600}
+.radioGroup > div {display:flex; flex-wrap:wrap; gap:8px}
+.radioGroup label {display:flex;align-items:center;gap:4px;background:#2b3b2d;padding:8px 10px;border-radius:8px;opacity:.5;cursor:pointer}
+.radioGroup label[data-selected=true] {opacity:1;outline:1px solid #73976d}
+.radioGroup input {accent-color:#76c79a}
+.modalActions {display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
+.ruleRows > div {display:grid;grid-template-columns:32px 1fr;gap:12px; padding:6px 0; border-top:1px solid #85946f44}
+.ruleRows dt {font-weight:600}
+.morePanel h3,.morePanel h4 {margin:10px 0;font-size:14px}
+@media (orientation:landscape) and (max-height:580px) {.roomMode{gap:5px;padding:4px}.roomMode button{min-height:25px;padding:0 6px}.modal{padding:10px}}
+
+
+.personalSettings { display:grid; gap:12px; }
+.personalSettings h3,.personalSettings h4 { margin:0; font-size:15px; }
+.personalSettings > label { margin:0; }
+
+
+.modeRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.roomMode .rulesButton { width:30px; height:30px; min-height:30px; padding:0; flex-shrink:0; border-radius:50%; }
+@media (orientation:landscape) and (max-height:580px) {
+  .modeRow { gap:5px; }
+  .roomMode .rulesButton { width:25px; height:25px; min-height:25px; padding:0; }
+}
+
+.roomStartCountdown {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  width: max-content;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  pointer-events: none;
+  color: #fff5d5;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: clamp(1.35rem, 5vh, 3.5rem);
+  text-shadow: 0 2px 6px #132b18;
+}
+
+.roomStartCountdown span {
+  padding: .18em .52em;
+  border-radius: .4em;
+  background: #142d1bed;
+  animation: room-countdown-fade 1s ease-in both;
+}
+
+@keyframes room-countdown-fade {
+  0%, 56% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roomStartCountdown span { animation: none; }
 }

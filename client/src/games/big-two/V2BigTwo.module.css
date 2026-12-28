@@ -89,8 +89,8 @@
 .left .backs, .right .backs { top: 49%; transform: translateY(-50%); flex-direction: column; }
 .left .backs { right: 95.3%; }
 .right .backs { left: 95.3%; }
-.left i, .right i { width: 19vh; aspect-ratio: 1.43; }
-.left i + i, .right i + i { margin: -10vh 0 0; }
+.left .backs i, .right .backs i { width: 19vh; aspect-ratio: 1.43; }
+.left .backs i + i, .right .backs i + i { margin: -10vh 0 0; }
 
 .player {
   position: absolute;
@@ -113,6 +113,7 @@
 .left .player { top: 21%; left: 5.7%; }
 .bottom .player { top: 71.2%; left: 9.3%; }
 
+.player:has([data-confetti]) { z-index: 4; }
 .player[aria-current="true"] {
   background: #25443c;
   border-color: var(--mint);
@@ -368,17 +369,17 @@
 .guidance, .rotate { display: none; }
 
 /* Hide only the playing surface. React keeps the same hand, timers and session. */
-@media (width < 480px), (height < 280px), (aspect-ratio < 4/3) {
+@media (width < 480px), (height < 280px), (aspect-ratio < 1/1) {
   .desktop .surface { display: none; }
   .desktop .guidance { display: flex; }
 }
 
-@media (width < 480px), (height < 280px), (orientation: portrait) {
+@media (width < 480px), (height < 280px), (aspect-ratio < 1/1) {
   .mobile .surface { display: none; }
   .mobile .guidance { display: flex; }
 }
 
-@media (orientation: portrait) {
+@media (aspect-ratio < 1/1) {
   .mobile .rotate { display: block; }
   .mobile .expand { display: none; }
 }

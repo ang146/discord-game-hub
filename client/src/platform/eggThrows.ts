@@ -1,5 +1,5 @@
-import { createContext, useEffect, useState } from "react";
-import { V2_EGG, V2_LOBBY_PEOPLE, type EggThrow, type LobbyPerson } from "../../../shared/platform/v2SocketEvents";
+import { createContext, useEffect, useRef, useState } from "react";
+import { V2_EGG, V2_EGG_COOLDOWN_MS, V2_LOBBY_PEOPLE, type EggThrow, type LobbyPerson } from "../../../shared/platform/v2SocketEvents";
 import { getSocket } from "../shared/lib/socket";
 import type { V2RoomSnapshot } from "./types";
 import styles from "./V2Platform.module.css";
@@ -9,7 +9,7 @@ export const EggTargets = createContext<{
   send: (id: string) => void;
 } | null>(null);
 
-function center(id: string) {
+function center(id: string): [number, number] | undefined {
   for (const el of document.querySelectorAll<HTMLElement>("[data-avatar]")) {
     if (el.dataset.avatar !== id) continue;
     const rect = el.getBoundingClientRect();
@@ -17,21 +17,37 @@ function center(id: string) {
   }
 }
 
-export function useEggThrows(userId: string, room: V2RoomSnapshot | null, ready: boolean, cue: (name: "egg") => void) {
+export function eggOrigin(senderUserId: string, room: V2RoomSnapshot<unknown> | null, width: number, height: number,
+  avatarCenter: (id: string) => [number, number] | undefined): [number, number] {
+  if (room?.members.some(member => member.userId === senderUserId && member.role === "SPECTATOR")) {
+    return [width, 0];
+  }
+  return avatarCenter(senderUserId) ?? [width / 2, height];
+}
+
+export function useEggThrows(userId: string, room: V2RoomSnapshot<unknown> | null, ready: boolean, cue: (name: "egg") => void) {
   const [people, setPeople] = useState<LobbyPerson[]>([]);
   const roomId = room?.roomId ?? null;
+  const roomRef = useRef(room);
+  useEffect(() => { roomRef.current = room; }, [room]);
+  const lastSendRef = useRef(-Infinity);
   useEffect(() => {
     if (!ready) return;
     const socket = getSocket();
     const effects = new Set<HTMLDivElement>();
     function show(event: EggThrow) {
       if (event.roomId !== roomId) return;
-      const target = center(event.targetUserId);
-      if (!target) return;
+      let target: [number, number] | undefined;
+      if (event.targetUserId === userId) {
+        target = [innerWidth / 2, innerHeight / 2];
+      } else {
+        target = center(event.targetUserId);
+        if (!target) return;
+      }
       const [x, y] = target;
-      const [fromX, fromY] = center(event.senderUserId) ?? [innerWidth / 2, innerHeight];
+      const [fromX, fromY] = eggOrigin(event.senderUserId, roomRef.current, innerWidth, innerHeight, center);
       const egg = document.createElement("div");
-      egg.className = styles.egg;
+      egg.className = event.targetUserId === userId ? `${styles.egg} ${styles.eggTarget}` : styles.egg;
       egg.setAttribute("aria-hidden", "true");
       egg.style.left = x + "px";
       egg.style.top = y + "px";
@@ -59,7 +75,7 @@ export function useEggThrows(userId: string, room: V2RoomSnapshot | null, ready:
       for (const egg of effects) egg.remove();
       setPeople([]);
     };
-  }, [ready, roomId, cue]);
+  }, [ready, roomId, cue, userId]);
 
   return {
     people,
@@ -68,7 +84,11 @@ export function useEggThrows(userId: string, room: V2RoomSnapshot | null, ready:
       : people.some(p => p.userId === id)),
     send(targetUserId: string) {
       const socket = getSocket();
-      if (socket.connected) socket.volatile.emit(V2_EGG, { roomId, targetUserId });
+      if (!socket.connected) return;
+      const now = performance.now();
+      if (now - lastSendRef.current < V2_EGG_COOLDOWN_MS) return;
+      lastSendRef.current = now;
+      socket.volatile.emit(V2_EGG, { roomId, targetUserId });
     },
   };
 }

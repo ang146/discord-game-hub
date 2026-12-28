@@ -10,6 +10,7 @@ import { useMessages } from "../shared/i18n/locale";
 import { createDefaultV2SocketClient } from "./defaultClient";
 import type {
   V2CreateRoomRequest,
+  V2GameDefinitionSnapshot,
   V2JoinPreference,
   V2LobbySnapshot,
   V2RoomSnapshot,
@@ -20,11 +21,13 @@ import {
   refreshV2LobbyAfterLeave,
   reduceV2PlatformDataState,
   V2PlatformConnectionLifecycle,
+  type V2GameView,
 } from "./platformState";
 
 export type V2PlatformState = Readonly<{
+  games: readonly V2GameDefinitionSnapshot[];
   lobby: V2LobbySnapshot | null;
-  room: V2RoomSnapshot | null;
+  room: V2RoomSnapshot<V2GameView> | null;
   connectionState: V2ConnectionState;
   isBusy: boolean;
   errorMessage: string | null;
@@ -44,8 +47,8 @@ export type V2PlatformState = Readonly<{
 }>;
 
 export function useV2Platform(
-  client?: V2SocketClient,
-  onLiveUpdate?: (before: V2RoomSnapshot | null, after: V2RoomSnapshot | null) => void,
+  client?: V2SocketClient<V2GameView>,
+  onLiveUpdate?: (before: V2RoomSnapshot<V2GameView> | null, after: V2RoomSnapshot<V2GameView> | null) => void,
 ): V2PlatformState {
   const t = useMessages();
   const [defaultClient] = useState(() => client ?? createDefaultV2SocketClient());
@@ -58,6 +61,7 @@ export function useV2Platform(
     () => activeClient.getConnectionState(),
   );
   const [pending, setPending] = useState(0);
+  const [games,setGames] = useState<readonly V2GameDefinitionSnapshot[]>([]);
   const connectionEpoch = useRef(0);
   const lobbyRefreshInFlight = useRef<Promise<void> | null>(null);
   const revision = useRef(0);
@@ -99,6 +103,7 @@ export function useV2Platform(
     const request = perform(() => activeClient.sync()).then((snapshot) => {
       if (snapshot) {
         synced.current = true;
+        if(snapshot.games) setGames(snapshot.games);
         currentRoomRef.current = snapshot.room;
         dispatch({ type: "sync", ...snapshot });
       }
@@ -112,7 +117,7 @@ export function useV2Platform(
     return trackedRequest;
   }, [activeClient, perform]);
 
-  const loadRoom = useCallback((snapshot: V2RoomSnapshot | undefined) => {
+  const loadRoom = useCallback((snapshot: V2RoomSnapshot<V2GameView> | undefined) => {
     if (!snapshot) return;
     currentRoomRef.current = snapshot;
     dispatch({ type: "room-loaded", snapshot });
@@ -144,7 +149,7 @@ export function useV2Platform(
   }, [activeClient, perform, refreshLobby, state.room]);
 
   const updateRoom = useCallback(
-    async (operation: (roomId: string) => Promise<V2RoomSnapshot>) => {
+    async (operation: (roomId: string) => Promise<V2RoomSnapshot<V2GameView>>) => {
       const currentRoom = state.room;
       if (!currentRoom) return;
       loadRoom(await perform(() => operation(currentRoom.roomId)));
@@ -177,7 +182,7 @@ export function useV2Platform(
 
   async function play(action: BigTwoAction) {
     const game = state.room?.game;
-    if (!game) return;
+    if (!game || !("round" in game)) return;
     const { runtimeId, round, turn } = game;
     await updateRoom(roomId => activeClient.bigTwo({ roomId, runtimeId, round, turn, ...action }));
   }
@@ -185,6 +190,7 @@ export function useV2Platform(
   useEffect(() => {
     const stopSnapshots = activeClient.subscribe(snapshot => {
       revision.current++;
+      if(snapshot.games) setGames(snapshot.games);
       const previous = currentRoomRef.current;
       currentRoomRef.current = snapshot.room;
       dispatch({ type: "sync", ...snapshot });
@@ -234,6 +240,7 @@ export function useV2Platform(
   }, [activeClient, refreshLobby]);
 
   return {
+    games,
     lobby: state.lobby,
     room: state.room,
     connectionState,

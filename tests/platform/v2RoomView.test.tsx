@@ -64,32 +64,31 @@ function createRoom(spectatorUserId?: string): V2RoomSnapshot {
 }
 
 function renderRoom(room: V2RoomSnapshot, userId: string, t = en, sdk?: DiscordSDKMock): string {
-  const view = createElement(V2RoomView, {
+  const common = {
     sdk,
-    room,
     userId,
     isBusy: false,
-    onPlay: vi.fn(async () => undefined),
-    onSetBotLevel: vi.fn(async () => undefined),
     onLeave: vi.fn(async () => undefined),
     onTakeSeat: vi.fn(async () => undefined),
     onBecomeSpectator: vi.fn(async () => undefined),
     onSetReady: vi.fn(async () => undefined),
     onSetSpectatorSharing: vi.fn(async () => undefined),
     onTransferHost: vi.fn(async () => undefined),
-  });
+  };
+  const view = room.selectedGame.gameId === "mahjong"
+    ? createElement(V2RoomView, { ...common, room: { ...room, game: undefined }, mahjong: true,
+        mahjongClient: { mahjong: vi.fn(), updatePreGameConfig: vi.fn() } })
+    : createElement(V2RoomView, { ...common, room, onPlay: vi.fn(), onSetBotLevel: vi.fn() });
   return renderToStaticMarkup(createElement(LocaleContext.Provider,
     { value: { t, preference: "auto", change: vi.fn() } }, view));
 }
 
 describe("V2 Room shell", () => {
-  test("More menu never exposes the speaking diagnostics when a Discord SDK is present", () => {
+  test("Settings shell never exposes the speaking diagnostics when a Discord SDK is present", () => {
     const sdk = new DiscordSDKMock("app", "guild", "vc", null);
     for (const t of [en, zhHK]) {
       const markup = renderRoom(createRoom(), "host", t, sdk);
-      expect(markup).toContain(t.more);
-      expect(markup).toContain(t.language);
-      expect(markup).toContain(t.sharing);
+      expect(markup).toContain(t.settings);
       expect(markup).not.toContain(t.speakingIndicator);
       for (const label of Object.values(t.voice)) expect(markup).not.toContain(label);
     }
@@ -100,21 +99,46 @@ describe("V2 Room shell", () => {
     expect(html).toContain("Friday Table");
     expect(html).toContain("Alice 嘅座位");
     expect(html).toContain("坐 3 號位");
-    expect(html).toContain("旁觀者睇我嘅手牌");
-    expect(html).toContain("電腦難度");
-    expect(html).toContain("5 秒");
+    expect(html).toContain(">設定</button>");
+    expect(html).toContain("房間設定");
+    expect(html).toContain("遊戲規則");
+    expect(html).toMatch(/role="status"[^>]*><span>5<\/span>/);
     expect(html).not.toContain("Take Seat");
   });
 
-  test("the host can select Professional alongside the existing levels with Easy as default", () => {
+  test("renders the Mahjong emoji only for Mahjong rooms", () => {
+    const room = createRoom();
+    for (const t of [en, zhHK]) {
+      expect(renderRoom(room, "host", t)).toContain(">♠</span>");
+      const mahjong = { ...room, selectedGame: { ...room.selectedGame, gameId: "mahjong" } };
+      expect(renderRoom(mahjong, "host", t)).toContain(">🀄</span>");
+    }
+  });
+
+  test("the shared table only displays an active server countdown", () => {
+    for (const t of [en, zhHK]) {
+      const room = createRoom();
+      for (const gameId of ["big-two", "mahjong"]) {
+        const preview = { ...room, selectedGame: { ...room.selectedGame, gameId } };
+        const started = renderRoom({ ...preview, startsAt: 6000, serverTime: 1000 }, "host", t);
+        expect(started).toMatch(/role="status"[^>]*><span>5<\/span>/);
+        expect(started).not.toContain(t.seconds(5));
+        expect(started).toMatch(/class="[^"]*tableIconAnchor[^"]*"><div class="[^"]*roomStartCountdown[^"]*" role="status"><span>5<\/span><\/div><span class="[^"]*tableSuit/);
+        expect(started).not.toContain(t.waitingReady);
+        const cancelled = renderRoom({ ...preview, startsAt: undefined }, "host", t);
+        expect(cancelled).not.toContain(t.seconds(5));
+        expect(cancelled).not.toContain(t.waitingReady);
+      }
+    }
+  });
+
+  test("room settings and game rules live outside personal preferences", () => {
     const markup = renderRoom(createRoom(), "host");
-    const difficulty = markup.split("Bot difficulty")[1].split("</select>")[0];
-    const options = [...difficulty.matchAll(/<option value="([^"]+)"([^>]*)>([^<]+)<\/option>/g)]
-      .map(([, value, attributes, label]) => [value, label, attributes.includes("selected")]);
-    expect(options).toEqual([
-      ["easy", "Easy", true], ["normal", "Normal", false], ["hard", "Hard", false],
-      ["professional", "Professional", false],
-    ]);
+    expect(markup).toContain(">Settings</button>");
+    expect(markup).toContain("Room settings");
+    expect(markup).toContain('aria-label="Game rules"');
+    expect(markup).not.toContain("Bot difficulty");
+    expect(markup).not.toContain("Game-specific preferences");
   });
 
   test("shows seated and spectator avatars and falls back to a name initial", () => {
@@ -160,8 +184,8 @@ describe("V2 Room shell", () => {
     const markup = renderRoom(createRoom(), "host");
 
     expect(markup).toContain(">Leave Room</button>");
-    expect(markup).toContain(">More</summary>");
-    expect(markup).toContain("Transfer Host");
+    expect(markup).toContain(">Settings</button>");
+    expect(markup).not.toContain("Transfer Host"); // only inside the personal Settings dialog
     expect(markup).not.toContain(">Refresh</button>");
     expect(markup).not.toContain("Start Game");
   });
@@ -228,6 +252,7 @@ test("only the active player gets play controls and spectators can choose consen
     expect(other).not.toContain(">Pass</button>");
     const reveal: V2RoomSnapshot = { ...room, game: {
       ...game, phase: "WINNING_PLAY", winner: "Alice", currentTurn: "alice", lastPlayedBy: "Alice",
+      playerCardCounts: game.playerCardCounts.map(row=>({...row,count:row.userId==="alice"?0:row.count})),
       firstTurn: false, freeTurn: false, centerPile: [{ userId: "alice", cards: [
         { rank: "K", suit: "♥" }, { rank: "K", suit: "♠" },
       ] }],
@@ -235,6 +260,8 @@ test("only the active player gets play controls and spectators can choose consen
     for (const id of ["alice", "bob", "viewer"]) {
       const html = renderRoom(reveal, id);
       expect(html).toContain("Alice wins");
+      expect(html.match(/data-confetti/g)).toHaveLength(1);
+      expect(html.match(/data-particle=/g)).toHaveLength(32);
       expect(html).toContain("Pair");
       expect(html).toContain('aria-label="Last play"');
       expect(html).not.toMatch(/>Play<|>Pass<|>Auto Select<|Ready for next round|Round scores|View shared hand|Your hand/);

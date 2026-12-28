@@ -138,9 +138,11 @@ Do not silently fix unrelated issues in the same task.
 
 ### Git commits
 
-Start each independent feature or fix on its own focused branch from the latest local `dev`. For the separate Mahjong milestone, start from the latest `mahjong-dev` and merge verified tasks back into `mahjong-dev`; only integrate the full game into `dev` at the agreed acceptance milestone.
+Start each independent feature or fix on its own focused branch from the latest appropriate local integration branch. During the Mahjong milestone, branch gameplay/platform changes from `mahjong-dev`; other established Big Two/project work uses `dev`.
 
-Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge the branch into its local integration branch using `git merge --no-ff`. No separate manual review or per-commit approval is required.
+Run the relevant tests, type checks, lint and build before committing. Once verification passes, commit the scoped changes directly with a conventional commit message and merge that individual branch back into its local integration branch using `git merge --no-ff` before starting the next task. No separate manual review or per-commit approval is required unless the user explicitly requests acceptance first.
+
+The Mahjong Bot adapter, loader and loopback-only test fixture are part of normal `mahjong-dev` development. Start feature branches from `mahjong-dev`, test, commit and merge each task there. Use the dedicated `testing-dev` worktree to run authenticated Discord DEV acceptance tests; fast-forward it from the latest `mahjong-dev` before testing. Do not develop features directly on `testing-dev`. Keep the upstream model checkout external, pinned and untracked with its MIT licence; do not publish files or deploy the model without the owner's release approval. Historical feature branches are retained for provenance, not as bases for new gameplay tasks.
 
 Do not push, open a pull request or deploy unless the user explicitly requests it.
 

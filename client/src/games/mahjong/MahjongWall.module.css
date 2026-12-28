@@ -1,0 +1,69 @@
+.wall { position:absolute; inset:0; pointer-events:none; --stack:min(2vh,1.42vw); }
+.wall > div:not(.dice) { position:absolute; display:flex; gap:2px; }
+.top,.bottom { left:50%; transform:translateX(-50%); }
+.top { top:28%; }
+.bottom { top:71.5%; }
+.left,.right {
+  top:49.5%;
+  --stack:min(1.63vh,1.36vw);
+  flex-direction:column;
+  transform:translate(-50%,-50%) rotate(var(--rail-angle));
+}
+.left { left:28%; --rail-angle:var(--edge-angle); }
+.right { left:72%; --rail-angle:calc(-1 * var(--edge-angle)); }
+.wall > div > span[data-height], .flight {
+  width:var(--stack); height:calc(var(--stack)*1.13);
+  position:relative;
+  background:linear-gradient(140deg,#fff8e7,#e9c592);
+  border:1px solid #a77752;
+  border-radius:2px;
+  box-shadow:.19vh .3vh #b97d4a, .28vh .46vh #70452b, .3vh .58vh .18vh #062418b3;
+}
+.wall [data-height="2"] {
+  box-shadow:.19vh .22vh #bd804c, .27vh .43vh #75482e,
+    .30vh .49vh #f4d5ac, .34vh .7vh #b87a49,
+    .40vh .84vh #623c29, .44vh .99vh .2vh #062418b3;
+}
+.wall [data-height="1"] { transform:translate(.12vh,.42vh); }
+.wall [data-height="0"] { visibility:hidden; }
+.wall [data-break="true"] { border-color:#ebac42; }
+.dice {
+  position:absolute; z-index:1; left:50%; top:47%;
+  transform:translate(-50%,-50%);
+  display:grid; gap:.25em; text-align:center; padding:.45em .8em;
+  border-radius:.65em; background:#173c32; color:#ffe6ac; font-size:clamp(11px,2.2vh,20px);
+}
+.flight {
+  position: absolute;
+  z-index: 2;
+  width: min(2vh,1.42vw);
+  aspect-ratio: .9;
+  pointer-events: none;
+}
+.diceFaces { display:flex; gap:.45em; justify-content:center; }
+.die {
+  display:grid;
+  grid-template:repeat(3,1fr) / repeat(3,1fr);
+  width:1.65em;
+  aspect-ratio:1;
+  border-radius:.23em;
+  padding:.22em;
+  background:#fff3d5;
+  box-shadow: .09em .14em #9c7754;
+  align-items:center;
+  justify-items:center;
+}
+.die i {
+  width:.23em;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:#392218;
+}
+.dice[data-rolling="true"] .die { animation:dice-tumble .18s alternate infinite; }
+@keyframes dice-tumble {
+  from { transform:rotate(-15deg) translateY(-.12em); }
+  to { transform:rotate(15deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dice[data-rolling="true"] .die { animation:none; }
+}
