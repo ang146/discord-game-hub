@@ -325,3 +325,22 @@ test("private shortfall shows a disabled bilingual tile preview independently of
   room.serverTime = 4100;
   expect(render()).not.toContain("data-fan-hint");
 });
+
+test("live seat badges show each authoritative cumulative score alongside the hand count", () => {
+  const room = tableRoom();
+  room.game.progress.totals = ["96", "-48", "0", "-48"];
+  const render = () => renderToStaticMarkup(<MahjongTable room={room} userId="2" />);
+  const markup = render();
+  for (const [seat, total, signed] of [[0,"96","+96"],[1,"-48","-48"],[2,"0","0"],[3,"-48","-48"]] as const) {
+    const section = markup.split('data-seat="'+seat+'"')[1].split("</section>")[0];
+    expect(section).toContain('data-player-score="'+total+'"');
+    expect(section).toContain(signed);
+    expect(section).toContain('aria-label="'+room.game.hand.counts[seat]+' tiles"');
+  }
+  const chinese = renderToStaticMarkup(<LocaleContext.Provider value={{t:zhHK,preference:"zh-HK",change:()=>{}}}>
+    <MahjongTable room={room} userId="0"/>
+  </LocaleContext.Provider>);
+  expect(chinese).toContain('aria-label="+96 分"');
+  room.game.result={kind:"exhausted",winner:null,from:null,fan:null,intrinsic:null,awards:[],deltas:["0","0","0","0"],revealedHands:[]};
+  expect(render()).not.toContain("data-player-score");
+});
