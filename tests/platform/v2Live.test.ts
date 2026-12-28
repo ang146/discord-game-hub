@@ -1,5 +1,10 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { FileSpectatorSharingStore } from "../../server/src/platform/storage/fileSpectatorSharingStore";
+import type { SpectatorSharingStore } from "../../server/src/platform/application/spectatorSharingStore";
 import { Server } from "socket.io";
 import { io, type Socket } from "socket.io-client";
 import { expect, test } from "vitest";
@@ -10,11 +15,11 @@ import type { BigTwoSnapshot } from "../../shared/games/big-two/v2BigTwo";
 import { sortCards } from "../../shared/games/big-two/cardLogic";
 import { V2_EGG, V2_LOBBY_PEOPLE, V2_SOCKET_EVENTS, type EggThrow, type LobbyPerson } from "../../shared/platform/v2SocketEvents";
 
-async function livePlatform(enableMahjong = false) {
+async function livePlatform(enableMahjong = false, sharingStore?: SpectatorSharingStore) {
   const http = createServer();
   const server = new Server(http);
   const sessions = new V2SessionStore();
-  const dispose = attachV2Platform(server, sessions, { enableMahjong });
+  const dispose = attachV2Platform(server, sessions, { enableMahjong, sharingStore });
   const sockets: Socket[] = [];
   http.listen(0, "127.0.0.1");
   await once(http, "listening");
@@ -243,5 +248,68 @@ test("authenticated default Activity advertises and permits only Big Two", async
     expect((await client.sync()).games?.map(game=>game.gameId)).toEqual(["big-two"]);
     await expect(client.createRoom({roomId:"invalid",roomName:"Mahjong",gameId:"mahjong"}))
       .rejects.toMatchObject({code:"INVALID_GAME"});
+  } finally { await close(); }
+});
+
+
+test("authenticated spectator sharing survives server restart and revocation remains account-scoped", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "game-hub-sharing-"));
+  const file = join(dir, "sharing.json");
+  const roomId = "sharing-restart";
+  try {
+    let instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    try {
+      const a = await instance.connect("saved-user");
+      const b = await instance.connect("another-user");
+      expect((await a.client.createRoom({roomId, roomName:"Table"})).spectatorSharing).toBe(false);
+      await b.client.joinRoom(roomId, "SPECTATE");
+      expect((await a.client.setSpectatorSharing(roomId,true)).spectatorSharing).toBe(true);
+      expect((await b.client.getRoom(roomId)).spectatorSharing).toBe(false);
+    } finally { await instance.close(); }
+
+    instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    try {
+      const a = await instance.connect("saved-user");
+      const b = await instance.connect("another-user");
+      const watcher = await instance.connect("watcher");
+      const outsider = await instance.connect("outsider");
+      expect((await a.client.createRoom({roomId,roomName:"Restored table"})).spectatorSharing).toBe(true);
+      expect((await b.client.joinRoom(roomId, "AUTO_SEAT")).spectatorSharing).toBe(false);
+      await watcher.client.joinRoom(roomId, "SPECTATE");
+      await expect(outsider.client.setSpectatorSharing(roomId, true)).rejects.toMatchObject({ code:"NOT_ROOM_MEMBER" });
+      await a.client.setReady(roomId,true);
+      await b.client.setReady(roomId,true);
+      await expect.poll(() => watcher.latest()?.game?.phase,{timeout:7000}).toBe("PLAYING");
+      const ownerHand = (await a.client.getRoom(roomId)).game!.hand;
+      expect((await watcher.client.getRoom(roomId)).game!.sharedHands).toEqual([{userId:"saved-user",cards:ownerHand}]);
+      expect((await b.client.getRoom(roomId)).game!.sharedHands).toBeUndefined();
+      expect((await a.client.setSpectatorSharing(roomId,false)).spectatorSharing).toBe(false);
+      await expect.poll(() => watcher.latest()?.game?.sharedHands).toBeUndefined();
+    } finally { await instance.close(); }
+
+    instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    try {
+      const a = await instance.connect("saved-user");
+      expect((await a.client.createRoom({roomId,roomName:"Revoked"})).spectatorSharing).toBe(false);
+      const unrelated = await instance.connect("new-user");
+      expect((await unrelated.client.joinRoom(roomId,"SPECTATE")).spectatorSharing).toBe(false);
+    } finally { await instance.close(); }
+  } finally {
+    try { unlinkSync(file); } catch { /* No file if setup failed. */ }
+    rmdirSync(dir);
+  }
+}, 20_000);
+
+test("sharing update fails rather than falsely acknowledging a failed save", async () => {
+  const { connect, close } = await livePlatform(false, {
+    load: () => [],
+    save: () => { throw new Error("disabled for test"); },
+  });
+  try {
+    const a = await connect("a");
+    const roomId="blocked-save";
+    await a.client.createRoom({roomId,roomName:"Table"});
+    await expect(a.client.setSpectatorSharing(roomId, true)).rejects.toMatchObject({code:"INVALID_OPERATION"});
+    expect((await a.client.getRoom(roomId)).spectatorSharing).toBe(false);
   } finally { await close(); }
 });
