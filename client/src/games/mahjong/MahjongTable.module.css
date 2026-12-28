@@ -109,6 +109,14 @@
   overflow: hidden;
 }
 .player div span { font-size: .9em; color: #91d6c3; }
+.player .playerStats { display: flex; align-items: center; gap: .2em; max-width: none; overflow: hidden; }
+.player .playerStats span { display: inline; max-width: none; font-size: inherit; }
+.player .statCount, .player .statDivider { flex: none; }
+.player .statScore { min-width: 0; color: #f5dba0; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+@media (width < 760px), (height < 420px) {
+  /* Compact only the units; keep tile count and actual score visible. */
+  .player .playerStats .statUnit { display: none; }
+}
 .player > div { min-width: 0; }
 .player b {
   white-space: nowrap;

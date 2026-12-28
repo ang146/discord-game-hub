@@ -315,6 +315,10 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         const river = hand.river.filter((r,i) => r.seat === seat &&
           !(result?.kind === "discard" && i === hand.river.length-1 && r.seat === result.from));
         const count = reveal?.tiles.length ?? hand.counts[seat];
+        const total = progress.totals[seat] ?? "0";
+        const signedTotal = /^[1-9]/.test(total) ? "+" + total : total;
+        const tileLabel = count + (hk ? " 張" : " tiles");
+        const pointLabel = signedTotal + (hk ? " 分" : " pts");
         const melds = reveal?.melds ?? hand.melds[seat];
         const flowers = reveal?.flowers ?? hand.flowers[seat];
         return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat} data-settled={!!reveal}>
@@ -323,7 +327,12 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
               <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
             </WinnerConfetti>
             <div><strong>{member.displayName}</strong>
-              <span>{member.disconnected ? t.offline : result ? result.deltas[seat] : count + (hk ? " 張" : " tiles")}</span>
+              {member.disconnected || result ? <span>{member.disconnected ? t.offline : result?.deltas[seat]}</span>
+                : <span className={styles.playerStats} title={tileLabel + " · " + pointLabel}>
+                    <span aria-label={tileLabel} className={styles.statCount}>{count}<span className={styles.statUnit}>{hk ? " 張" : " tiles"}</span></span>
+                    <span aria-hidden="true" className={styles.statDivider}>·</span>
+                    <span aria-label={pointLabel} className={styles.statScore} data-player-score={total}>{signedTotal}<span className={styles.statUnit}>{hk ? " 分" : " pts"}</span></span>
+                  </span>}
             </div>
             {result ? winner === seat && <b>{hk ? "勝" : "Win"}</b> : dealer !== null &&
               <b data-dealer={dealer === seat}>{dealer === seat ? (hk ? "東莊" : "E · D") : (hk ? winds : "ESWN")[(seat-dealer+4)%4]}</b>}
