@@ -1,6 +1,6 @@
 import { MAHJONG_OPENING_MS } from "../../../../../shared/games/mahjong/opening";
 import { botTurn, resolveChoice, type MahjongStrategy, type BotRules } from "../bot/strategy";
-import { MAHJONG_GAME_ID, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_GAME_ID, MAHJONG_FAN_HINT_MS, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
 import type { GameRuntime } from "../../../platform/domain";
@@ -79,6 +79,7 @@ class MahjongGame implements GameRuntime {
   private readonly match: MahjongMatch;
   private hand: MahjongHand;
   private revision = 1;
+  private drawHintUntil = 0;
   private handNumber = 1;
   private disposed = false;
   private settlement: Settlement | null = null;
@@ -96,7 +97,7 @@ class MahjongGame implements GameRuntime {
     this.botRules = {scoring:structuredClone(settings.scoring),flowersEnabled:!!settings.flowers};
     this.botSeats = seats.filter(seat => !room.seats[seat].memberId);
     this.match = new MahjongMatch(settings);
-    this.hand = this.match.startHand(random, physicalOpening);
+    this.hand = this.match.startHand(random, physicalOpening, this.botSeats);
     this.beginOpening();
   }
 
@@ -127,6 +128,8 @@ class MahjongGame implements GameRuntime {
   }
 
   private checkResult() {
+    // Set once per transition. Sync and reconnect must never restart the visual hint.
+    this.drawHintUntil = Date.now() + MAHJONG_FAN_HINT_MS;
     this.settlement = this.match.settle(this.hand);
     this.botAt = null;
     if (this.settlement) this.nextAt = Date.now() + this.intervalMs + (this.physicalOpening ? MAHJONG_REVEAL_HOLD_MS : 0);
@@ -159,7 +162,7 @@ class MahjongGame implements GameRuntime {
       this.collecting = false;
       this.settlement = null;
       this.nextAt = null;
-      this.hand = this.match.startHand(this.random, this.physicalOpening);
+      this.hand = this.match.startHand(this.random, this.physicalOpening, this.botSeats);
       this.handNumber++;
       this.revision++;
       this.beginOpening();
@@ -219,6 +222,10 @@ class MahjongGame implements GameRuntime {
     }
     const wall = this.hand.wallView();
     const hand = this.hand.view(opening ? null : seat, now);
+    const actor = !opening && !result && !this.room.isDisconnected(viewerId) ? seat : null;
+    const fanHint = actor === null ? undefined : this.hand.fanHint(actor, now, this.drawHintUntil);
+    // A shorter private wait must look like any other pending claim to bystanders.
+    if (!hand.options.length) hand.deadline = null;
     // The internal flower score also carries a decomposition. Keep the public hand numeric.
     const flowerScore = result && hand.flowerScore
       ? { intrinsic: hand.flowerScore.intrinsic, payable: hand.flowerScore.payable } : null;
@@ -227,7 +234,8 @@ class MahjongGame implements GameRuntime {
       runtimeId: this.runtimeId, revision: this.revision, handNumber: this.handNumber,
       botSeats: [...this.botSeats], sharedHands,
       ...(wall && {wall:{...wall,front:opening ? 0 : wall.front,back:opening ? 0 : wall.back,replacementSeats:opening ? [] : wall.replacementSeats,readyAt:this.openingUntil}}),
-      actions: opening || seat === null || this.room.isDisconnected(viewerId) ? [] : this.hand.legalActions(seat, now),
+      ...(fanHint && { fanHint }),
+      actions: actor === null ? [] : this.hand.legalActions(actor, now),
       hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : {...hand, flowerScore}, nextAt: this.nextAt,
       ...(this.collecting && this.nextAt !== null && {collectingUntil:this.nextAt}),
       progress: { ...progress, totals: totals.map(String) },

@@ -400,6 +400,17 @@ button.avatar { cursor: pointer; }
 }
 .discard, .actions button { cursor: pointer; touch-action: manipulation; }
 .discard:disabled, .actions button:disabled { cursor: default; opacity: .65; }
+.shortfall {
+  color: #ffe6ac;
+  font-size: .85em;
+  text-align: center;
+}
+.actions button[data-fan-hint]:disabled {
+  background: #424b50;
+  color: #e0e4e6;
+  opacity: 1;
+  filter: grayscale(1);
+}
 .actions button:enabled:hover, .actions button:focus-visible { background: #23745d; }
 .discard:enabled:hover, .discard:focus-visible { transform: translateY(-.08em); }
 

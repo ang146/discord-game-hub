@@ -204,9 +204,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const gameTitle = t.mahjong;
   const own = seats.findIndex(s => s.userId === userId);
   const spectator = members.some(m => m.userId === userId && m.role === "SPECTATOR");
-  const actions = send && own >= 0 && !spectator && !result &&
-    members.some(m => m.userId === userId && m.role === "SEATED_PLAYER" && !m.disconnected)
-    ? game.actions : [];
+  const canAct = send && own >= 0 && !spectator && !result &&
+    members.some(m => m.userId === userId && m.role === "SEATED_PLAYER" && !m.disconnected);
+  const actions = canAct ? game.actions : [];
   const buttons = actions.filter(action => action.kind !== "discard");
   const deadline = actions.length ? hand.deadline : null;
   const [riverShape,setRiverShape] = useState(getRiverShape);
@@ -221,16 +221,19 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const [failed, setFailed] = useState(false);
   const locked = useRef(false);
   const remaining = deadline === null ? null : Math.max(0, deadline - now - offset);
+  const hint = canAct && game.fanHint && now + offset < game.fanHint.expiresAt ? game.fanHint : undefined;
+  const refreshUntil = deadline ?? hint?.expiresAt;
   const disabled = busy || pending || remaining === 0;
 
   useEffect(() => {
-    if (deadline === null) return;
+    if (refreshUntil === undefined) return;
     const timer = window.setInterval(() => {
-      setNow(Date.now());
-      if (Date.now() + offset >= deadline) window.clearInterval(timer);
+      const tick = Date.now();
+      setNow(tick);
+      if (tick + offset >= refreshUntil) window.clearInterval(timer);
     }, 50);
     return () => window.clearInterval(timer);
-  }, [deadline, offset]);
+  }, [refreshUntil, offset]);
 
   async function play(action: MahjongAction, clickedAt: number) {
     if (!send || disabled || locked.current || (deadline !== null && clickedAt+offset >= deadline)) return;
@@ -338,10 +341,17 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
                 </span>;
               })}
             </div>
-              {own === seat && (buttons.length > 0 || failed) && <div className={styles.actions} data-hand-actions>
+              {own === seat && (buttons.length > 0 || hint || failed) && <div className={styles.actions} data-hand-actions>
                 {failed && <span role="alert">{hk ? "操作未完成" : "Action failed"}</span>}
                 {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
-                <div className={styles.actionRows} data-action-rows>{buttons.map((action,i) => <button key={i} type="button" data-action-kind={action.kind} disabled={disabled}
+                {hint && <span role="status" className={styles.shortfall}>
+                  {hk ? `番數不足（${hint.actual} 番，需 ${hint.required} 番）` : `Insufficient fan (${hint.actual} of ${hint.required})`}
+                </span>}
+                <div className={styles.actionRows} data-action-rows>
+                  {hint && <button type="button" disabled data-fan-hint={hint.kind}>
+                    {labels[hint.kind]} <Tile id={hint.tile}/>
+                  </button>}
+                  {buttons.map((action,i) => <button key={i} type="button" data-action-kind={action.kind} disabled={disabled}
                   onClick={() => void play(action, Date.now())}>
                   {action.kind === "declareKong" && action.kongType
                     ? action.kongType === "concealed" ? (hk ? "暗槓" : "Concealed kong") : (hk ? "加槓" : "Added kong")

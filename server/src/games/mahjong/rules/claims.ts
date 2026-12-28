@@ -1,4 +1,4 @@
-import { MAHJONG_CLAIM_WINDOW_MS } from "../../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_CLAIM_WINDOW_MS, MAHJONG_FAN_HINT_MS } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { canStartSequence, nextSeat, tileCounts, type Seat, type Tile } from "./tiles";
 
 export type Claim =
@@ -39,8 +39,17 @@ export class ClaimWindow {
   private readonly offers = new Map<Seat, Claim[]>();
   private readonly replies = new Map<Seat, Response>();
 
-  private constructor(now: number) {
-    this.deadline = now + MAHJONG_CLAIM_WINDOW_MS;
+  private constructor(now: number, duration = MAHJONG_CLAIM_WINDOW_MS) {
+    this.deadline = now + duration;
+  }
+
+  // No responders, offers or declined wins. Only the clock can close this window.
+  static hintOnly(now: number) {
+    return new ClaimWindow(now, MAHJONG_FAN_HINT_MS);
+  }
+
+  hasReplied(seat: Seat) {
+    return this.replies.has(seat);
   }
 
   static open(
@@ -96,7 +105,7 @@ export class ClaimWindow {
   // undefined = still waiting, null = continue drawing. Default 截糊 is clockwise from the discard.
   result(now: number): { seat: Seat; claim: Claim } | null | undefined {
     if (!Number.isFinite(now)) return undefined;
-    if (now < this.deadline && this.replies.size < this.offers.size) return undefined;
+    if (now < this.deadline && (!this.offers.size || this.replies.size < this.offers.size)) return undefined;
     const priorities: readonly (readonly Claim["kind"][])[] = [["win"], ["pung", "kong"], ["chow"]];
     for (const tier of priorities) {
       for (const seat of this.offers.keys()) {

@@ -1,6 +1,7 @@
 export const MAHJONG_GAME_ID = "mahjong";
 export const MAHJONG_ACTION = "v2:mahjong:action";
 export const MAHJONG_CLAIM_WINDOW_MS = 6000;
+export const MAHJONG_FAN_HINT_MS = 4000;
 export const MAHJONG_COLLECTION_MS = 650;
 export const MAHJONG_REVEAL_HOLD_MS = 2000;
 
@@ -33,6 +34,7 @@ export type MahjongSnapshot = {
   nextAt: number | null;
   collectingUntil?: number;
   actions: MahjongAction[];
+  fanHint?: { kind: "win" | "selfDraw"; tile: number; actual: number; required: number; expiresAt: number };
   botSeats?: number[];
   sharedHands: { seat: number; tiles: number[] }[];
   wall?: {

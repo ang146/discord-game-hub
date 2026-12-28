@@ -130,3 +130,16 @@ test.each(["sameTile","allDiscards"] as const)("passing a robbery carries over t
   expect(game.discard(1,24,40008)).toBe(true);
   expect(offered(game,2,40008)).toBe(mode==="sameTile");
 });
+
+test("passing a real win suppresses a later shortfall on the same tile", () => {
+  let first = true;
+  const game = new MahjongHand(0,shuffle({52:33,53:33},false),seat =>
+    seat === 3 && (first || {actual:1,required:3}),undefined,"sameTile");
+  turn(game,0,0);
+  expect(game.respond(3,{kind:"pass"},10)).toBe(true);
+  game.advance(6000);
+  first = false;
+  turn(game,1,8000);
+  expect(game.fanHint(3,8000,0)).toBeUndefined();
+  expect(game.deadline).toBeNull();
+});
