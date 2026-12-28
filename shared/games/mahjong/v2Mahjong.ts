@@ -34,6 +34,8 @@ export type MahjongSnapshot = {
   nextAt: number | null;
   collectingUntil?: number;
   actions: MahjongAction[];
+  // Private duration of the viewer's current timed prompt.
+  actionWindowMs?: number;
   fanHint?: { kind: "win" | "selfDraw"; tile: number; actual: number; required: number; expiresAt: number };
   botSeats?: number[];
   sharedHands: { seat: number; tiles: number[] }[];

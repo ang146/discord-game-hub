@@ -238,6 +238,7 @@ class MahjongGame implements GameRuntime {
       botSeats: [...this.botSeats], sharedHands,
       ...(wall && {wall:{...wall,front:opening ? 0 : wall.front,back:opening ? 0 : wall.back,replacementSeats:opening ? [] : wall.replacementSeats,readyAt:this.openingUntil}}),
       ...(fanHint && { fanHint }),
+      ...(actor !== null && hand.deadline !== null && { actionWindowMs: this.hand.claimDurationMs }),
       actions,
       hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : {...hand, flowerScore}, nextAt: this.nextAt,
       ...(this.collecting && this.nextAt !== null && {collectingUntil:this.nextAt}),

@@ -387,11 +387,13 @@ test("hint alone is private even with sharing, needs no reply and expires at fou
     expect(view(0).actions).toEqual([{kind:"pass"}]);
     expect(view(0).hand.options).toEqual([]);
     expect(view(0).hand.deadline).toBe(fanHint?.expiresAt);
+    expect(view(0).actionWindowMs).toBe(4000);
     app.setSpectatorSharing({...host,enabled:true});
     expect(view(4).sharedHands).toHaveLength(1);
     for (const id of [1,2,3,4]) {
       expect(view(id)).not.toHaveProperty("fanHint");
       expect(view(id).hand.deadline).toBeNull();
+      expect(view(id).actionWindowMs).toBeUndefined();
     }
     expect(()=>act(0,{kind:"win"})).toThrow();
     for (const seat of [1,2,3,4]) expect(()=>act(seat,{kind:"pass"})).toThrow();
@@ -437,6 +439,8 @@ test.each([1,5])("legal pung keeps six seconds and only a real win takes priorit
   try {
     const deadline = Date.now()+6000;
     expect(view(2).hand.deadline).toBe(deadline);
+    expect(view(2).actionWindowMs).toBe(6000);
+    expect(view(0).actionWindowMs).toBe(6000);
     if (minimum===5) expect(view(0).fanHint?.expiresAt).toBe(deadline);
     else expect(view(0).fanHint).toBeUndefined();
     vi.advanceTimersByTime(5000);

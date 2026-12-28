@@ -196,6 +196,10 @@ export class MahjongHand {
     return this.state.phase === "claims" ? this.state.window.deadline : null;
   }
 
+  get claimDurationMs() {
+    return this.state.phase === "claims" ? this.state.window.duration : undefined;
+  }
+
   view(viewer: Seat | null, now: number) {
     const state = this.state;
     // Every actual draw is appended by receive(). Claims without a replacement

@@ -3,7 +3,7 @@ import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
 import { mahjongCues } from "./mahjongAudio";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { MAHJONG_COLLECTION_MS, type MahjongAction, type MahjongRequest, type MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_COLLECTION_MS, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_FAN_HINT_MS, type MahjongAction, type MahjongRequest, type MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { zhHK } from "../../shared/i18n/messages";
 import { WinnerConfetti, type WinnerDirection } from "../../platform/WinnerConfetti";
 import { V2Avatar } from "../../platform/V2Avatar";
@@ -192,6 +192,16 @@ export function MahjongTable(props: Props) {
   return <Turn previousWall={previousWall} key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
 }
 
+function ActionCountdown({ remaining, duration, hk }: { remaining: number; duration: number; hk: boolean }) {
+  const fraction = Math.max(0, Math.min(1, remaining / duration));
+  const seconds = Math.ceil(fraction * duration / 100) / 10;
+  return <div className={styles.actionCountdown} role="progressbar" aria-label={hk ? "倒數" : "Action countdown"}
+    aria-valuemin={0} aria-valuemax={duration / 1000} aria-valuenow={seconds}
+    aria-valuetext={seconds.toFixed(1) + "s"}>
+    <span style={{transform: "scaleX(" + fraction + ")", backgroundColor: "hsl(" + (52 * fraction) + " 95% 52%)"}}/>
+  </div>;
+}
+
 function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {previousWall: React.RefObject<WallMotion | undefined>}) {
   const { game, seats, members } = room;
   const { hand, result, progress } = game;
@@ -225,6 +235,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const hint = canAct && game.fanHint && now + offset < game.fanHint.expiresAt &&
     !(game.fanHint.kind === "selfDraw" && dismissedSelfDrawHint) ? game.fanHint : undefined;
   const displayRemaining = remaining ?? (hint ? Math.max(0, hint.expiresAt - now - offset) : null);
+  const promptDuration = game.actionWindowMs ?? (deadline !== null ? MAHJONG_CLAIM_WINDOW_MS : MAHJONG_FAN_HINT_MS);
   const refreshUntil = deadline ?? hint?.expiresAt;
   const disabled = busy || pending || remaining === 0;
 
@@ -355,7 +366,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
             </div>
               {own === seat && (buttons.length > 0 || hint || failed) && <div className={styles.actions} data-hand-actions>
                 {failed && <span role="alert">{hk ? "操作未完成" : "Action failed"}</span>}
-                {displayRemaining !== null && <time>{(Math.ceil(displayRemaining/100)/10).toFixed(1)}s</time>}
+                {displayRemaining !== null && <ActionCountdown remaining={displayRemaining} duration={promptDuration} hk={hk}/>}
                 {hint && <span role="status" className={styles.shortfall}>
                   {hk ? `番數不足（${hint.actual} 番，需 ${hint.required} 番）` : `Insufficient fan (${hint.actual} of ${hint.required})`}
                 </span>}
