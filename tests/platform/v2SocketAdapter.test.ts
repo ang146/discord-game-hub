@@ -16,7 +16,6 @@ import {
   type TransportResponse,
   type TrustedSocketContext,
   type V2SocketEventName,
-  type V2SocketAdapterOptions,
 } from "../../server/src/platform/transport/socket";
 
 const HOST_CONTEXT: TrustedSocketContext = {
@@ -71,10 +70,10 @@ class FakeServer {
 
 function createOptions(
   context: TrustedSocketContext | null = HOST_CONTEXT,
-): V2SocketAdapterOptions & { logger: { error: ReturnType<typeof vi.fn> } } {
+) {
   return {
     resolveTrustedContext: () => context,
-    logger: { error: vi.fn() },
+    logger: { error: vi.fn<(message: string, error: unknown) => void>() },
   };
 }
 
