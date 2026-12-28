@@ -312,16 +312,26 @@ test("private shortfall shows a disabled bilingual tile preview independently of
   room.game.fanHint = {kind:"win",tile:33,actual:0,required:3,expiresAt:4100};
   room.game.hand.phase = "claims";
   room.game.hand.deadline = 4100;
+  room.game.actionWindowMs = 4000;
   room.game.actions = [{kind:"pass"}];
   const table = <MahjongTable room={room} userId="0" send={async()=>{}}/>;
   const render = () => renderToStaticMarkup(table);
   expect(render()).toContain("Insufficient fan (0 of 3)");
   expect(render()).toMatch(/disabled="" data-fan-hint="win">Win .*aria-label="White dragon"/);
   expect(render()).toContain('data-action-kind="pass"');
-  expect(render()).toContain("4.0s");
+  expect(render()).toContain('role="progressbar"');
+  expect(render()).toContain('aria-valuemax="4"');
+  expect(render()).toContain('aria-valuetext="4.0s"');
+  expect(render()).not.toContain("<time");
+  expect(render()).toContain("scaleX(1)");
+  room.serverTime=2100;
+  expect(render()).toContain("scaleX(0.5)");
+  expect(render()).toContain('aria-valuenow="2"');
+  room.serverTime=100;
   room.game.fanHint.kind = "selfDraw";
   room.game.hand.phase = "discard";
   room.game.hand.deadline = null;
+  delete room.game.actionWindowMs;
   room.game.actions = [{kind:"discard",tile:0}];
   const hk = renderToStaticMarkup(<LocaleContext.Provider value={{t:zhHK,preference:"zh-HK",change:()=>{}}}>
     {table}

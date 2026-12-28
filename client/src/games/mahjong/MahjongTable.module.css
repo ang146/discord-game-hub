@@ -378,11 +378,25 @@ button.avatar { cursor: pointer; }
   font-size: clamp(16px, 3.1vh, 30px);
 }
 .bottom .rack:has(.actions) { z-index: 3; }
-.actions time {
-  align-self: center;
+.actionCountdown {
   flex: none;
-  font-variant-numeric: tabular-nums;
-  color: #ffe05c;
+  align-self: stretch;
+  height: 4px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #071d21;
+}
+.actionCountdown > span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  transform-origin: left center;
+  transition: transform 50ms linear, background-color 50ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .actionCountdown > span { transition: none; }
 }
 .actionRows {
   display: flex;
