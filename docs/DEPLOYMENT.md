@@ -24,7 +24,7 @@ The pinned base is Node 22.24.0 on Debian bookworm-slim. AMD64 and ARM64 images 
 
 ## Release checks outstanding
 
-- Resolve the runtime dependency audit (8 advisories: 1 critical, 5 high, 2 moderate). Run a fresh audit after updates before public release.
+- Recheck the upstream browser SDK advisory before public release. The 2026-12-29 dependency update cleared all eight server advisories; both AMD64 and ARM64 production containers report zero server vulnerabilities. The qs override pins 6.16.3 (a patched compatible 6.x release); Vitest 5.1.2 is patched and all 520 tests passed. The full workspace audit still flags two high package entries for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5): official Discord Embedded SDK 2.5.0 still depends on Zod 3, while the fix is Zod 4.6.6+. [Upstream migration](https://github.com/discord/embedded-app-sdk/pull/398) is pending. Do not force the incompatible Zod major or install an unreviewed SDK fork.
 
 - Native Discord acceptance on the Docker build, including both games, OAuth, reconnect and preferences.
 - Test the ARM64 image and resource usage/reboot recovery on Raspberry Pi 4.

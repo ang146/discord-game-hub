@@ -11,7 +11,7 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 - **Environment Separation**: Create distinct Discord dev/prod applications with a stable development URL and separate environment variables.
 - **Stability Controls**: Pin supported Node LTS versions; implement CI/CD pipelines via GitHub Actions for dev and prod (no persistent staging environment).
 - **Containerization**: Validate the Docker production image in native Discord DEV and test Docker Compose on Raspberry Pi 4 (ARM64, 2GB RAM) before production deployment.
-- **Network Security**: Resolve the runtime npm audit advisories before public release; configure Cloudflare Tunnel for secure external access without exposing internal ports.
+- **Network Security**: Track the official Discord Embedded SDK Zod security fix and re-audit before public release; configure Cloudflare Tunnel for secure external access without exposing internal ports.
 - **Operational Resilience**: Implement health checks, automated rollback procedures, backup routines, and reboot scripts.
 - **Documentation**: Produce comprehensive guides for deployment and recovery scenarios.
 
