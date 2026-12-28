@@ -20,23 +20,22 @@ export function createV2Platform() {
 }
 
 export function attachV2Platform(io: Server, sessions: V2SessionStore, options: {
-  enableMahjong?: boolean;
   localModelRoot?: string;
   sharingStore?: SpectatorSharingStore;
 } = {}) {
   if (options.localModelRoot && process.env.NODE_ENV === "production")
     throw new Error("Local Mahjong weights are for development only");
-  const strategy = options.enableMahjong && options.localModelRoot
+  const strategy = options.localModelRoot
     ? loadLocalChampion(options.localModelRoot) : undefined;
   const platform = new PlatformApplication<BigTwoSnapshot | MahjongSnapshot>([
     bigTwoRegistration,
-    ...(options.enableMahjong ? [mahjongTestRegistration(Math.random, 6000,
-      strategy ? { strategy, delayMs: 550 } : undefined, false, true)] : []),
+    mahjongTestRegistration(Math.random, 6000,
+      strategy ? { strategy, delayMs: 550 } : undefined, false, true),
   ], undefined, options.sharingStore);
   const presence = new PlayerPresenceManager(60_000, (identity, transition) =>
     platform.presenceChanged(identity, transition));
   registerV2SocketSessionAuthentication(io, sessions);
-  registerV2SocketAdapter(io, platform, { presence, resolveTrustedContext: resolveV2SocketContext, enableMahjong: options.enableMahjong });
+  registerV2SocketAdapter(io, platform, { presence, resolveTrustedContext: resolveV2SocketContext });
   registerAvatarInteractions(io, platform, resolveV2SocketContext);
   return () => {
     presence.dispose();

@@ -55,7 +55,6 @@ export type V2SocketAdapterLogger = Readonly<{
 
 export type V2SocketAdapterOptions = Readonly<{
   resolveTrustedContext: TrustedSocketContextResolver;
-  enableMahjong?: boolean;
   presence?: PlayerPresenceManager;
   logger?: V2SocketAdapterLogger;
 }>;
@@ -97,12 +96,10 @@ export function registerV2SocketHandlers(
     (request, context) => application.setSpectatorSharing({
       ...request, guildId: context.guildId, userId: context.userId,
     }));
-  if (options.enableMahjong) {
-    registerCommand(socket, MAHJONG_ACTION, parseMahjongRequest, options,
-      ({ roomId, ...request }, { guildId, userId }) => application.gameAction({
-        guildId, userId, roomId, gameId: MAHJONG_GAME_ID, request,
-      }));
-  }
+  registerCommand(socket, MAHJONG_ACTION, parseMahjongRequest, options,
+    ({ roomId, ...request }, { guildId, userId }) => application.gameAction({
+      guildId, userId, roomId, gameId: MAHJONG_GAME_ID, request,
+    }));
   registerCommand(socket, V2_SOCKET_EVENTS.BIG_TWO, parseBigTwoRequest, options,
     (request, context) => application.gameAction({
       guildId: context.guildId, userId: context.userId, roomId: request.roomId,
