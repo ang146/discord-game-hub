@@ -120,7 +120,13 @@ function SettlementCard({ result, winner, name, avatar, flowers }: {
 }
 
 function actionPreviewTiles(action: MahjongAction, hand: MahjongSnapshot["hand"]): number[] {
-  if (action.kind === "chow") return [action.first, action.first+1, action.first+2];
+  if (action.kind === "chow") {
+    const sequence = [action.first, action.first + 1, action.first + 2];
+    const claimed = hand.river.at(-1)?.tile;
+    return claimed !== undefined && sequence.includes(claimed)
+      ? [...sequence.filter(tile => tile !== claimed), claimed]
+      : sequence;
+  }
   if (action.kind === "declareKong") return [action.tile];
   if (action.kind === "selfDraw") {
     const tile = hand.drawnTileIndex === null ? undefined : hand.concealed[hand.drawnTileIndex];
@@ -379,7 +385,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
                   {action.kind === "declareKong" && action.kongType
                     ? action.kongType === "concealed" ? (hk ? "暗槓" : "Concealed kong") : (hk ? "加槓" : "Added kong")
                     : labels[action.kind]}
-                  {actionPreviewTiles(action,hand).map((tile,n) => <Tile key={n} id={tile}/>)}
+                  {actionPreviewTiles(action,hand).map((tile,n) => action.kind === "chow" && n === 2 && tile === hand.river.at(-1)?.tile
+                    ? <span key={n} className={styles.claimedPreviewTile} data-claimed-preview><Tile id={tile}/></span>
+                    : <Tile key={n} id={tile}/>)}
                 </button>)}
                   {hint?.kind === "selfDraw" && <button type="button" data-dismiss-hint disabled={busy || pending}
                     onClick={() => setDismissedSelfDrawHint(true)}>{labels.pass}</button>}

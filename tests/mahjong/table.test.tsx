@@ -236,7 +236,7 @@ test("claim buttons show the specific discard, robbed kong and drawn win tiles",
   room.game.hand.river=[{seat:3,tile:4}];
   room.game.actions=[{kind:"chow",first:3},{kind:"pung"},{kind:"kong"},{kind:"win"},{kind:"pass"}];
   const claim=render();
-  expect(images(claim,"chow")).toEqual(["4 Characters","5 Characters","6 Characters"]);
+  expect(images(claim,"chow")).toEqual(["4 Characters","6 Characters","5 Characters"]);
   for(const kind of ["pung","kong","win"]) expect(images(claim,kind)).toEqual(["5 Characters"]);
   expect(images(claim,"pass")).toEqual([]);
   room.game.hand.robbing={from:2,tile:33};
@@ -361,4 +361,17 @@ test("live seat badges show each authoritative cumulative score alongside the ha
   expect(chinese).toContain('aria-label="+96 分"');
   room.game.result={kind:"exhausted",winner:null,from:null,fan:null,intrinsic:null,awards:[],deltas:["0","0","0","0"],revealedHands:[]};
   expect(render()).not.toContain("data-player-score");
+});
+
+test.each([3,4,5])("chow preview places the claimed tile %i after both owned tiles", (claimed) => {
+  const room = tableRoom();
+  room.game.hand.phase = "claims";
+  room.game.hand.river = [{seat:3,tile:claimed}];
+  room.game.actions = [{kind:"chow",first:3},{kind:"pass"}];
+  const markup = renderToStaticMarkup(<MahjongTable room={room} userId="0" send={async()=>{}}/>);
+  const button = markup.split('data-action-kind="chow"')[1].split("</button>")[0];
+  const labels = [...button.matchAll(/role="img" aria-label="([^"]+)"/g)].map(m=>m[1]);
+  expect(labels).toEqual([...([3,4,5].filter(tile=>tile!==claimed)),claimed].map(tile=>`${tile+1} Characters`));
+  expect(button.split("data-claimed-preview")[1]).toContain(`aria-label="${claimed+1} Characters"`);
+  expect(button.match(/data-claimed-preview/g)).toHaveLength(1);
 });
