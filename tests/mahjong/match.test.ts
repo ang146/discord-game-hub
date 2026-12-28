@@ -129,3 +129,17 @@ test("robbery pays from the declarer and uses the chosen claimant's own score", 
   expect(result.revealedHands[2].tiles.length).toBe(14);
   expect(result.revealedHands[1].melds[0].tiles).toEqual([2,2,2]);
 });
+
+test("a bot's below-minimum shape cannot open a response window", () => {
+  const fixed: Record<number,number> = {52:30,53:33};
+  [0,1,2,3,4,5,9,10,11,18,19,20,33].forEach((tile,i)=>fixed[4*i+3]=tile);
+  const match = new MahjongMatch({...settings(),initialDealer:0});
+  const hand = match.startHand(shuffle(fixed,false),false,[3]);
+  hand.draw(0);
+  hand.discard(0,30,0);
+  hand.draw(1);
+  expect(hand.discard(1,33,100)).toBe(true);
+  expect(hand.deadline).toBeNull();
+  expect(hand.legalActions(3,100)).toEqual([]);
+  expect(hand.fanHint(3,100,0)).toBeUndefined();
+});

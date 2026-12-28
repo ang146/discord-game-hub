@@ -90,12 +90,18 @@ function added(minimum: 3 | 5 = 3) {
   const game = new MahjongHand(0, shuffle(fixed,false), (seat, concealed, melds, tile, from, context) => {
     if (context.source !== "robKong") return context.source === "kongDraw" && tile === 24;
     expect(from).toBe(1);
-    const score = evaluateWin({ concealed, melds, tile, roundWind: 0, ...context }, {
+    const facts = { concealed, melds, tile, roundWind: 0 as const, ...context };
+    const rules = {
       profile: "house", minimum, cap: 8, smallWinds: "fixed10", pairs: "distinctPairs", fourConcealed: false,
-    });
+    } as const;
+    const score = evaluateWin(facts,rules);
     if (seat >= 2 && minimum === 3) {
       expect(score?.intrinsic).toBe(4);
       expect(score?.awards.map(a => a.name)).toContain("搶槓");
+    }
+    if (!score) {
+      const shape = evaluateWin(facts,{...rules,minimum:0});
+      if (shape) return {actual:shape.intrinsic,required:minimum};
     }
     return !!score;
   });
@@ -142,7 +148,14 @@ test("robbing is win-only, clockwise priority beats arrival order, no tail draw 
 
 test.each(["passes","deadline","below minimum"])("upgrade commits once after %s", mode => {
   const game = added(mode === "below minimum" ? 5 : 3);
-  if (mode !== "below minimum") {
+  if (mode === "below minimum") {
+    expect(game.fanHint(2,40000,0)).toEqual({kind:"win",tile:2,actual:4,required:5,expiresAt:44000});
+    expect(game.legalActions(2,40000)).toEqual([]);
+    expect(game.respond(2,{kind:"win"},40001)).toBe(false);
+    game.advance(43999);
+    expect(game.view(null,43999).robbing).toEqual({from:1,tile:2});
+    game.advance(44000);
+  } else {
     expect(game.respond(2,{ kind:"pass" },39996)).toBe(false);
     expect(game.respond(2,{ kind:"pass" },40004)).toBe(true);
     expect(game.respond(2,{ kind:"win" },40008)).toBe(false);

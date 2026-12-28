@@ -30,7 +30,7 @@ Seven distinct flowers pause dealing or drawing for the owner alone to choose a 
 
 A kong requires at least one physical tile left for replacement. A discard claim uses the existing exposed kong path. After drawing, the actor may declare four concealed copies or add a held fourth tile to their own exposed pung. No declaration immediately after a chow or pung. Once a concealed kong is declared, all viewers see its four faces. The concealed flag is retained for scoring. Only a qualifying thirteen-orphans hand can rob a concealed kong; the ordinary added-kong robbery rules also apply.
 
-An added kong leaves the fourth tile in hand and the pung intact during the six-second win-only response window. The server tests each opponent with 搶槓 +1 and the minimum. Skip waiting if nobody qualifies. After all replies or expiry, resolve by seat order from the declarer. A winner takes the fourth tile separately from the river. Otherwise upgrade once, retain the original pung source and draw from the tail.
+An added kong leaves the fourth tile in hand and the pung intact during the six-second win-only response window. The server tests each opponent with 搶槓 +1 and the minimum. Skip waiting if nobody qualifies and no human has a below-minimum robbery hint. After all replies or expiry, resolve by seat order from the declarer. A winner takes the fourth tile separately from the river. Otherwise upgrade once, retain the original pung source and draw from the tail.
 
 All kong types share the same replacement path. An uninterrupted second kong draws with the consecutive bonus. A flower interrupts that context and resumes normal flower replacement. The hand kernel supplies the scoring callback with source, final tile, seat wind and flowers. Network revision checks remain a separate milestone.
 
@@ -135,7 +135,11 @@ Seven/eight-flower wins are also fixed. A complete flower set includes its match
 ### Hand order
 The viewer's concealed hand is automatically sorted characters, bamboo, dots, honours (East, South, West, North, red, green, white), ascending inside each suit. A genuine draw, including the dealer's first draw and a flower/kong replacement, appears at the far right with a gap until discard. The server exposes only the authenticated viewer's drawn index in the concealed-hand snapshot, preserving duplicate tile identity and reconnect. A chow/pung claim does not falsely mark a draw. The underlying tile order and canonical legal actions remain unchanged.
 
-Claim windows (including robbing kong) allow up to 6 seconds from the server deadline; if every eligible player has answered, claims resolve immediately.
+Legal claims, including kong robbery, have a six-second response window. Resolve immediately once all eligible seats answer. Only seats with a pending legal response receive the claim deadline.
+
+When a complete shape falls below the room minimum, its owner sees a grey disabled Win or Self-draw with the tile, intrinsic fan and required fan. After the real score check fails, the server checks the same facts at minimum zero for this private hint. Passed-win restrictions, concealed-kong robbery eligibility and separate flower awards still apply. The hint is never a legal action, bot offer or passed win.
+
+If only hints exist, the server continues after four seconds without any replies. A simultaneous legal call keeps the normal window and priority. Hints clear when the player answers or the window closes. A self-draw hint fades after four seconds while discard stays available indefinitely. Sync and reconnect preserve the original expiry.
 
 After every settled hand (discard win, self-draw, robbed kong, flower win or exhausted wall), all four seats reveal their concealed tiles, full declared melds (including concealed kongs) and flowers to all players and spectators. The claimed winning tile is shown once in the winning hand; a self-draw is not added twice. Live-hand privacy remains unchanged. The reveal clears when the next hand starts.
 

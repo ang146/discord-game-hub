@@ -293,3 +293,22 @@ test("winner card distinguishes capped, zero, flower and robbed kong outcomes fr
   expect(render()).not.toContain("data-winner=");
   expect(render()).toContain("Drawn");
 });
+
+test("private shortfall shows a disabled bilingual tile preview independently of playable actions", () => {
+  const room = {...tableRoom(), serverTime:100};
+  room.game.fanHint = {kind:"win",tile:33,actual:0,required:3,expiresAt:4100};
+  const table = <MahjongTable room={room} userId="0" send={async()=>{}}/>;
+  const render = () => renderToStaticMarkup(table);
+  expect(render()).toContain("Insufficient fan (0 of 3)");
+  expect(render()).toMatch(/disabled="" data-fan-hint="win">Win .*aria-label="White dragon"/);
+  expect(render()).not.toContain('data-action-kind="pass"');
+  room.game.fanHint.kind = "selfDraw";
+  room.game.actions = [{kind:"discard",tile:0}];
+  const hk = renderToStaticMarkup(<LocaleContext.Provider value={{t:zhHK,preference:"zh-HK",change:()=>{}}}>
+    {table}
+  </LocaleContext.Provider>);
+  expect(hk).toContain("番數不足（0 番，需 3 番）");
+  expect(hk).toContain('disabled="" data-fan-hint="selfDraw">自摸');
+  room.serverTime = 4100;
+  expect(render()).not.toContain("data-fan-hint");
+});

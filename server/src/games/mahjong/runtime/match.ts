@@ -38,13 +38,20 @@ export class MahjongMatch {
     };
   }
 
-  startHand(random: () => number, physicalOpening = false): MahjongHand {
+  startHand(random: () => number, physicalOpening = false, botSeats: readonly Seat[] = []): MahjongHand {
     if (this.current || this.progress.finished) throw new Error("Cannot start another hand");
     const { scoring, flowers, passedWin } = this.settings;
     const roundWind = seats[this.completedCircles];
     this.offers.clear();
     this.current = new MahjongHand(this.dealer, random, (seat, concealed, melds, tile, _, context) => {
-      const score = evaluateWin({ concealed, melds, tile, roundWind, ...context }, scoring);
+      const facts = { concealed, melds, tile, roundWind, ...context };
+      const score = evaluateWin(facts, scoring);
+      if (!score && scoring.minimum && !botSeats.includes(seat)) {
+        const shape = evaluateWin(facts, { ...scoring, minimum: 0 });
+        if (shape && shape.intrinsic < scoring.minimum) {
+          return { actual: shape.intrinsic, required: scoring.minimum };
+        }
+      }
       // Keep scores by seat until claim priority establishes the actual winner.
       if (score) this.offers.set(seat, score);
       return !!score;

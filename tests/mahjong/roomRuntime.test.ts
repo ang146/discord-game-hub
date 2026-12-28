@@ -133,7 +133,8 @@ test("simultaneous responders keep their revision and reveal no partial reply or
 test("flower settlement publishes only numeric hand scores and the public award", () => {
   const { app, start, view, act } = fixture(shuffle({0:34,4:35,8:36,12:37,16:38,20:39,24:40,143:41}));
   try {
-    start({...settings, flowers:{sevenBypassesMinimum:true}});
+    start({...settings, scoring:{...settings.scoring,minimum:5}, flowers:{sevenBypassesMinimum:true}});
+    expect(view(0).fanHint).toBeUndefined();
     expect(view(4).hand.flowerScore).toBeNull();
     expect(view(4).result).toBeNull();
     act(0,{kind:"takeSeven"});
@@ -356,5 +357,115 @@ test("the live table offers a concealed kong and publishes only the declared mel
     expect(view(4).hand.melds[0]).toEqual([{kind:"kong",from:0,concealed:true,tiles:[31,31,31,31]}]);
     expect(view(4).hand.concealed).toEqual([]);
     expect(view(4).actions).toEqual([]);
+  } finally { app.dispose(); }
+});
+
+function fanTable(minimum = 5, pung = false) {
+  const fixed: Record<number,number> = {52:30,53:33,54:33,55:30,56:33};
+  if (pung) {
+    fixed[2] = fixed[6] = 33;
+    fixed[54] = fixed[56] = 32;
+  }
+  [0,1,2,3,4,5,9,10,11,18,19,20,33].forEach((tile,i) => fixed[4*i] = tile);
+  const table = fixture(shuffle(fixed,false));
+  table.start({...settings,scoring:{...settings.scoring,minimum}});
+  const {act,view} = table;
+  act(0,{kind:"draw"});
+  expect(view(0).fanHint).toBeUndefined();
+  act(0,{kind:"discard",tile:30});
+  expect(view(0).hand.phase).toBe("draw");
+  act(1,{kind:"draw"});
+  act(1,{kind:"discard",tile:33});
+  return table;
+}
+
+test("hint alone is private even with sharing, needs no reply and expires at four seconds without passing a win", () => {
+  const {app,act,view} = fanTable();
+  try {
+    const {revision,fanHint} = view(0);
+    expect(fanHint).toEqual({kind:"win",tile:33,actual:2,required:5,expiresAt:Date.now()+4000});
+    expect(view(0).actions).toEqual([]);
+    expect(view(0).hand.options).toEqual([]);
+    app.setSpectatorSharing({...host,enabled:true});
+    expect(view(4).sharedHands).toHaveLength(1);
+    for (const id of [1,2,3,4]) {
+      expect(view(id)).not.toHaveProperty("fanHint");
+      expect(view(id).hand.deadline).toBeNull();
+    }
+    for (const kind of ["pass","win"]) expect(()=>act(0,{kind})).toThrow();
+    app.presenceChanged(host,"disconnected");
+    expect(view(0).fanHint).toBeUndefined();
+    vi.advanceTimersByTime(3999);
+    app.presenceChanged(host,"reconnected");
+    expect(view(0)).toMatchObject({revision,fanHint});
+    vi.advanceTimersByTime(1);
+    expect(view(0).fanHint).toBeUndefined();
+    expect(view(2)).toMatchObject({revision:revision+1,actions:[{kind:"draw"}]});
+    act(2,{kind:"draw"});
+    act(2,{kind:"discard",tile:33});
+    expect(view(0).fanHint?.actual).toBe(2);
+  } finally { app.dispose(); }
+});
+
+test.each([0,4001])("self-draw hint leaves discards live at %i ms without a timer or revision change", elapsed => {
+  const {app,act,view,request} = fanTable();
+  try {
+    vi.advanceTimersByTime(4000);
+    for (const [seat,tile] of [[2,33],[3,30]]) {
+      act(seat,{kind:"draw"});
+      act(seat,{kind:"discard",tile});
+      vi.advanceTimersByTime(4000);
+    }
+    act(0,{kind:"draw"});
+    const discard = request(0,{kind:"discard",tile:0});
+    expect(view(0).fanHint).toEqual({kind:"selfDraw",tile:33,actual:3,required:5,expiresAt:Date.now()+4000});
+    expect(view(4).fanHint).toBeUndefined();
+    expect(view(0).actions.every(a=>a.kind==="discard")).toBe(true);
+    expect(()=>act(0,{kind:"selfDraw"})).toThrow();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(elapsed);
+    expect(!!view(0).fanHint).toBe(elapsed===0);
+    app.gameAction(discard);
+    expect(view(0).hand.concealed).toHaveLength(13);
+  } finally { app.dispose(); }
+});
+
+test.each([1,5])("legal pung keeps six seconds and only a real win takes priority at minimum %i", minimum => {
+  const {app,act,view} = fanTable(minimum,true);
+  try {
+    const deadline = Date.now()+6000;
+    expect(view(2).hand.deadline).toBe(deadline);
+    if (minimum===5) expect(view(0).fanHint?.expiresAt).toBe(deadline);
+    else expect(view(0).fanHint).toBeUndefined();
+    vi.advanceTimersByTime(5000);
+    act(2,{kind:"pung"});
+    if (minimum===1) {
+      act(0,{kind:"win"});
+      expect(view(4).result).toMatchObject({winner:0,intrinsic:2});
+    } else {
+      expect(view(4).hand).toMatchObject({phase:"discard",seat:2});
+      expect(view(0).fanHint).toBeUndefined();
+    }
+  } finally { app.dispose(); }
+});
+
+test.each(["pung","kong","chow"] as const)("a short hand may still choose %s up to the normal deadline", kind => {
+  const fixed: Record<number,number> = {52:30,53:2};
+  [0,1,2,2,2,9,10,11,18,19,20,33,33].forEach((tile,i)=>fixed[2+4*i]=tile);
+  const {app,start,act,view} = fixture(shuffle(fixed,false));
+  try {
+    start();
+    act(0,{kind:"draw"});
+    act(0,{kind:"discard",tile:30});
+    act(1,{kind:"draw"});
+    act(1,{kind:"discard",tile:2});
+    const {actions,fanHint} = view(2);
+    expect(fanHint).toEqual({kind:"win",tile:2,actual:1,required:3,expiresAt:Date.now()+6000});
+    expect(actions.map(a=>a.kind)).toEqual(["kong","pung","chow","pass"]);
+    expect(()=>act(2,{kind:"win"})).toThrow();
+    vi.advanceTimersByTime(5999);
+    act(2,kind==="chow" ? {kind,first:0} : {kind});
+    expect(view(2).fanHint).toBeUndefined();
+    expect(view(4).hand.melds[2][0].kind).toBe(kind);
   } finally { app.dispose(); }
 });

@@ -20,10 +20,12 @@ export function forbiddenAfterCall(claim: Claim, tile: Tile): Tile[] {
   });
 }
 
+type Shortfall = { actual: number; required: number };
+
 type HandState =
   | { phase: "draw"; seat: Seat }
-  | { phase: "discard"; seat: Seat; drawn: "draw" | "kongDraw" | "doubleKongDraw" | null; forbidden?: readonly Tile[] }
-  | { phase: "claims"; from: Seat; tile: Tile; window: ClaimWindow; upgrade?: { index: number | "concealed"; chained: boolean } }
+  | { phase: "discard"; seat: Seat; drawn: "draw" | "kongDraw" | "doubleKongDraw" | null; selfCheck?: boolean | Shortfall; forbidden?: readonly Tile[] }
+  | { phase: "claims"; from: Seat; tile: Tile; window: ClaimWindow; hints: Map<Seat, Shortfall>; upgrade?: { index: number | "concealed"; chained: boolean } }
   | { phase: "seven"; seat: Seat; dealing: boolean; score: Score }
   | { phase: "win"; seat: Seat; from: Seat; tile: Tile; flowerScore?: Score; robbed?: boolean }
   | { phase: "exhausted" };
@@ -31,7 +33,7 @@ type HandState =
 export type PassedWinMode = "sameTile" | "allDiscards";
 
 export type WinCheck = (seat: Seat, concealed: readonly Tile[], melds: readonly Meld[], tile: Tile, from: Seat,
-  context: Pick<Win, "flowers" | "seatWind" | "source" | "last" | "opening">) => boolean;
+  context: Pick<Win, "flowers" | "seatWind" | "source" | "last" | "opening">) => boolean | Shortfall;
 
 // Internal hand kernel. The caller supplies the server clock, score eligibility
 // and authenticated seat. No Room registration until scoring and flower handling are complete.
@@ -253,7 +255,7 @@ export class MahjongHand {
       const kong = state.drawn && this.wall.remaining ? this.kongType(seat, tile) : null;
       if (kong !== null) actions.push({ kind: "declareKong", tile, kongType: kong === "concealed" ? "concealed" : "added" });
     }
-    if (this.canSelfDraw(seat)) actions.push({ kind: "selfDraw" });
+    if (this.checkSelfDraw(seat) === true) actions.push({ kind: "selfDraw" });
     return actions;
   }
 
@@ -273,10 +275,11 @@ export class MahjongHand {
     if (index === null) return false;
     const chained = state.drawn !== "draw";
     // Reserve the declared tile until all eligible robbing responses are resolved.
+    const hints = new Map<Seat, Shortfall>();
     const window = ClaimWindow.robKong(seat, other =>
       (index !== "concealed" || winningShapes([...this.hands[other],tile],this.melds[other].length,"distinctPairs").some(shape=>shape.kind==="orphans")) &&
-      this.canClaimWin(other, tile, seat, "robKong"), now);
-    if (window) this.state = { phase: "claims", from: seat, tile, window, upgrade: { index, chained } };
+      this.canClaimWin(other, tile, seat, "robKong", hints), now) ?? (hints.size ? ClaimWindow.hintOnly(now) : null);
+    if (window) this.state = { phase: "claims", from: seat, tile, window, hints, upgrade: { index, chained } };
     else this.upgrade(seat, tile, index, chained);
     return true;
   }
@@ -313,21 +316,39 @@ export class MahjongHand {
     return true;
   }
 
-  private canClaimWin(seat: Seat, tile: Tile, from: Seat, source: "discard" | "robKong") {
+  private canClaimWin(seat: Seat, tile: Tile, from: Seat, source: "discard" | "robKong", hints: Map<Seat, Shortfall>) {
     const passed = this.passed[seat];
     if (passed.has(tile) || (this.passedWinMode === "allDiscards" && passed.size > 0)) return false;
-    return this.canWin(seat, this.hands[seat], this.melds[seat], tile, from, this.context(seat, source));
+    const check = this.canWin(seat, this.hands[seat], this.melds[seat], tile, from, this.context(seat, source));
+    if (typeof check === "object") hints.set(seat, check);
+    return check === true;
   }
 
-  private canSelfDraw(seat: Seat): boolean {
+  private checkSelfDraw(seat: Seat) {
     if (this.state.phase !== "discard" || this.state.seat !== seat || !this.state.drawn) return false;
     const hand = this.hands[seat];
     const tile = hand[hand.length - 1];
-    return this.canWin(seat, hand.slice(0, -1), this.melds[seat], tile, seat, this.context(seat, this.state.drawn));
+    return this.state.selfCheck ??= this.canWin(seat, hand.slice(0, -1), this.melds[seat], tile, seat, this.context(seat, this.state.drawn));
+  }
+
+  fanHint(seat: Seat, now: number, drawExpiresAt: number) {
+    const state = this.state;
+    if (state.phase === "claims") {
+      const hint = state.hints.get(seat);
+      const expiresAt = state.window.deadline;
+      if (hint && now < expiresAt && !state.window.hasReplied(seat)) {
+        return { ...hint, kind: "win" as const, tile: state.tile, expiresAt };
+      }
+    } else if (state.phase === "discard" && now < drawExpiresAt) {
+      const hint = this.checkSelfDraw(seat);
+      if (typeof hint === "object") {
+        return { ...hint, kind: "selfDraw" as const, tile: this.hands[seat].at(-1)!, expiresAt: drawExpiresAt };
+      }
+    }
   }
 
   selfDrawWin(seat: Seat): boolean {
-    if (!this.canSelfDraw(seat)) return false;
+    if (this.checkSelfDraw(seat) !== true) return false;
     const tile = this.hands[seat].at(-1)!;
     this.state = { phase: "win", seat, from: seat, tile };
     return true;
@@ -337,8 +358,9 @@ export class MahjongHand {
     if (this.state.phase !== "discard" || seat !== this.state.seat) return false;
     const index = this.hands[seat].indexOf(tile);
     if (index < 0 || this.state.forbidden?.includes(tile)) return false;
+    const hints = new Map<Seat, Shortfall>();
     const hands = this.hands.map((concealed, id): Claimant => ({
-      concealed, canWin: id !== seat && this.canClaimWin(seats[id], tile, seat, "discard"),
+      concealed, canWin: id !== seat && this.canClaimWin(seats[id], tile, seat, "discard", hints),
     }));
     const window = ClaimWindow.open(seat, tile, { 0: hands[0], 1: hands[1], 2: hands[2], 3: hands[3] }, this.wall.remaining > 0, now, { winOnly: this.wall.remaining === 0, allowCall: (other,claim) => {
       if (claim.kind !== "chow" && claim.kind !== "pung") return true;
@@ -346,10 +368,10 @@ export class MahjongHand {
       const remaining = [...this.hands[other]];
       for (const t of own) remaining.splice(remaining.indexOf(t),1);
       return remaining.some(t=>!forbiddenAfterCall(claim,tile).includes(t));
-    } });
+    } }) ?? (hints.size ? ClaimWindow.hintOnly(now) : null);
     this.hands[seat].splice(index, 1);
     this.river.push({ seat, tile });
-    this.state = window ? { phase: "claims", from: seat, tile, window } : this.afterDiscard(seat);
+    this.state = window ? { phase: "claims", from: seat, tile, window, hints } : this.afterDiscard(seat);
     return true;
   }
 
