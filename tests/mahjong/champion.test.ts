@@ -1,10 +1,9 @@
 import { expect, test } from "vitest";
-import { championPrompt, loadLocalChampion, roomFanWeights, tileId } from "../../server/src/games/mahjong/bot/localChampion";
-import { botTurn } from "../../server/src/games/mahjong/bot/strategy";
+import { championPrompt, loadChampion, roomFanWeights, tileId } from "../../server/src/games/mahjong/bot/localChampion";
+import { botTurn, resolveChoice } from "../../server/src/games/mahjong/bot/strategy";
 import { MahjongHand } from "../../server/src/games/mahjong/runtime/hand";
 
-test("local champion requires explicit weights and maps HK tiles without hidden wall or opponent identities", () => {
-  expect(()=>loadLocalChampion("")).toThrow("MAHJONG_MODEL_ROOT");
+test("champion maps HK tiles without hidden wall or opponent identities", () => {
   expect([0,9,18,31,32,33,34,38].map(tileId)).toEqual(["wan-1","bing-1","tiao-1","red","green","white","spring","mei"]);
   const hand = new MahjongHand(0,()=>0.999,()=>false);
   const turn = botTurn(hand,{runtimeId:"t",revision:1,seat:0,handNumber:1},0,0,0);
@@ -27,4 +26,15 @@ test("champion fan weight follows the room minimum but does not alter chicken or
   [3.875,6.625,9.375].forEach((expected,i)=>expect(weights[i].fan).toBeCloseTo(expected,10));
   for(const w of weights)expect({...w,fan:base.fan}).toEqual(base);
   expect(base.fan).toBe(2.5);
+});
+
+test("bundled champion performs a legal neural discard without model path configuration", () => {
+  const timings:number[] = [];
+  const strategy = loadChampion(ms=>timings.push(ms));
+  const hand = new MahjongHand(0,()=>0.999,()=>false);
+  expect(hand.draw(0)).toBe(true);
+  const turn = botTurn(hand,{runtimeId:"packaged",revision:1,seat:0,handNumber:1},0,0,0);
+  const choice = strategy(turn);
+  expect(resolveChoice(turn,choice)).toBeDefined();
+  expect(timings).toHaveLength(1);
 });

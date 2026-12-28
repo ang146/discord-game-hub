@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc && node -e \"require('node:fs').cpSync('src/games/big-two/bot/professional','dist/server/src/games/big-two/bot/professional',{recursive:true})\"",
+    "build": "tsc && node -e \"require('node:fs').cpSync('src/games/big-two/bot/professional','dist/server/src/games/big-two/bot/professional',{recursive:true});require('node:fs').cpSync('src/games/mahjong/bot/champion','dist/server/src/games/mahjong/bot/champion',{recursive:true})\"",
     "start": "node dist/server/src/server.js"
   },
   "keywords": [],
