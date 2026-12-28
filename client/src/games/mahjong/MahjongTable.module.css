@@ -611,3 +611,19 @@ button.avatar { cursor: pointer; }
 .rankNumber { text-align: center; color: #aad6cc; }
 .rankPoints { text-align: right; color: #ffda86; font-variant-numeric: tabular-nums; }
 .finalRanking li:first-child .rankNumber { color: #ffda86; }
+
+.finalSkip {
+  display: block;
+  margin: .35em auto 0;
+  min-width: 5em;
+  padding: .25em .8em;
+  font: inherit;
+  font-weight: bold;
+  color: #fff9e8;
+  border: 1px solid #d7b471;
+  border-radius: .35em;
+  background: #174840;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.finalSkip:disabled { opacity: .5; cursor: default; }

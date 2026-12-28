@@ -1,4 +1,4 @@
-import type { MahjongAction, MahjongRequest } from "../../../../../shared/games/mahjong/v2Mahjong";
+import type { MahjongRequest } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { readBigTwoRequest } from "../../../games/big-two/runtime/bigTwoRequest";
 import type { BigTwoRequest } from "../../../../../shared/games/big-two/v2BigTwo";
 import type { JsonObject, JsonValue } from "../../application";
@@ -252,7 +252,7 @@ export function parseBigTwoRequest(payload: unknown): BigTwoRequest {
   return request;
 }
 
-function parseMahjongAction(payload: unknown): MahjongAction {
+function parseMahjongAction(payload: unknown): MahjongRequest["action"] {
   const action = requireObject(payload);
   const { kind, tile, first } = action;
   switch (kind) {
@@ -266,7 +266,7 @@ function parseMahjongAction(payload: unknown): MahjongAction {
       if (typeof first === "number" && Number.isInteger(first) && first >= 0 && first < 27) return { kind, first };
       break;
     case "draw": case "selfDraw": case "pass": case "takeSeven": case "replaceSeven":
-    case "pung": case "kong": case "win":
+    case "pung": case "kong": case "win": case "skipFinalRanking":
       requireExactKeys(action, ["kind"]);
       return { kind };
   }

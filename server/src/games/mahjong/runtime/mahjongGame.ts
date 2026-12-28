@@ -85,6 +85,7 @@ class MahjongGame implements GameRuntime {
   private settlement: Settlement | null = null;
   private collecting = false;
   private finalRanking = false;
+  private readonly finalRankingSkips = new Set<Seat>();
   private nextAt: number | null = null;
 
   private readonly botSeats: Seat[];
@@ -250,7 +251,12 @@ class MahjongGame implements GameRuntime {
       actions,
       hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : {...hand, flowerScore}, nextAt: this.nextAt,
       ...(this.collecting && this.nextAt !== null && {collectingUntil:this.nextAt}),
-      ...(this.finalRanking && this.nextAt !== null && {finalRankingUntil:this.nextAt}),
+      ...(this.finalRanking && this.nextAt !== null && {
+        finalRankingUntil:this.nextAt,
+        ...(seat !== null && !this.botSeats.includes(seat) && {
+          finalRankingCanSkip: !this.room.isDisconnected(viewerId) && now < this.nextAt && !this.finalRankingSkips.has(seat),
+        }),
+      }),
       progress: { ...progress, totals: totals.map(String) },
       result: result && win ? {
         kind: win.kind, deltas: result.deltas.map(String),
@@ -266,10 +272,20 @@ class MahjongGame implements GameRuntime {
 
   act(userId: string, request: unknown): boolean {
     const seat = this.seat(userId);
-    if (this.shouldEnd || this.openingUntil !== null || this.settlement || seat === null || this.room.isDisconnected(userId) ||
+    if (this.shouldEnd || this.openingUntil !== null || seat === null || this.room.isDisconnected(userId) ||
         !record(request, ["runtimeId","handNumber","revision","action"]) ||
         request.runtimeId !== this.runtimeId || request.handNumber !== this.handNumber ||
         request.revision !== this.revision) return false;
+    if (this.finalRanking) {
+      if (!record(request.action, ["kind"]) || request.action.kind !== "skipFinalRanking" ||
+          this.nextAt === null || Date.now() >= this.nextAt || this.botSeats.includes(seat) ||
+          this.finalRankingSkips.has(seat)) return false;
+      this.finalRankingSkips.add(seat);
+      // Like concurrent claims, keep the revision stable so other voters' requests remain valid.
+      if (seats.every(s => this.botSeats.includes(s) || this.finalRankingSkips.has(s))) this.dispose();
+      return true;
+    }
+    if (this.settlement) return false;
     return this.submit(seat, request.action);
   }
 

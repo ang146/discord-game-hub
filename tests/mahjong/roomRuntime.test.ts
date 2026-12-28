@@ -164,7 +164,7 @@ test("application drives claim deadlines and disposes pending timers", () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("four actual hands finish one circle, publish exact totals then release the runtime", () => {
+test.each([false,true])("four actual hands finish one circle and release on skip votes=%s", shouldSkip => {
   let remaining = 0;
   let random = firstDiscard(false);
   const { app, start, act, view, request } = fixture(() => {
@@ -188,6 +188,7 @@ test("four actual hands finish one circle, publish exact totals then release the
     expect(end.progress.totals.reduce((a,b) => a+BigInt(b),0n)).toBe(0n);
     if (dealer===3) expect(end.progress.totals).toEqual(["0","0","0","0"]);
     expect(end.finalRankingUntil).toBeUndefined();
+    expect(() => act(dealer,{kind:"skipFinalRanking"})).toThrow();
     vi.advanceTimersByTime(200);
     expect(() => app.gameAction(old)).toThrow();
     if (dealer===3) {
@@ -199,9 +200,25 @@ test("four actual hands finish one circle, publish exact totals then release the
         expect(view(viewer).finalRankingUntil).toBe(ranking.finalRankingUntil);
         expect(view(viewer).actions).toEqual([]);
       }
-      vi.advanceTimersByTime(MAHJONG_FINAL_RANKING_MS-1);
-      expect(app.getRoom(host).status).toBe("IN_PLAY");
-      vi.advanceTimersByTime(1);
+      expect(ranking.finalRankingCanSkip).toBeUndefined();
+      expect(() => act(4,{kind:"skipFinalRanking"})).toThrow();
+      expect(view(0).finalRankingCanSkip).toBe(true);
+      if (shouldSkip) {
+        const requests = [0,1,2,3].map(id => request(id,{kind:"skipFinalRanking"}));
+        for (const [id,vote] of requests.slice(0,3).entries()) {
+          app.gameAction(vote);
+          expect(app.getRoom(host).status).toBe("IN_PLAY");
+          expect(view(id).finalRankingCanSkip).toBe(false);
+          expect(view(4).finalRankingUntil).toBe(ranking.finalRankingUntil);
+          expect(() => app.gameAction(vote)).toThrow();
+        }
+        app.gameAction(requests[3]);
+      } else {
+        act(0,{kind:"skipFinalRanking"});
+        vi.advanceTimersByTime(MAHJONG_FINAL_RANKING_MS-1);
+        expect(app.getRoom(host).status).toBe("IN_PLAY");
+        vi.advanceTimersByTime(1);
+      }
     } else expect(view(4).finalRankingUntil).toBeUndefined();
   }
   expect(app.getRoom(host).status).toBe("WAITING");
@@ -259,7 +276,15 @@ test.each([1,2,3])("%i human seats and fixed vacant bots complete a circle witho
     if (dealer===3) {
       expect(game().finalRankingUntil).toBe(Date.now()+MAHJONG_FINAL_RANKING_MS);
       expect(game().botSeats).toHaveLength(4-count);
-      vi.advanceTimersByTime(MAHJONG_FINAL_RANKING_MS);
+      const votes=people.slice(0,count).map(p=>{
+        const {runtimeId,revision,handNumber,finalRankingCanSkip}=app.getRoom(p).game!;
+        expect(finalRankingCanSkip).toBe(true);
+        return {...p,gameId:"mahjong",request:{runtimeId,revision,handNumber,action:{kind:"skipFinalRanking"}}};
+      });
+      votes.forEach((vote,i)=>{
+        app.gameAction(vote);
+        expect(app.getRoom(host).status).toBe(i===count-1?"WAITING":"IN_PLAY");
+      });
     }
   }
   expect(app.getRoom(host).status).toBe("WAITING");

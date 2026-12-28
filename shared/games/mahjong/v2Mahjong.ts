@@ -4,7 +4,7 @@ export const MAHJONG_CLAIM_WINDOW_MS = 6000;
 export const MAHJONG_FAN_HINT_MS = 4000;
 export const MAHJONG_COLLECTION_MS = 650;
 export const MAHJONG_REVEAL_HOLD_MS = 2000;
-export const MAHJONG_FINAL_RANKING_MS = 10000;
+export const MAHJONG_FINAL_RANKING_MS = 15000;
 
 type Claim = { kind: "chow"; first: number } | { kind: "pung" | "kong" | "win" };
 export type MahjongAction = Claim
@@ -17,7 +17,7 @@ export type MahjongRequest = {
   runtimeId: string;
   handNumber: number;
   revision: number;
-  action: MahjongAction;
+  action: MahjongAction | { kind: "skipFinalRanking" };
 };
 
 type KongTile = { from: number; tile: number };
@@ -35,6 +35,8 @@ export type MahjongSnapshot = {
   nextAt: number | null;
   collectingUntil?: number;
   finalRankingUntil?: number;
+  // Viewer-specific vote eligibility; absent for spectators.
+  finalRankingCanSkip?: boolean;
   actions: MahjongAction[];
   // Private duration of the viewer's current timed prompt.
   actionWindowMs?: number;

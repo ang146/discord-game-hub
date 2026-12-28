@@ -119,10 +119,13 @@ function SettlementCard({ result, winner, name, avatar, flowers }: {
   </article>;
 }
 
-function FinalRanking({ totals, name, avatar }: {
+function FinalRanking({ totals, name, avatar, canSkip, skip, pending }: {
   totals: string[];
   name: (seat: number) => string;
   avatar: (seat: number) => string | undefined;
+  canSkip?: boolean;
+  skip?: () => void;
+  pending: boolean;
 }) {
   const hk = useMessages() === zhHK;
   const ranked = totals.map((total, seat) => ({ seat, total, points: BigInt(total) }))
@@ -137,6 +140,8 @@ function FinalRanking({ totals, name, avatar }: {
         <b className={styles.rankPoints}>{total.startsWith("-") || total === "0" ? total : "+" + total}{hk ? " 分" : " pts"}</b>
       </li>)}
     </ol>
+    {skip && canSkip !== undefined && <button type="button" className={styles.finalSkip}
+      data-final-skip disabled={!canSkip || pending} onClick={skip}>{hk ? "跳過" : "Skip"}</button>}
   </article>;
 }
 
@@ -276,7 +281,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
     return () => window.clearInterval(timer);
   }, [refreshUntil, offset]);
 
-  async function play(action: MahjongAction, clickedAt: number) {
+  async function play(action: MahjongRequest["action"], clickedAt: number) {
     if (!send || disabled || locked.current || (deadline !== null && clickedAt+offset >= deadline)) return;
     locked.current = true;
     setPending(true);
@@ -336,7 +341,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         {own >= 0 && dealer !== null && <span>{hk ? "座風 " : "Seat wind: "}{(hk ? [...winds] : ["East","South","West","North"])[(own-dealer+4)%4]}</span>}
       </footer>
       {game.finalRankingUntil != null
-        ? <FinalRanking totals={progress.totals} name={seatName} avatar={seatAvatar}/>
+        ? <FinalRanking totals={progress.totals} name={seatName} avatar={seatAvatar}
+          canSkip={game.finalRankingCanSkip} pending={!!busy || pending}
+          skip={send && own >= 0 && !spectator ? () => void play({kind:"skipFinalRanking"},Date.now()) : undefined}/>
         : !collecting && result && winner != null
         ? <SettlementCard result={result} winner={winner} name={seatName(winner)} avatar={winnerAvatar} flowers={!!hand.flowerScore}/>
         : <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>

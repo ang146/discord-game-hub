@@ -4,7 +4,7 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 
 ## Mahjong closeout
 - Native Discord acceptance of packet dealing, round-robin opening flower replacement, and competing claim priority remains optional after automated coverage; the physical deal is implemented.
-- Confirm the final standings panel at the end of the configured circles in native Discord. Choose the replacement victory sound.
+- Confirm final standings and the unanimous Skip / fifteen-second return at the end of the configured circles in native Discord. Choose the replacement victory sound.
 - During deployment, package or provision the pinned Mahjong Bot dependency with its MIT notice, record any model-author clarification, and validate Pi performance.
 - Follow the milestone guide in [games/MAHJONG.md](games/MAHJONG.md). Merge the completed Mahjong game and Bot integration into dev only at the agreed acceptance milestone.
 - Finalize release only after both Big Two and Mahjong are accepted.

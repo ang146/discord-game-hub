@@ -532,3 +532,10 @@ describe("V2 Socket.IO response and lifecycle boundaries", () => {
     expect(adapterSource).not.toMatch(/\bnew\s+(Room|Lobby)\b/);
   });
 });
+
+test("final ranking skip accepts only the exact authenticated request payload", async () => {
+  const { parseMahjongRequest } = await import("../../server/src/platform/transport/socket/validation");
+  const request = {roomId:"room",runtimeId:"runtime",handNumber:4,revision:20,action:{kind:"skipFinalRanking"}};
+  expect(parseMahjongRequest(request)).toEqual(request);
+  expect(()=>parseMahjongRequest({...request,action:{kind:"skipFinalRanking",seat:1}})).toThrow();
+});
