@@ -119,6 +119,27 @@ function SettlementCard({ result, winner, name, avatar, flowers }: {
   </article>;
 }
 
+function FinalRanking({ totals, name, avatar }: {
+  totals: string[];
+  name: (seat: number) => string;
+  avatar: (seat: number) => string | undefined;
+}) {
+  const hk = useMessages() === zhHK;
+  const ranked = totals.map((total, seat) => ({ seat, total, points: BigInt(total) }))
+    .sort((a, b) => a.points === b.points ? a.seat - b.seat : a.points > b.points ? -1 : 1);
+  return <article className={styles.finalRanking} role="status" data-final-ranking>
+    <h2>{hk ? "全場結算" : "Final standings"}</h2>
+    <ol>
+      {ranked.map(({seat, total}, index) => <li key={seat} data-ranking-seat={seat}>
+        <b className={styles.rankNumber}>{index + 1}</b>
+        <V2Avatar className={styles.avatar} displayName={name(seat)} src={avatar(seat)}/>
+        <strong title={name(seat)}>{name(seat)}</strong>
+        <b className={styles.rankPoints}>{total.startsWith("-") || total === "0" ? total : "+" + total}{hk ? " 分" : " pts"}</b>
+      </li>)}
+    </ol>
+  </article>;
+}
+
 function actionPreviewTiles(action: MahjongAction, hand: MahjongSnapshot["hand"]): number[] {
   if (action.kind === "chow") {
     const sequence = [action.first, action.first + 1, action.first + 2];
@@ -285,8 +306,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const winner = result?.winner;
   const seatName = (seat: number) => members.find(member => member.userId === seats[seat]?.userId)?.displayName ??
     (game.botSeats?.includes(seat) ? botSeatName(seat) : (hk ? "座位 " : "Seat ") + (seat + 1));
-  const winnerAvatar = winner == null ? undefined : members.find(m => m.userId === seats[winner]?.userId)?.avatarUrl
-    ?? (game.botSeats?.includes(winner) ? "/bot.png" : undefined);
+  const seatAvatar = (seat: number) => members.find(m => m.userId === seats[seat]?.userId)?.avatarUrl
+    ?? (game.botSeats?.includes(seat) ? "/bot.png" : undefined);
+  const winnerAvatar = winner == null ? undefined : seatAvatar(winner);
   const collectingUntil = game.collectingUntil;
   const collecting = collectingUntil != null;
   const collectElapsed = collectingUntil != null && room.serverTime != null
@@ -313,7 +335,9 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         <span>{stage}</span>
         {own >= 0 && dealer !== null && <span>{hk ? "座風 " : "Seat wind: "}{(hk ? [...winds] : ["East","South","West","North"])[(own-dealer+4)%4]}</span>}
       </footer>
-      {!collecting && result && winner != null
+      {game.finalRankingUntil != null
+        ? <FinalRanking totals={progress.totals} name={seatName} avatar={seatAvatar}/>
+        : !collecting && result && winner != null
         ? <SettlementCard result={result} winner={winner} name={seatName(winner)} avatar={winnerAvatar} flowers={!!hand.flowerScore}/>
         : <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>
           <span>{stage}</span><strong>{hand.remaining}</strong>
@@ -343,7 +367,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         const flowers = reveal?.flowers ?? hand.flowers[seat];
         return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat} data-settled={!!reveal}>
           <div className={styles.player} data-active={active === seat}>
-            <WinnerConfetti active={!collecting && winner===seat} direction={direction} celebrationKey={game.handNumber}>
+            <WinnerConfetti active={!collecting && game.finalRankingUntil == null && winner===seat} direction={direction} celebrationKey={game.handNumber}>
               <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
             </WinnerConfetti>
             <div><strong>{member.displayName}</strong>
