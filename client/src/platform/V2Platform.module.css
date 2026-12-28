@@ -940,6 +940,11 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   pointer-events: none;
 }
 
+@media (height < 365px) {
+  .liveRoom .roomHeading:has(.gameHeading[data-mahjong="true"]) { top: 0; }
+  .gameHeading[data-mahjong="true"] { line-height: 1.1; }
+}
+
 .liveRoom .roomHeaderActions { pointer-events: auto; gap: 0.7vw; }
 .liveRoom .roomHeaderActions .dangerButton,
 .liveRoom .settingsTrigger {
