@@ -1,6 +1,8 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import http from 'http';
+import { resolve } from 'node:path';
+import { FileSpectatorSharingStore } from './platform/storage/fileSpectatorSharingStore';
 import { Server } from 'socket.io';
 import { createAuthRouter } from './auth/router';
 import { V2SessionStore } from './auth/session';
@@ -26,6 +28,7 @@ const io     = new Server(server, { cors: { origin: '*' } });
 const enableMahjong = process.env.ENABLE_MAHJONG === "1";
 const dispose = attachV2Platform(io, v2Sessions, {
   enableMahjong,
+  sharingStore: new FileSpectatorSharingStore(resolve(process.env.SPECTATOR_SHARING_PATH ?? '.local-data/spectator-sharing.json')),
   localModelRoot: enableMahjong ? process.env.MAHJONG_MODEL_ROOT : undefined,
 });
 server.on('close', dispose);

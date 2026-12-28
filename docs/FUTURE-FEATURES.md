@@ -9,7 +9,7 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 - Rebuild and preview hashed assets before real Discord acceptance; do not merge until accepted.
 
 ## Mahjong closeout
-- Complete persistent authenticated personal preferences, including language, audio, auto-draw and spectator hand privacy.
+- Confirm personal settings in native Discord after server and Activity restart; language/audio/auto-draw are saved on the client and spectator hand-sharing persists per authenticated account on the server.
 - Complete the physical deal animation: visible stacked tiles, authoritative dice and wall break, clockwise physical draws, three four-tile packets per seat, final single tiles and dealer jump, and tail replacement draws.
 - Verify the tilted table layout, tile walls, hands and discards, reconnect and privacy across real Discord clients and mobile; complete a full circle.
 - During deployment, package or provision the pinned Mahjong Bot dependency with its MIT notice, record any model-author clarification, and validate Pi performance.

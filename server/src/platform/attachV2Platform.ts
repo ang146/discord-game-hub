@@ -5,6 +5,7 @@ import {
   type V2SessionStore,
 } from "../auth/session";
 import { PlatformApplication } from "./application";
+import type { SpectatorSharingStore } from "./application/spectatorSharingStore";
 import { bigTwoRegistration } from "../games/big-two/runtime/bigTwoGame";
 import { mahjongTestRegistration } from "../games/mahjong/runtime/mahjongGame";
 import { loadLocalChampion } from "../games/mahjong/bot/localChampion";
@@ -21,6 +22,7 @@ export function createV2Platform() {
 export function attachV2Platform(io: Server, sessions: V2SessionStore, options: {
   enableMahjong?: boolean;
   localModelRoot?: string;
+  sharingStore?: SpectatorSharingStore;
 } = {}) {
   if (options.localModelRoot && process.env.NODE_ENV === "production")
     throw new Error("Local Mahjong weights are for development only");
@@ -30,7 +32,7 @@ export function attachV2Platform(io: Server, sessions: V2SessionStore, options: 
     bigTwoRegistration,
     ...(options.enableMahjong ? [mahjongTestRegistration(Math.random, 6000,
       strategy ? { strategy, delayMs: 550 } : undefined, false, true)] : []),
-  ]);
+  ], undefined, options.sharingStore);
   const presence = new PlayerPresenceManager(60_000, (identity, transition) =>
     platform.presenceChanged(identity, transition));
   registerV2SocketSessionAuthentication(io, sessions);
