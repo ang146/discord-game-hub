@@ -1,8 +1,8 @@
-# Discord Poker Games
+# Discord Game Hub
 
 This is my personal project on creating a games playground in Discord using DiscordSDK and Discord activity. The project is purely created using Claude and few manual adjustments.
 
-Current games collection include: Big Two (Chinese Poker)
+Current games collection includes Big Two (Chinese Poker) and Hong Kong Mahjong.
 
 ## Environment Variables
 
@@ -35,6 +35,10 @@ Then run the following command to start both client and server
 ```bash
   npm run dev
 ```
+
+## Docker
+
+See [Deployment](docs/DEPLOYMENT.md) for the production image, Compose, runtime credentials and acceptance workflow.
 
 ## License
 

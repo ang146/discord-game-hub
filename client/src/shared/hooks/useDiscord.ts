@@ -14,8 +14,6 @@ export type DiscordAuthState =
       instanceId: string;
     };
 
-const discordSdk = new DiscordSDK(import.meta.env.VITE_DISCORD_CLIENT_ID);
-
 export function useDiscord(): DiscordAuthState {
   const [state, setState] = useState<DiscordAuthState>({ status: 'loading' });
   const didInit = useRef(false);
@@ -26,10 +24,18 @@ export function useDiscord(): DiscordAuthState {
 
     async function init() {
       try {
+        const config = await fetch('/api/config', { cache: 'no-store' });
+        if (!config.ok) {
+          setState({ status: 'error', reason: 'authUnavailable' });
+          return;
+        }
+        const { clientId } = (await config.json()) as { clientId?: unknown };
+        if (typeof clientId !== 'string' || !clientId) throw new Error('Missing Discord application ID');
+        const discordSdk = new DiscordSDK(clientId);
         await discordSdk.ready();
 
         const { code } = await discordSdk.commands.authorize({
-          client_id: import.meta.env.VITE_DISCORD_CLIENT_ID,
+          client_id: clientId,
           response_type: 'code',
           state: '',
           prompt: 'none',
