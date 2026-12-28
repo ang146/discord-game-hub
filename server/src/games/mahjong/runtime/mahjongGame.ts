@@ -224,8 +224,11 @@ class MahjongGame implements GameRuntime {
     const hand = this.hand.view(opening ? null : seat, now);
     const actor = !opening && !result && !this.room.isDisconnected(viewerId) ? seat : null;
     const fanHint = actor === null ? undefined : this.hand.fanHint(actor, now, this.drawHintUntil);
+    // The hint's pass is private to its own authenticated viewer, never a bot offer.
+    const actions = actor === null ? [] : this.hand.legalActions(actor, now);
+    if (fanHint?.kind === "win" && !actions.some(action => action.kind === "pass")) actions.push({ kind: "pass" });
     // A shorter private wait must look like any other pending claim to bystanders.
-    if (!hand.options.length) hand.deadline = null;
+    if (!hand.options.length && fanHint?.kind !== "win") hand.deadline = null;
     // The internal flower score also carries a decomposition. Keep the public hand numeric.
     const flowerScore = result && hand.flowerScore
       ? { intrinsic: hand.flowerScore.intrinsic, payable: hand.flowerScore.payable } : null;
@@ -235,7 +238,7 @@ class MahjongGame implements GameRuntime {
       botSeats: [...this.botSeats], sharedHands,
       ...(wall && {wall:{...wall,front:opening ? 0 : wall.front,back:opening ? 0 : wall.back,replacementSeats:opening ? [] : wall.replacementSeats,readyAt:this.openingUntil}}),
       ...(fanHint && { fanHint }),
-      actions: actor === null ? [] : this.hand.legalActions(actor, now),
+      actions,
       hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : {...hand, flowerScore}, nextAt: this.nextAt,
       ...(this.collecting && this.nextAt !== null && {collectingUntil:this.nextAt}),
       progress: { ...progress, totals: totals.map(String) },

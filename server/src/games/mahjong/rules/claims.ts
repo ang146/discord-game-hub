@@ -38,14 +38,23 @@ export class ClaimWindow {
   readonly deadline: number;
   private readonly offers = new Map<Seat, Claim[]>();
   private readonly replies = new Map<Seat, Response>();
+  private readonly hintSeats = new Set<Seat>();
 
-  private constructor(now: number, duration = MAHJONG_CLAIM_WINDOW_MS) {
+  private constructor(now: number, readonly duration = MAHJONG_CLAIM_WINDOW_MS) {
     this.deadline = now + duration;
   }
 
-  // No responders, offers or declined wins. Only the clock can close this window.
+  // A hint can be dismissed but is never a real claim or a declined win.
   static hintOnly(now: number) {
     return new ClaimWindow(now, MAHJONG_FAN_HINT_MS);
+  }
+
+  includeHints(seats: Iterable<Seat>) {
+    for (const seat of seats) this.hintSeats.add(seat);
+  }
+
+  private isOpen(now: number) {
+    return Number.isFinite(now) && now >= this.deadline - this.duration && now < this.deadline;
   }
 
   hasReplied(seat: Seat) {
@@ -76,13 +85,18 @@ export class ClaimWindow {
   }
 
   options(seat: Seat, now: number): Claim[] {
-    if (!Number.isFinite(now) || now < this.deadline - MAHJONG_CLAIM_WINDOW_MS || now >= this.deadline || this.replies.has(seat)) return [];
+    if (!this.isOpen(now) || this.replies.has(seat)) return [];
     return (this.offers.get(seat) ?? []).map(option => ({ ...option }));
   }
 
   respond(seat: Seat, response: Response, now: number): boolean {
     const options = this.options(seat, now);
-    if (!options.length) return false;
+    if (!options.length) {
+      if (response.kind !== "pass" || !this.isOpen(now) || !this.hintSeats.has(seat) || this.replies.has(seat))
+        return false;
+      this.replies.set(seat, { kind: "pass" });
+      return true;
+    }
     const choice = response.kind === "pass" ? response : options.find(option =>
       option.kind === response.kind && (option.kind !== "chow" ||
         (response.kind === "chow" && option.first === response.first)));
@@ -105,7 +119,10 @@ export class ClaimWindow {
   // undefined = still waiting, null = continue drawing. Default 截糊 is clockwise from the discard.
   result(now: number): { seat: Seat; claim: Claim } | null | undefined {
     if (!Number.isFinite(now)) return undefined;
-    if (now < this.deadline && (!this.offers.size || this.replies.size < this.offers.size)) return undefined;
+    // Real offers determine a regular window; hint replies cannot shorten another
+    // seat's legal response time. With only hints, all may dismiss early.
+    const responders = this.offers.size ? [...this.offers.keys()] : [...this.hintSeats];
+    if (now < this.deadline && (!responders.length || responders.some(seat => !this.replies.has(seat)))) return undefined;
     const priorities: readonly (readonly Claim["kind"][])[] = [["win"], ["pung", "kong"], ["chow"]];
     for (const tier of priorities) {
       for (const seat of this.offers.keys()) {
