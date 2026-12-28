@@ -221,7 +221,10 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const [failed, setFailed] = useState(false);
   const locked = useRef(false);
   const remaining = deadline === null ? null : Math.max(0, deadline - now - offset);
-  const hint = canAct && game.fanHint && now + offset < game.fanHint.expiresAt ? game.fanHint : undefined;
+  const [dismissedSelfDrawHint, setDismissedSelfDrawHint] = useState(false);
+  const hint = canAct && game.fanHint && now + offset < game.fanHint.expiresAt &&
+    !(game.fanHint.kind === "selfDraw" && dismissedSelfDrawHint) ? game.fanHint : undefined;
+  const displayRemaining = remaining ?? (hint ? Math.max(0, hint.expiresAt - now - offset) : null);
   const refreshUntil = deadline ?? hint?.expiresAt;
   const disabled = busy || pending || remaining === 0;
 
@@ -352,7 +355,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
             </div>
               {own === seat && (buttons.length > 0 || hint || failed) && <div className={styles.actions} data-hand-actions>
                 {failed && <span role="alert">{hk ? "操作未完成" : "Action failed"}</span>}
-                {remaining !== null && <time>{(Math.ceil(remaining/100)/10).toFixed(1)}s</time>}
+                {displayRemaining !== null && <time>{(Math.ceil(displayRemaining/100)/10).toFixed(1)}s</time>}
                 {hint && <span role="status" className={styles.shortfall}>
                   {hk ? `番數不足（${hint.actual} 番，需 ${hint.required} 番）` : `Insufficient fan (${hint.actual} of ${hint.required})`}
                 </span>}
@@ -366,7 +369,10 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
                     ? action.kongType === "concealed" ? (hk ? "暗槓" : "Concealed kong") : (hk ? "加槓" : "Added kong")
                     : labels[action.kind]}
                   {actionPreviewTiles(action,hand).map((tile,n) => <Tile key={n} id={tile}/>)}
-                </button>)}</div>
+                </button>)}
+                  {hint?.kind === "selfDraw" && <button type="button" data-dismiss-hint disabled={busy || pending}
+                    onClick={() => setDismissedSelfDrawHint(true)}>{labels.pass}</button>}
+                </div>
               </div>}
           </div>
           <div className={styles.exposed} data-exposed={direction} data-many={flowers.length + melds.length * 4 > 14}>

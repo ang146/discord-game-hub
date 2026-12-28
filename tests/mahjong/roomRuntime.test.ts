@@ -384,15 +384,17 @@ test("hint alone is private even with sharing, needs no reply and expires at fou
   try {
     const {revision,fanHint} = view(0);
     expect(fanHint).toEqual({kind:"win",tile:33,actual:2,required:5,expiresAt:Date.now()+4000});
-    expect(view(0).actions).toEqual([]);
+    expect(view(0).actions).toEqual([{kind:"pass"}]);
     expect(view(0).hand.options).toEqual([]);
+    expect(view(0).hand.deadline).toBe(fanHint?.expiresAt);
     app.setSpectatorSharing({...host,enabled:true});
     expect(view(4).sharedHands).toHaveLength(1);
     for (const id of [1,2,3,4]) {
       expect(view(id)).not.toHaveProperty("fanHint");
       expect(view(id).hand.deadline).toBeNull();
     }
-    for (const kind of ["pass","win"]) expect(()=>act(0,{kind})).toThrow();
+    expect(()=>act(0,{kind:"win"})).toThrow();
+    for (const seat of [1,2,3,4]) expect(()=>act(seat,{kind:"pass"})).toThrow();
     app.presenceChanged(host,"disconnected");
     expect(view(0).fanHint).toBeUndefined();
     vi.advanceTimersByTime(3999);
@@ -467,5 +469,37 @@ test.each(["pung","kong","chow"] as const)("a short hand may still choose %s up 
     act(2,kind==="chow" ? {kind,first:0} : {kind});
     expect(view(2).fanHint).toBeUndefined();
     expect(view(4).hand.melds[2][0].kind).toBe(kind);
+  } finally { app.dispose(); }
+});
+
+test("a hint-only Pass closes its four-second window early without passing a real win", () => {
+  const {app,act,view,request} = fanTable();
+  try {
+    const pass = request(0,{kind:"pass"});
+    expect(view(0).actions).toEqual([{kind:"pass"}]);
+    act(0,{kind:"pass"});
+    expect(view(0).fanHint).toBeUndefined();
+    expect(view(2).actions).toEqual([{kind:"draw"}]);
+    expect(() => app.gameAction(pass)).toThrow();
+    act(2,{kind:"draw"});
+    act(2,{kind:"discard",tile:33});
+    expect(view(0).fanHint?.actual).toBe(2);
+  } finally { app.dispose(); }
+});
+
+test("a hint Pass cannot shorten a different seat's six-second legal decision", () => {
+  const {app,act,view} = fanTable(5,true);
+  try {
+    const before = view(4);
+    const deadline = view(2).hand.deadline;
+    act(0,{kind:"pass"});
+    expect(view(0).fanHint).toBeUndefined();
+    expect(view(0).actions).toEqual([]);
+    expect(view(2).hand.deadline).toBe(deadline);
+    expect(view(4)).toEqual(before);
+    expect(()=>act(0,{kind:"pass"})).toThrow();
+    vi.advanceTimersByTime(5999);
+    act(2,{kind:"pung"});
+    expect(view(4).hand).toMatchObject({phase:"discard",seat:2});
   } finally { app.dispose(); }
 });

@@ -279,6 +279,7 @@ export class MahjongHand {
     const window = ClaimWindow.robKong(seat, other =>
       (index !== "concealed" || winningShapes([...this.hands[other],tile],this.melds[other].length,"distinctPairs").some(shape=>shape.kind==="orphans")) &&
       this.canClaimWin(other, tile, seat, "robKong", hints), now) ?? (hints.size ? ClaimWindow.hintOnly(now) : null);
+    window?.includeHints(hints.keys());
     if (window) this.state = { phase: "claims", from: seat, tile, window, hints, upgrade: { index, chained } };
     else this.upgrade(seat, tile, index, chained);
     return true;
@@ -369,6 +370,7 @@ export class MahjongHand {
       for (const t of own) remaining.splice(remaining.indexOf(t),1);
       return remaining.some(t=>!forbiddenAfterCall(claim,tile).includes(t));
     } }) ?? (hints.size ? ClaimWindow.hintOnly(now) : null);
+    window?.includeHints(hints.keys());
     this.hands[seat].splice(index, 1);
     this.river.push({ seat, tile });
     this.state = window ? { phase: "claims", from: seat, tile, window, hints } : this.afterDiscard(seat);
