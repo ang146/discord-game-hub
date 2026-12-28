@@ -15,11 +15,11 @@ import type { BigTwoSnapshot } from "../../shared/games/big-two/v2BigTwo";
 import { sortCards } from "../../shared/games/big-two/cardLogic";
 import { V2_EGG, V2_LOBBY_PEOPLE, V2_SOCKET_EVENTS, type EggThrow, type LobbyPerson } from "../../shared/platform/v2SocketEvents";
 
-async function livePlatform(enableMahjong = false, sharingStore?: SpectatorSharingStore) {
+async function livePlatform(sharingStore?: SpectatorSharingStore) {
   const http = createServer();
   const server = new Server(http);
   const sessions = new V2SessionStore();
-  const dispose = attachV2Platform(server, sessions, { enableMahjong, sharingStore });
+  const dispose = attachV2Platform(server, sessions, { sharingStore });
   const sockets: Socket[] = [];
   http.listen(0, "127.0.0.1");
   await once(http, "listening");
@@ -214,8 +214,8 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
   }
 }, 25_000);
 
-test("the authenticated Activity composition advertises and creates Mahjong when enabled", async () => {
-  const {connect,close} = await livePlatform(true);
+test("the authenticated Activity composition advertises and creates Mahjong by default", async () => {
+  const {connect,close} = await livePlatform();
   try {
     const {client} = await connect("player");
     expect((await client.sync()).games?.map(game => game.gameId)).toEqual(["big-two","mahjong"]);
@@ -241,13 +241,14 @@ test("the authenticated Activity composition advertises and creates Mahjong when
   } finally { await close(); }
 }, 20_000);
 
-test("authenticated default Activity advertises and permits only Big Two", async () => {
+test("authenticated Activity defaults new rooms to Big Two while offering Mahjong", async () => {
   const {connect,close} = await livePlatform();
   try {
     const {client}=await connect("player");
-    expect((await client.sync()).games?.map(game=>game.gameId)).toEqual(["big-two"]);
-    await expect(client.createRoom({roomId:"invalid",roomName:"Mahjong",gameId:"mahjong"}))
-      .rejects.toMatchObject({code:"INVALID_GAME"});
+    expect((await client.sync()).games?.map(game=>game.gameId)).toEqual(["big-two","mahjong"]);
+    const room = await client.createRoom({roomId:"default",roomName:"Table"});
+    expect(room.selectedGame.gameId).toBe("big-two");
+    expect((await client.changeSelectedGame(room.roomId,"mahjong")).selectedGame.gameId).toBe("mahjong");
   } finally { await close(); }
 });
 
@@ -257,7 +258,7 @@ test("authenticated spectator sharing survives server restart and revocation rem
   const file = join(dir, "sharing.json");
   const roomId = "sharing-restart";
   try {
-    let instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    let instance = await livePlatform(new FileSpectatorSharingStore(file));
     try {
       const a = await instance.connect("saved-user");
       const b = await instance.connect("another-user");
@@ -267,7 +268,7 @@ test("authenticated spectator sharing survives server restart and revocation rem
       expect((await b.client.getRoom(roomId)).spectatorSharing).toBe(false);
     } finally { await instance.close(); }
 
-    instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    instance = await livePlatform(new FileSpectatorSharingStore(file));
     try {
       const a = await instance.connect("saved-user");
       const b = await instance.connect("another-user");
@@ -287,7 +288,7 @@ test("authenticated spectator sharing survives server restart and revocation rem
       await expect.poll(() => watcher.latest()?.game?.sharedHands).toBeUndefined();
     } finally { await instance.close(); }
 
-    instance = await livePlatform(false, new FileSpectatorSharingStore(file));
+    instance = await livePlatform(new FileSpectatorSharingStore(file));
     try {
       const a = await instance.connect("saved-user");
       expect((await a.client.createRoom({roomId,roomName:"Revoked"})).spectatorSharing).toBe(false);
@@ -301,7 +302,7 @@ test("authenticated spectator sharing survives server restart and revocation rem
 }, 20_000);
 
 test("sharing update fails rather than falsely acknowledging a failed save", async () => {
-  const { connect, close } = await livePlatform(false, {
+  const { connect, close } = await livePlatform({
     load: () => [],
     save: () => { throw new Error("disabled for test"); },
   });

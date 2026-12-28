@@ -25,11 +25,9 @@ app.use(createAuthRouter(CLIENT_ID, CLIENT_SECRET, v2Sessions));
 
 const server = http.createServer(app);
 const io     = new Server(server, { cors: { origin: '*' } });
-const enableMahjong = process.env.ENABLE_MAHJONG === "1";
 const dispose = attachV2Platform(io, v2Sessions, {
-  enableMahjong,
   sharingStore: new FileSpectatorSharingStore(resolve(process.env.SPECTATOR_SHARING_PATH ?? '.local-data/spectator-sharing.json')),
-  localModelRoot: enableMahjong ? process.env.MAHJONG_MODEL_ROOT : undefined,
+  localModelRoot: process.env.MAHJONG_MODEL_ROOT,
 });
 server.on('close', dispose);
 

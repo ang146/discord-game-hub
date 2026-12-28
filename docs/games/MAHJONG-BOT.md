@@ -4,7 +4,7 @@ Gameplay and Bot integration both belong on `dev` after the accepted Mahjong mil
 
 ## Real Discord Activity DEV
 
-The dedicated top-level `testing-dev` worktree uses an ignored local `.env` with the existing Discord application credentials, `ENABLE_MAHJONG=1`, and an absolute `MAHJONG_MODEL_ROOT` pointing to the existing local model checkout. With the usual DEV server and Vite ports 3001/5173 free, run `npm run dev` from this worktree and open the Activity through Discord. Do not run two DEV servers on those ports. Genuine Discord OAuth and server-issued socket sessions remain required.
+The dedicated top-level `testing-dev` worktree uses an ignored local `.env` with the existing Discord application credentials, and an absolute `MAHJONG_MODEL_ROOT` pointing to the existing local model checkout. With the usual DEV server and Vite ports 3001/5173 free, run `npm run dev` from this worktree and open the Activity through Discord. Do not run two DEV servers on those ports. Genuine Discord OAuth and server-issued socket sessions remain required.
 
 Without a model, Mahjong can only start with four humans. With a model, vacancies at start use the champion; there is no mid-match substitution. Reconnect within 60 seconds. A seated departure or reservation expiry ends this fixture. Results remain visible for six seconds.
 

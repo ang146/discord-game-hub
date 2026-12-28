@@ -43,6 +43,6 @@ const http=createServer((req,res)=>{
 });
 const io=new Server(http,{allowRequest:(req,cb)=>cb(null,req.headers.origin===origin && req.headers.host===host)});
 registerV2SocketSessionAuthentication(io,sessions);
-registerV2SocketAdapter(io,app,{presence,resolveTrustedContext:resolveV2SocketContext,enableMahjong:true});
+registerV2SocketAdapter(io,app,{presence,resolveTrustedContext:resolveV2SocketContext});
 registerAvatarInteractions(io,app,resolveV2SocketContext);
 http.listen(port,"127.0.0.1",()=>console.log("Local champion ready",origin+"/?player=1"));

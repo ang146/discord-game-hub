@@ -33,7 +33,7 @@ async function fixture() {
   const app = new PlatformApplication([mahjongTestRegistration(() => left-- > 0 ? random() : 0.999, 1000, undefined, true)]);
   const presence = new PlayerPresenceManager(60_000, (id,state) => app.presenceChanged(id,state));
   registerV2SocketSessionAuthentication(server,sessions);
-  registerV2SocketAdapter(server,app,{ presence, resolveTrustedContext:resolveV2SocketContext, enableMahjong:true });
+  registerV2SocketAdapter(server,app,{ presence, resolveTrustedContext:resolveV2SocketContext });
   http.listen(0,"127.0.0.1");
   await once(http,"listening");
   const address = http.address();

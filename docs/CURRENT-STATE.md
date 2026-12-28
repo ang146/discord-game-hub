@@ -6,7 +6,7 @@ Date 2026-12-29 (HKT). Big Two and Hong Kong Mahjong accepted and merged into lo
 
 ## Implemented
 
-Big Two remains the default registered game; Hong Kong Mahjong is registered when enabled in the development Activity. Tech stack: Node/TypeScript, React and Socket.IO, with in-memory state. Architecture: server-authoritative guild Lobby -> Room -> Game Runtime. The Room owns the host, seats, spectators, ready state and five-second pre-game countdown. Reconnect reservations last 60 seconds. Spectator hand sharing is per-player, opt-in and private by default. UI supports local en/zh-HK, mobile landscape, minimum desktop 1:1, shared avatars, audio controls, and shared enhanced egg throw (300ms cooldown, fried-egg recipient splat and spectator-origin animation). The owner accepted the egg effect in native Discord on 2026-12-28.
+Big Two is the default selection for a new room; Hong Kong Mahjong and Big Two are both registered at normal startup. Tech stack: Node/TypeScript, React and Socket.IO, with in-memory state. Architecture: server-authoritative guild Lobby -> Room -> Game Runtime. The Room owns the host, seats, spectators, ready state and five-second pre-game countdown. Reconnect reservations last 60 seconds. Spectator hand sharing is per-player, opt-in and private by default. UI supports local en/zh-HK, mobile landscape, minimum desktop 1:1, shared avatars, audio controls, and shared enhanced egg throw (300ms cooldown, fried-egg recipient splat and spectator-origin animation). The owner accepted the egg effect in native Discord on 2026-12-28.
 
 ## Remaining work
 
