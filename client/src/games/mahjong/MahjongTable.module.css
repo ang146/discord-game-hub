@@ -310,10 +310,41 @@ button.avatar { cursor: pointer; }
   .hub strong { font-size: 3.4vh; }
 }
 @media (aspect-ratio <= 3/2) {
-
-
   .left .player, .right .player { flex-direction: column; text-align: center; }
   .left .player b, .right .player b { position: absolute; top: -.6em; right: -.6em; }
+}
+
+/* Below 5:4 the width caps start shrinking side hands. Move both ends
+   of the rim equally so the wall and rails keep their original slope. */
+@media (1/1 <= aspect-ratio <= 5/4) {
+  .board { --felt-far: 6; --felt-near: -5.5; }
+  :is(.left, .right) .player {
+    top: 16%;
+    flex-direction: row;
+    text-align: start;
+  }
+  .left .player { left: 12%; }
+  .right .player { left: 88%; }
+  .top .player { left: max(50%, 250px); }
+  .board .player { max-width: 22vw; gap: .3em; padding-inline: .32em; }
+  .player > div { min-width: 0; }
+  :is(.left, .right) .player b { position: static; }
+  .player b { white-space: nowrap; word-spacing: -.18em; }
+  @media (width < 540px) {
+    .player .avatar { width: 24px; height: 24px; }
+    .player b { font-size: .9em; }
+  }
+  .board .player :is(strong, div span) { max-width: 11vw; }
+  .bottom .player { left: 12%; top: 78.5%; }
+  .bottom .exposed[data-many="true"] { left: 56%; }
+
+  :is(.left, .right) .rack { top: 46.8%; --size: 3.15vh; }
+  :is(.left, .right) .rack[data-face-up="true"] { top: 46.8%; --size: 2.32vh; }
+  .left .rack[data-face-up] { left: 7.4%; }
+  .right .rack[data-face-up] { left: 92.6%; }
+  .left .exposed { left: 17.5%; }
+  .right .exposed { left: 82.5%; }
+  :is(.left, .right) .exposed[data-many] { --size: 2.5vh; }
 }
 
 .bottom .exposed[data-many="true"] { --size: min(2.25vw,2.9vh); }
@@ -387,6 +418,20 @@ button.avatar { cursor: pointer; }
   font-weight: bold;
 }
 .actions .tile { font-size: .99em; }
+@media (1/1 <= aspect-ratio <= 5/4) {
+  /* Keep the temporary prompt inside the two exposed columns even
+     when the viewer has only a few concealed tiles left. */
+  .bottom .actions {
+    right: 50%;
+    transform: translateX(50%);
+    max-width: 52vw;
+    max-height: 48vh;
+  }
+  .actions .actionRows:has(> :nth-child(4)):has([data-action-kind="pass"]) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 @media (max-height: 430px) {
   .actions button { min-height: 40px; }
   .actions .tile { font-size: .95em; }
