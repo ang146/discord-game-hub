@@ -140,7 +140,7 @@
 button.avatar { cursor: pointer; }
 .board [data-speaking="true"] { outline: 3px solid #43d981; }
 .bottom .player { left: 12%; top: 77%; }
-.top .player { left: max(50%, 250px); top: 7%; }
+.top .player { left: max(50%, 250px); top: max(5.2%, 17px); }
 .left .player, .right .player { top: max(16%, 45px); z-index: 1; }
 .left .player { left: 12%; }
 .right .player { left: 88%; }
@@ -155,8 +155,14 @@ button.avatar { cursor: pointer; }
 .exposed { --size: min(2.75vh,2vw); align-items: center; }
 .exposed .row + .row { margin-inline-start: .25em; }
 
-.top .rack { top: 17%; --angle: 180deg; }
-.top .exposed { top: 23%; }
+/* Give the far seat's reveals/melds a taller lane above the wall. */
+.top .rack { top: max(13%, 44px); --angle: 180deg; }
+.top .exposed { top: 21.5%; --size: min(3.85vh, 3vw); }
+.top .exposed[data-many="true"] { --size: min(3.35vh, 2.05vw); }
+@media (height < 450px) {
+  .top .exposed { top: 23%; --size: min(3.25vh, 2.75vw); }
+  .top .exposed[data-many="true"] { --size: min(2.9vh, 2vw); }
+}
 .bottom .rack {
   --size: min(5.45vw, 10.4vh);
   top: auto;
