@@ -17,9 +17,19 @@ function center(id: string): [number, number] | undefined {
   }
 }
 
+export function eggOrigin(senderUserId: string, room: V2RoomSnapshot<unknown> | null, width: number, height: number,
+  avatarCenter: (id: string) => [number, number] | undefined): [number, number] {
+  if (room?.members.some(member => member.userId === senderUserId && member.role === "SPECTATOR")) {
+    return [width, 0];
+  }
+  return avatarCenter(senderUserId) ?? [width / 2, height];
+}
+
 export function useEggThrows(userId: string, room: V2RoomSnapshot<unknown> | null, ready: boolean, cue: (name: "egg") => void) {
   const [people, setPeople] = useState<LobbyPerson[]>([]);
   const roomId = room?.roomId ?? null;
+  const roomRef = useRef(room);
+  useEffect(() => { roomRef.current = room; }, [room]);
   const lastSendRef = useRef(-Infinity);
   useEffect(() => {
     if (!ready) return;
@@ -35,7 +45,7 @@ export function useEggThrows(userId: string, room: V2RoomSnapshot<unknown> | nul
         if (!target) return;
       }
       const [x, y] = target;
-      const [fromX, fromY] = center(event.senderUserId) ?? [innerWidth / 2, innerHeight];
+      const [fromX, fromY] = eggOrigin(event.senderUserId, roomRef.current, innerWidth, innerHeight, center);
       const egg = document.createElement("div");
       egg.className = event.targetUserId === userId ? `${styles.egg} ${styles.eggTarget}` : styles.egg;
       egg.setAttribute("aria-hidden", "true");
