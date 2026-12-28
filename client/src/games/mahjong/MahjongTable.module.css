@@ -10,8 +10,10 @@
   container-type: size;
   --felt-top: 15;
   --felt-bottom: 84;
-  --felt-near: 3.5;
-  --felt-far: 15;
+  /* Inset the racks a little more on narrow boards to clear the lower corners. */
+  --rack-inset: clamp(6.6%, 9vh - 0.5%, 7.4%);
+  --felt-near: -5.5;
+  --felt-far: 6;
   --river-left-end: 44.5%;
   --river-right-start: 55.5%;
   --river-top-end: 43%;
@@ -93,20 +95,24 @@
   font-size: clamp(10px, calc(1.15 * var(--unit)), 22px);
 }
 .player {
-  gap: .6em;
-  padding: .42em .65em .42em .48em;
+  max-width: 22vw;
+  gap: .3em;
+  padding: .42em .32em;
   border-radius: 1em;
   line-height: 1.25;
 }
 .player strong, .player span {
   display: block;
-  max-width: 8vw;
+  max-width: 11vw;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
 .player div span { font-size: .9em; color: #91d6c3; }
+.player > div { min-width: 0; }
 .player b {
+  white-space: nowrap;
+  word-spacing: -.18em;
   padding: .14em .3em;
   color: #95b8af;
   border: 1px solid #537872;
@@ -133,10 +139,11 @@
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 button.avatar { cursor: pointer; }
 .board [data-speaking="true"] { outline: 3px solid #43d981; }
-.bottom .player { left: 11%; top: 77%; }
-.top .player { left: 50%; top: 7%; }
-.left .player { left: 8%; top: 44%; z-index: 1; }
-.right .player { left: 92%; top: 44%; z-index: 1; }
+.bottom .player { left: 12%; top: 77%; }
+.top .player { left: max(50%, 250px); top: 7%; }
+.left .player, .right .player { top: max(16%, 45px); z-index: 1; }
+.left .player { left: 12%; }
+.right .player { left: 88%; }
 
 .rack, .river, .exposed {
   position: absolute;
@@ -160,24 +167,18 @@ button.avatar { cursor: pointer; }
 
 .left { --rail-angle: var(--edge-angle); }
 .right { --rail-angle: calc(-1 * var(--edge-angle)); }
-.left .rack, .right .rack, .left .exposed, .right .exposed { top: 49.5%; }
-.left .rack { left: 16%; }
-.right .rack { left: 84%; }
+/* Keep the mirrored racks parallel to the rim. Grow into the extra
+   width until the 14th tile would reach a player card. */
+.left .rack { left: var(--rack-inset); }
+.right .rack { left: calc(100% - var(--rack-inset)); }
 .left .rack, .right .rack {
+  top: 46.8%;
   --angle: calc(var(--rail-angle) + 90deg);
-  --size: min(3.15vh,2.65vw);
+  --size: clamp(3.15vh, 2.5vw, 3.35vh);
 }
-/* Revealed and explicitly shared hands keep each face readable from
-   the current viewer, while preserving the seat's original rail. */
 .top .rack[data-face-up="true"] { --angle: 0deg; }
 .left .rack[data-face-up="true"], .right .rack[data-face-up="true"] {
-  top: 47%;
-  --size: min(2.42vh, 2.22vw);
-}
-.left .rack[data-face-up="true"] { left: 17.5%; }
-.right .rack[data-face-up="true"] { left: 82.5%; }
-@media (max-height: 420px) {
-  .left .rack[data-face-up="true"], .right .rack[data-face-up="true"] { top: 45.3%; }
+  --size: clamp(2.32vh, 1.94vw, 2.45vh);
 }
 .left .rack[data-face-up="true"] .row,
 .right .rack[data-face-up="true"] .row { gap: .60em; }
@@ -185,15 +186,14 @@ button.avatar { cursor: pointer; }
 .right .rack[data-face-up="true"] .handTile {
   transform: rotate(calc(-1 * var(--angle)));
 }
-.left .exposed { left: 22%; }
-.right .exposed { left: 78%; }
+.left .exposed { left: 17.5%; }
+.right .exposed { left: 82.5%; }
 .left .exposed, .right .exposed {
+  top: 49.5%;
   flex-direction: column;
   gap: .35em;
-  --size: min(2.3vh, 1.35vw);
-}
-.left .exposed[data-many="true"], .right .exposed[data-many="true"] {
-  --size: min(2.05vh, 1.3vw);
+  /* Four upright faces across and up to six rows including flowers. */
+  --size: min(2.5vw, 4.25vh);
 }
 .left .exposed .row, .right .exposed .row {
   margin: 0;
@@ -249,7 +249,7 @@ button.avatar { cursor: pointer; }
   overflow: hidden;
   scrollbar-width: thin;
   scrollbar-color: #d6b97999 transparent;
-  padding: .08em .12em .14em;
+  padding: .08em .12em .10em;
   transform: none;
 }
 .river[data-river-shape="wide"] { font-size: min(2.82vh, 1.15vw); }
@@ -261,6 +261,8 @@ button.avatar { cursor: pointer; }
   height: max-content;
   gap: .26em .13em;
 }
+/* Fit two rows of 18 without reducing the wide tile size. */
+:is(.top, .bottom) .river[data-river-shape="wide"] .riverGrid { column-gap: .065em; }
 .top .river { left: 46%; top: 31.5%; width: 22.7%; height: calc(var(--river-top-end) - 31.5%); }
 .bottom .river { left: 31.5%; top: var(--river-bottom-start); width: 22.5%; height: 11.8%; }
 .left .river { left: 31.5%; top: 31.5%; width: calc(var(--river-left-end) - 31.5%); height: 23.5%; }
@@ -302,52 +304,27 @@ button.avatar { cursor: pointer; }
 }
 .hub .tile { grid-column: 2; grid-row: 1 / 4; font-size: min(3.1vh,2.1vw); }
 @media (width < 760px), (height < 420px) {
-  .player { gap: .35em; padding: .32em .4em; }
-  .player strong, .player div span { max-width: 6.5vw; }
+  .player { padding-block: .32em; }
   .player .avatar { width: 5.7vh; height: 5.7vh; }
   .player b { padding: .12em .22em; }
   .hub { padding: 0 .4em; }
   .hub strong { font-size: 3.4vh; }
 }
-@media (aspect-ratio <= 3/2) {
-  .left .player, .right .player { flex-direction: column; text-align: center; }
-  .left .player b, .right .player b { position: absolute; top: -.6em; right: -.6em; }
+@media (width < 540px) {
+  .player .avatar { width: min(24px, 6.25vh); height: min(24px, 6.25vh); }
+  .player b { font-size: .9em; }
 }
-
-/* Below 5:4 the width caps start shrinking side hands. Move both ends
-   of the rim equally so the wall and rails keep their original slope. */
-@media (1/1 <= aspect-ratio <= 5/4) {
-  .board { --felt-far: 6; --felt-near: -5.5; }
-  :is(.left, .right) .player {
-    top: 16%;
-    flex-direction: row;
-    text-align: start;
-  }
-  .left .player { left: 12%; }
-  .right .player { left: 88%; }
-  .top .player { left: max(50%, 250px); }
-  .board .player { max-width: 22vw; gap: .3em; padding-inline: .32em; }
-  .player > div { min-width: 0; }
-  :is(.left, .right) .player b { position: static; }
-  .player b { white-space: nowrap; word-spacing: -.18em; }
-  @media (width < 540px) {
-    .player .avatar { width: 24px; height: 24px; }
-    .player b { font-size: .9em; }
-  }
-  .board .player :is(strong, div span) { max-width: 11vw; }
-  .bottom .player { left: 12%; top: 78.5%; }
-  .bottom .exposed[data-many="true"] { left: 56%; }
-
-  :is(.left, .right) .rack { top: 46.8%; --size: 3.15vh; }
-  :is(.left, .right) .rack[data-face-up="true"] { top: 46.8%; --size: 2.32vh; }
-  .left .rack[data-face-up] { left: 7.4%; }
-  .right .rack[data-face-up] { left: 92.6%; }
-  .left .exposed { left: 17.5%; }
-  .right .exposed { left: 82.5%; }
-  :is(.left, .right) .exposed[data-many] { --size: 2.5vh; }
+@media (height < 450px) {
+  .player { padding-block: .08em; }
 }
-
-.bottom .exposed[data-many="true"] { --size: min(2.25vw,2.9vh); }
+@media (height < 390px) {
+  .player { padding-block: 0; line-height: 1; }
+}
+.bottom .exposed[data-many="true"] {
+  --size: min(2.25vw,2.9vh);
+  /* Clear the local player card when the exposed row fills the table. */
+  left: clamp(50%, 27% + 36vh, 56%);
+}
 @media (height < 360px) {
   .top .player { font-size: 9px; }
   .hub { font-size: 9px; }
@@ -366,7 +343,9 @@ button.avatar { cursor: pointer; }
 
 .actions {
   position: absolute;
-  right: 0;
+  right: 50%;
+  /* Clear the hub when possible, stopping before the right meld column. */
+  transform: translateX(min(100% + 6vw, 26vw));
   /* Keep the panel above exposed tiles and the concealed rack. */
   bottom: max(calc(100% + .45em), 20.5vh);
   z-index: 2;
@@ -376,8 +355,8 @@ button.avatar { cursor: pointer; }
   gap: .18em;
   box-sizing: border-box;
   width: max-content;
-  max-width: 45vw;
-  max-height: 69vh;
+  max-width: 52vw;
+  max-height: 48vh;
   padding: .24em .34em;
   border: 2px solid #071d21;
   border-radius: .64em;
@@ -418,19 +397,9 @@ button.avatar { cursor: pointer; }
   font-weight: bold;
 }
 .actions .tile { font-size: .99em; }
-@media (1/1 <= aspect-ratio <= 5/4) {
-  /* Keep the temporary prompt inside the two exposed columns even
-     when the viewer has only a few concealed tiles left. */
-  .bottom .actions {
-    right: 50%;
-    transform: translateX(50%);
-    max-width: 52vw;
-    max-height: 48vh;
-  }
-  .actions .actionRows:has(> :nth-child(4)):has([data-action-kind="pass"]) {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-  }
+.actions .actionRows:has(> :nth-child(4)):has([data-action-kind="pass"]) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
 }
 @media (max-height: 430px) {
   .actions button { min-height: 40px; }
@@ -474,7 +443,7 @@ button.avatar { cursor: pointer; }
   transform: translate(-50%, -50%);
   box-sizing: border-box;
   width: min(53cqw, 80cqh, 700px);
-  max-height: 51cqh;
+  max-height: 49cqh;
   overflow: auto;
   padding: .8em 1em;
   border: 1px solid #d7b471;

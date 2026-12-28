@@ -3,7 +3,7 @@ import { zhHK } from "../../client/src/shared/i18n/messages";
 import { MahjongSettings } from "../../client/src/games/mahjong/MahjongSettings";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { displayHand } from "../../client/src/games/mahjong/handDisplay";
 import { MahjongTable } from "../../client/src/games/mahjong/MahjongTable";
 import { SpeakingUsers } from "../../client/src/platform/useVoiceState";
@@ -35,6 +35,19 @@ test("the table hub names the active discarding player for any viewer", () => {
   expect(render()).toContain("Suki · Discard");
   room.game.hand.phase = "claims";
   expect(render()).not.toContain("Suki · Discard");
+});
+
+test("wide tables fit 36 discards per seat before scrolling", () => {
+  vi.stubGlobal("window", {innerWidth: 1941, innerHeight: 807});
+  try {
+    const room = tableRoom();
+    room.game.hand.river = Array.from({length:144}, (_,i) => ({seat:i%4, tile:i%34}));
+    const markup = renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+    expect(markup.match(/data-river-overflow="false"/g)).toHaveLength(4);
+    expect(markup.match(/grid-row:2;grid-column:18/g)).toHaveLength(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 test("discard zones all fill left-to-right, top-to-bottom and preserve every discard", () => {

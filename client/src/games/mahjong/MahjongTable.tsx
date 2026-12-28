@@ -142,7 +142,7 @@ function getRiverShape(): RiverShape {
 type RiverEntry = MahjongSnapshot["hand"]["river"][number];
 function DiscardRiver({direction,river,latest,shape}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined;shape:RiverShape}) {
   const vertical = direction === "left" || direction === "right";
-  const perLine = shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 8 : shape === "ultra" ? 18 : 17);
+  const perLine = shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 8 : 18);
   const baseLines = shape === "normal" ? (vertical ? 6 : 3) : (vertical ? 5 : 2);
   const lines = Math.max(baseLines, Math.ceil(river.length / perLine));
   const overflow = river.length > perLine * baseLines;
