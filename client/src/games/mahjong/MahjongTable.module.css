@@ -349,9 +349,8 @@ button.avatar { cursor: pointer; }
 
 .actions {
   position: absolute;
-  right: 50%;
-  /* Clear the hub when possible, stopping before the right meld column. */
-  transform: translateX(min(100% + 6vw, 26vw));
+  /* Always anchor to the local concealed rack's top-right corner. */
+  right: 0;
   /* Keep the panel above exposed tiles and the concealed rack. */
   bottom: max(calc(100% + .45em), 20.5vh);
   z-index: 2;
