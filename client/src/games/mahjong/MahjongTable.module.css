@@ -16,8 +16,12 @@
   --felt-far: 6;
   --river-left-end: 44.5%;
   --river-right-start: 55.5%;
-  --river-top-end: 43%;
-  --river-bottom-start: 57%;
+  --river-top-start: 30.5%;
+  --river-top-end: 44.5%;
+  --river-bottom-start: 55.5%;
+  --river-bottom-end: 70%;
+  --river-outer-left: 27%;
+  --river-outer-right: 73%;
   --river-gap: clamp(4px, .65vh, 7px);
   /* One edge angle for the felt, hands, exposed tiles and wall. */
   --edge-angle: atan2(calc((var(--felt-far) - var(--felt-near)) * 1cqw), calc((var(--felt-bottom) - var(--felt-top)) * 1cqh));
@@ -275,13 +279,13 @@ button.avatar { cursor: pointer; }
   height: max-content;
   gap: .26em .13em;
 }
-/* Fit two rows of 18 without reducing the wide tile size. */
-:is(.top, .bottom) .river[data-river-shape="wide"] .riverGrid { column-gap: .065em; }
-.top .river { left: 46%; top: 31.5%; width: 22.7%; height: calc(var(--river-top-end) - 31.5%); }
-.bottom .river { left: 31.5%; top: var(--river-bottom-start); width: 22.5%; height: 11.8%; }
-.left .river { left: 31.5%; top: 31.5%; width: calc(var(--river-left-end) - 31.5%); height: 23.5%; }
-.right .river { left: var(--river-right-start); top: calc(var(--river-top-end) + var(--river-gap)); width: 13.2%; height: calc(68.8% - var(--river-top-end) - var(--river-gap)); }
-.river[data-river-overflow="true"] { overflow-y: auto; }
+/* Compact fallback only before measured sizing is available. */
+:is(.top, .bottom) .river[data-river-fitted="false"][data-river-shape="wide"] .riverGrid { column-gap: .065em; }
+.top .river { left: calc(var(--river-left-end) + var(--river-gap)); top: var(--river-top-start); width: calc(var(--river-outer-right) - var(--river-left-end) - var(--river-gap)); height: calc(var(--river-top-end) - var(--river-top-start)); }
+.bottom .river { left: var(--river-outer-left); top: var(--river-bottom-start); width: calc(var(--river-right-start) - var(--river-gap) - var(--river-outer-left)); height: calc(var(--river-bottom-end) - var(--river-bottom-start)); }
+.left .river { left: var(--river-outer-left); top: var(--river-top-start); width: calc(var(--river-left-end) - var(--river-outer-left)); height: calc(var(--river-bottom-start) - var(--river-gap) - var(--river-top-start)); }
+.right .river { left: var(--river-right-start); top: calc(var(--river-top-end) + var(--river-gap)); width: calc(var(--river-outer-right) - var(--river-right-start)); height: calc(var(--river-bottom-end) - var(--river-top-end) - var(--river-gap)); }
+.river[data-river-overflow="true"] { overflow-y: auto; scrollbar-width: none; }
 .river .tile {
   height: 1.24em;
   box-shadow: inset 0 0 .06em #b79c75, .07em .04em #d7b888,
@@ -329,6 +333,7 @@ button.avatar { cursor: pointer; }
   .player b { font-size: .9em; }
 }
 @media (height < 450px) {
+  .board { --river-top-end: 43%; --river-bottom-start: 57%; }
   .player { padding-block: .08em; }
 }
 @media (height < 390px) {

@@ -11,6 +11,7 @@ import type { V2RoomSnapshot } from "../../platform/types";
 import { useMessages } from "../../shared/i18n/locale";
 import styles from "./MahjongTable.module.css";
 import { displayHand } from "./handDisplay";
+import { fitDiscardRivers } from "./riverLayout";
 
 const winds = "東南西北";
 const directions: readonly WinnerDirection[] = ["bottom", "right", "top", "left"];
@@ -172,10 +173,11 @@ function getRiverShape(): RiverShape {
   return aspect >= 2.6 ? "ultra" : aspect >= 2.35 ? "wide" : "normal";
 }
 type RiverEntry = MahjongSnapshot["hand"]["river"][number];
-function DiscardRiver({direction,river,latest,shape}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined;shape:RiverShape}) {
+type RiverFit = { size: number; columns: number; rows: number };
+function DiscardRiver({direction,river,latest,shape,fit}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined;shape:RiverShape;fit?:RiverFit}) {
   const vertical = direction === "left" || direction === "right";
-  const perLine = shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 8 : 18);
-  const baseLines = shape === "normal" ? (vertical ? 6 : 3) : (vertical ? 5 : 2);
+  const perLine = fit?.columns ?? (shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 8 : 18));
+  const baseLines = fit?.rows ?? (shape === "normal" ? (vertical ? 6 : 3) : (vertical ? 5 : 2));
   const lines = Math.max(baseLines, Math.ceil(river.length / perLine));
   const overflow = river.length > perLine * baseLines;
   const scroll = useRef<HTMLDivElement>(null);
@@ -183,8 +185,9 @@ function DiscardRiver({direction,river,latest,shape}: {direction:string;river:Ri
     if (!scroll.current || !overflow) return;
     const element = scroll.current;
     element.scrollTop = element.scrollHeight;
-  }, [direction, river.length, overflow, shape]);
-  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow} data-river-shape={shape}>
+  }, [direction, river.length, overflow, shape, perLine]);
+  return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow} data-river-shape={shape} data-river-fitted={!!fit}
+    style={fit ? {fontSize: fit.size} : undefined}>
     <div className={styles.riverGrid} style={{
       gridTemplateColumns: `repeat(${perLine}, 1em)`,
       gridTemplateRows: `repeat(${lines}, 1.24em)`,
@@ -251,11 +254,24 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const actions = canAct ? game.actions : [];
   const buttons = actions.filter(action => action.kind !== "discard");
   const deadline = actions.length ? hand.deadline : null;
-  const [riverShape,setRiverShape] = useState(getRiverShape);
-  useEffect(() => {
-    const resize = () => setRiverShape(getRiverShape());
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const riverShape = getRiverShape();
+  const [riverFits,setRiverFits] = useState<Partial<Record<WinnerDirection, RiverFit>>>({});
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const measure = () => {
+      const rivers = directions.map(direction => board.querySelector<HTMLElement>("[data-river="+direction+"]"));
+      if (rivers.some(r => !r || !r.offsetWidth || !r.offsetHeight)) return;
+      const boxes = rivers.map(r => r!.getBoundingClientRect());
+      const {size,grids} = fitDiscardRivers(boxes, board.clientHeight * .036);
+      const next = Object.fromEntries(directions.map((d,i) => [d, {size,...grids[i]}]));
+      setRiverFits(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(board);
+    return () => observer.disconnect();
   }, []);
   const [offset] = useState(() => (room.serverTime ?? 0) - Date.now());
   const [now, setNow] = useState(Date.now);
@@ -329,7 +345,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
     : hk ? winds[wind] + "圈" : ["East","South","West","North"][wind] + " round";
 
   return <>
-    <div className={styles.board} aria-label={gameTitle} data-collecting={collecting}
+    <div ref={boardRef} className={styles.board} aria-label={gameTitle} data-collecting={collecting}
       style={collecting ? {"--collect-offset": `-${collectElapsed}ms`} as React.CSSProperties : undefined}>
       <div className={styles.tabletop} aria-hidden="true"><span className={styles.felt}/></div>
       {game.wall && <MahjongWall key={game.handNumber} wall={game.wall} viewer={Math.max(0,own)} serverTime={room.serverTime} hk={hk}
@@ -439,7 +455,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
               </div>;
             })}
           </div>
-          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)} shape={riverShape}/>
+          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)} shape={riverShape} fit={riverFits[direction]}/>
         </section>;
       })}
     </div>

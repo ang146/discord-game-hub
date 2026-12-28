@@ -1,16 +1,16 @@
 .wall { position:absolute; inset:0; pointer-events:none; --stack:min(2vh,1.42vw); }
 .wall > div:not(.dice) { position:absolute; display:flex; gap:2px; }
 .top,.bottom { left:50%; transform:translateX(-50%); }
-.top { top:28%; }
-.bottom { top:71.5%; }
+.top { top:26.5%; }
+.bottom { top:72.5%; }
 .left,.right {
   top:49.5%;
   --stack:min(1.63vh,1.36vw);
   flex-direction:column;
-  transform:translate(-50%,-50%) rotate(var(--rail-angle));
+  transform:translate(-50%,-50%);
 }
-.left { left:28%; --rail-angle:var(--edge-angle); }
-.right { left:72%; --rail-angle:calc(-1 * var(--edge-angle)); }
+.left { left:25%; }
+.right { left:75%; }
 .wall > div > span[data-height], .flight {
   width:var(--stack); height:calc(var(--stack)*1.13);
   position:relative;
