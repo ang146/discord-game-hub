@@ -68,13 +68,13 @@ Only the loopback test opts into the Mahjong socket handler and four-human regis
 
 Spectator sharing defaults off. At each projection the runtime checks the current spectator role and each current seat owner's platform preference. Only consenting concealed hands appear in the separate shared list, never private options, undeclared tile identities, wall order or claim replies. Sharing ends at settlement. Revocation refreshes connected viewers. A reconnect receives the current projection.
 
-The existing guild-scoped 60-second reservation starts after the last connection closes. Reconnecting preserves the seat, hand and current turn. Live claim deadlines continue. Explicit seated leave or expiry ends this internal four-human runtime. Bot takeover, mixed rosters, UI and live Discord acceptance remain pending.
+The existing guild-scoped 60-second reservation starts after the last connection closes. Reconnecting preserves the seat, hand and current turn. Live claim deadlines continue. Explicit seated leave or expiry ends this internal four-human runtime. This four-human fixture predates the mixed human and Bot sessions covered in the current acceptance record.
 
 ## Phase 10 · Read-only table
 
 The internal Mahjong variant of `V2RoomView` renders typed snapshots with the existing Room header, voice and egg-aware avatars and spectator controls. Seat positions rotate around the viewer. A spectator sees only server-projected hands. A declared concealed kong shows all four faces. Discards preserve each seat's order. The centre shows wall count and public state, with a scorecard for wins and a drawn-hand indicator for wall exhaustion.
 
-The table uses the available landscape viewport from 1:1 and 480 × 280. Smaller or narrower views show guidance without changing game state. The test fixture exercises layout only. Action controls, full localisation, preferences, live composition and Discord device acceptance remain pending.
+The table uses the available landscape viewport from 1:1 and 480 × 280. Smaller or narrower views show guidance without changing game state. From 1:1 through 5:4, each side seat shows its avatar, name, status and wind above its rack. The lower wooden corners extend beyond the viewport. The side racks follow the rim while revealed faces and the separate meld and flower rows stay upright. The temporary action panel opens between the exposed columns over the centre of the table. Longer claim lists use two columns. Wider views retain the previous layout. See [Current state](../CURRENT-STATE.md) for the scope of native Discord acceptance.
 
 ## Delivery boundaries
 
