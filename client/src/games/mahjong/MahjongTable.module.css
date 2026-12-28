@@ -424,6 +424,10 @@ button.avatar { cursor: pointer; }
   font-weight: bold;
 }
 .actions .tile { font-size: .99em; }
+.claimedPreviewTile {
+  display: inline-flex;
+  margin-inline-start: .32em;
+}
 .actions .actionRows:has(> :nth-child(4)):has([data-action-kind="pass"]) {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
