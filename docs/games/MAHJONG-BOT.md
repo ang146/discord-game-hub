@@ -1,6 +1,6 @@
 # Mahjong Bot and testing workflow
 
-Gameplay and Bot integration both belong on `mahjong-dev`. Start each independent feature branch there, commit and merge it back after verification. Fast-forward `testing-dev` from `mahjong-dev` for live Discord testing; do not develop directly on the testing branch.
+Gameplay and Bot integration both belong on `dev` after the accepted Mahjong milestone. Start each independent feature branch there, commit and merge it back after verification. Fast-forward `testing-dev` from `dev` for live Discord testing; do not develop directly on the testing branch.
 
 ## Real Discord Activity DEV
 
