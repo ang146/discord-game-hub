@@ -9,9 +9,9 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 - Both Big Two and Mahjong are accepted; complete the deployment and release checks below before publication.
 ## Deployment & Infrastructure Strategy
 - **Environment Separation**: Create distinct Discord dev/prod applications with a stable development URL and separate environment variables.
-- **Stability Controls**: Pin supported Node LTS versions; implement CI/CD pipelines via GitHub Actions for staging and production.
-- **Containerization**: Dockerize the application and test Docker Compose on Raspberry Pi 4 (ARM64, 2GB RAM) before production deployment.
-- **Network Security**: Configure Cloudflare Tunnel for secure external access without exposing internal ports.
+- **Stability Controls**: Pin supported Node LTS versions; implement CI/CD pipelines via GitHub Actions for dev and prod (no persistent staging environment).
+- **Containerization**: Validate the Docker production image in native Discord DEV and test Docker Compose on Raspberry Pi 4 (ARM64, 2GB RAM) before production deployment.
+- **Network Security**: Resolve the runtime npm audit advisories before public release; configure Cloudflare Tunnel for secure external access without exposing internal ports.
 - **Operational Resilience**: Implement health checks, automated rollback procedures, backup routines, and reboot scripts.
 - **Documentation**: Produce comprehensive guides for deployment and recovery scenarios.
 
