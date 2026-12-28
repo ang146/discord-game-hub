@@ -13,12 +13,12 @@ test("Mahjong cues skip initial sync, gaps, duplicate pushes and private claim r
   expect(mahjongCues(game,{...next,revision:game.revision+2})).toEqual([]);
   expect(mahjongCues(game,{...next,runtimeId:"other"})).toEqual([]);
   expect(mahjongCues(game,{...next,handNumber:game.handNumber+1})).toEqual(["deal"]);
-  expect(mahjongCues(game,{...next,result:{kind:"discard",winner:0,from:3,fan:1,deltas:[],revealedHands:[]}})).toEqual(["win"]);
+  expect(mahjongCues(game,{...next,result:{kind:"discard",winner:0,from:3,fan:1,intrinsic:1,awards:[],deltas:[],revealedHands:[]}})).toEqual(["win"]);
 });
 
 test("collection does not repeat the win cue", () => {
   const {game} = tableRoom();
-  const result = {kind:"selfDraw" as const,winner:0,from:null,fan:1,deltas:[],revealedHands:[]};
+  const result = {kind:"selfDraw" as const,winner:0,from:null,fan:1,intrinsic:1,awards:[],deltas:[],revealedHands:[]};
   const settled = { ...game,result };
   expect(mahjongCues(settled,{ ...settled, revision:settled.revision+1, collectingUntil:650 })).toEqual([]);
 });

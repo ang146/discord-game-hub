@@ -83,8 +83,8 @@ test("claims, score strings and results render without private response options"
   expect(pending).toContain("Claims");
   room.game.hand.options = [];
   expect(render()).toBe(pending);
-  room.game.result = {kind:"discard",winner:1,from:0,deltas:["-8","16","-4","-4"],fan:2,revealedHands:[]};
-  expect(render()).toContain("Win · 2 fan");
+  room.game.result = {kind:"discard",winner:1,from:0,deltas:["-8","16","-4","-4"],fan:2,intrinsic:2,awards:[{name:"平糊",fan:1},{name:"門前清",fan:1}],revealedHands:[]};
+  expect(render()).toContain("Win by discard");
   expect(render()).toContain('data-winner="1"');
   expect(render().match(/data-confetti/g)).toHaveLength(1);
   expect(render().match(/data-particle=/g)).toHaveLength(32);
@@ -165,14 +165,14 @@ test("settled table displays the complete four-player reveal, including conceale
     flowers:[34+seat],melds:seat===3?[{kind:"kong" as const,from:3,concealed:true,tiles:[33,33,33,33]}]:[]}));
   room.game.hand.river = [{seat:0,tile:19}];
   room.game.hand.phase="win";
-  room.game.result={kind:"discard",winner:1,from:0,fan:3,deltas:["-1","3","-1","-1"],revealedHands:reveal};
+  room.game.result={kind:"discard",winner:1,from:0,fan:3,intrinsic:3,awards:[{name:"混一色",fan:3}],deltas:["-1","3","-1","-1"],revealedHands:reveal};
   const markup=renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
   expect(markup.match(/data-settled="true"/g)).toHaveLength(4);
   expect(markup.match(/data-tile="19"/g)).toHaveLength(1);
   expect(markup.match(/aria-label="White dragon"/g)).toHaveLength(4);
   expect(markup.match(/data-drawn="true"/g)).toHaveLength(1);
   expect(markup).not.toContain('data-latest="true"');
-  room.game.result={kind:"exhausted",winner:null,from:null,fan:null,deltas:["0","0","0","0"],revealedHands:reveal};
+  room.game.result={kind:"exhausted",winner:null,from:null,fan:null,intrinsic:null,awards:[],deltas:["0","0","0","0"],revealedHands:reveal};
   expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>).match(/data-settled="true"/g)).toHaveLength(4);
   room.game.result=null;
   expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).not.toContain('data-settled="true"');
@@ -210,8 +210,8 @@ test("Mahjong bot seats reuse the existing Big Two avatar without replacing huma
   room.game.hand.seat = 2;
   room.game.hand.phase = "discard";
   expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).toContain("Bot Carol · Discard");
-  room.game.result = {kind:"selfDraw",winner:3,from:null,fan:1,deltas:["-1","-1","-1","3"],revealedHands:[]};
-  expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).toMatch(/data-winner="3"><strong>Bot Dave<\/strong>/);
+  room.game.result = {kind:"selfDraw",winner:3,from:null,fan:1,intrinsic:1,awards:[{name:"自摸",fan:1}],deltas:["-1","-1","-1","3"],revealedHands:[]};
+  expect(renderToStaticMarkup(<MahjongTable room={room} userId="0"/>)).toMatch(/data-winner="3"[^]*?src="\/bot.png"[^]*?Bot Dave[^]*?Self-draw/);
 });
 
 test("claim buttons show the specific discard, robbed kong and drawn win tiles",()=>{
@@ -235,4 +235,61 @@ test("claim buttons show the specific discard, robbed kong and drawn win tiles",
   const draw=render();
   expect(images(draw,"selfDraw")).toEqual(["Green dragon"]);
   expect(images(draw,"declareKong")).toEqual(["Green dragon"]);
+});
+
+test("winner card uses the public tiles, individual awards and exact delta without a second avatar target", () => {
+  const base = tableRoom();
+  const room = {...base, members:base.members.map((m,i) => i === 1 ? {...m, avatarUrl:"/suki.png"} : m)};
+  room.game.result = {
+    kind:"discard", winner:1, from:0, intrinsic:5, fan:5,
+    awards:[{name:"中",fan:1},{name:"發",fan:1},{name:"對對糊",fan:3}],
+    deltas:["-48","96","-24","-24"],
+    revealedHands:[{seat:1, tiles:[11,7,7,7,11], winningTileIndex:0, flowers:[34,39],
+      melds:[{kind:"pung",from:2,tiles:[31,31,31]},{kind:"pung",from:0,tiles:[32,32,32]},
+        {kind:"kong",from:3,tiles:[9,9,9,9]}]}],
+  };
+  const table = <SpeakingUsers.Provider value={new Set(["1"])}>
+    <EggTargets.Provider value={{canTarget:()=>true,send:()=>{}}}>
+      <MahjongTable room={room} userId="0"/>
+    </EggTargets.Provider>
+  </SpeakingUsers.Provider>;
+  const card = (node: React.ReactNode) => renderToStaticMarkup(node).split('data-winner="1"')[1].split("</article>")[0];
+  const english = card(table);
+  expect(english).toContain('src="/suki.png"');
+  expect(english).not.toMatch(/data-avatar|data-speaking|<button/);
+  expect(english.replace(/<[^>]+>/g,"")).toContain("SukiWin by discard+96 pts");
+  expect(english.replace(/<[^>]+>/g,"")).toContain("Red dragon1 fanGreen dragon1 fanAll pungs3 fanTotal 5 fan");
+  expect([...english.matchAll(/role="img" aria-label="([^"]+)"/g)].map(m=>m[1])).toEqual([
+    "8 Characters","8 Characters","8 Characters","3 Dots","3 Dots",
+    "Red dragon","Red dragon","Red dragon","Green dragon","Green dragon","Green dragon",
+    "1 Dots","1 Dots","1 Dots","1 Dots","Spring","Orchid",
+  ]);
+  expect(english.match(/data-winning-tile=/g)).toHaveLength(1);
+  expect(english).toMatch(/data-winning-tile="true"><span[^>]*aria-label="3 Dots"/);
+  expect([...english.matchAll(/data-meld="(\w+)"/g)].map(m=>m[1])).toEqual(["pung","pung","kong"]);
+  const hk = card(<LocaleContext.Provider value={{t:zhHK,preference:"zh-HK",change:()=>{}}}>{table}</LocaleContext.Provider>);
+  expect(hk.replace(/<[^>]+>/g,"")).toContain("中1 番發1 番對對糊3 番合計 5 番");
+});
+
+test("winner card distinguishes capped, zero, flower and robbed kong outcomes from a draw", () => {
+  const room = tableRoom();
+  const result = room.game.result = {
+    kind:"robKong" as const,winner:0,from:2,fan:8,intrinsic:13,awards:[{name:"十三么",fan:13}],
+    deltas:["384","0","-384","0"],revealedHands:[{seat:0,tiles:[0,8],winningTileIndex:1,flowers:[],melds:[]}],
+  };
+  const render = () => renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
+  const text = () => render().split('data-winner="0"')[1].split("</article>")[0].replace(/<[^>]+>/g,"");
+  expect(text()).toContain("Robbing a kong+384 pts");
+  expect(text()).toContain("Thirteen orphans13 fanTotal 13 fanCapped at 8 fan");
+  room.game.result = {...result,kind:"discard",fan:0,intrinsic:0,awards:[],deltas:["4","-1","-2","-1"]};
+  expect(text()).toContain("Chicken handTotal 0 fan");
+  room.game.hand.flowerScore = {intrinsic:8,payable:8};
+  room.game.result = {...result,kind:"selfDraw",from:null,intrinsic:8,awards:[{name:"八大花糊",fan:8}],
+    revealedHands:[{seat:0,tiles:[0],winningTileIndex:null,flowers:[34,35,36,37,38,39,40,41],melds:[]}]};
+  expect(text()).toContain("Flower win");
+  expect(text()).toContain("Eight flowers8 fan");
+  expect(render()).not.toContain("data-winning-tile=");
+  room.game.result = {kind:"exhausted",winner:null,from:null,fan:null,intrinsic:null,awards:[],deltas:[],revealedHands:[]};
+  expect(render()).not.toContain("data-winner=");
+  expect(render()).toContain("Drawn");
 });

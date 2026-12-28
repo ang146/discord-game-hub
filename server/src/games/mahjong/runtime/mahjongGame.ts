@@ -219,13 +219,16 @@ class MahjongGame implements GameRuntime {
     }
     const wall = this.hand.wallView();
     const hand = this.hand.view(opening ? null : seat, now);
+    // The internal flower score also carries a decomposition. Keep the public hand numeric.
+    const flowerScore = result && hand.flowerScore
+      ? { intrinsic: hand.flowerScore.intrinsic, payable: hand.flowerScore.payable } : null;
     // Public terminal reveal is intentionally separate from private live-hand projections.
     return {
       runtimeId: this.runtimeId, revision: this.revision, handNumber: this.handNumber,
       botSeats: [...this.botSeats], sharedHands,
       ...(wall && {wall:{...wall,front:opening ? 0 : wall.front,back:opening ? 0 : wall.back,replacementSeats:opening ? [] : wall.replacementSeats,readyAt:this.openingUntil}}),
       actions: opening || seat === null || this.room.isDisconnected(viewerId) ? [] : this.hand.legalActions(seat, now),
-      hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : hand, nextAt: this.nextAt,
+      hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : {...hand, flowerScore}, nextAt: this.nextAt,
       ...(this.collecting && this.nextAt !== null && {collectingUntil:this.nextAt}),
       progress: { ...progress, totals: totals.map(String) },
       result: result && win ? {
@@ -233,6 +236,8 @@ class MahjongGame implements GameRuntime {
         winner: win.kind === "exhausted" ? null : win.winner,
         from: "from" in win ? win.from : null,
         fan: win.kind === "exhausted" ? null : win.score.payable,
+        intrinsic: win.kind === "exhausted" ? null : win.score.intrinsic,
+        awards: win.kind === "exhausted" ? [] : win.score.awards.map(({ name, fan }) => ({ name, fan })),
         revealedHands: structuredClone(result.revealedHands),
       } : null,
     };

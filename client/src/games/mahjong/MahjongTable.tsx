@@ -61,6 +61,64 @@ function Tile({ id }: { id: number | null }) {
   </span>;
 }
 
+const englishAwards: Record<string, string> = {
+  七花糊: "Seven flowers", 八大花糊: "Eight flowers", 天糊: "Heavenly hand", 地糊: "Earthly hand", 人糊: "Human hand",
+  字一色: "All honours", 清么九: "All terminals", 混一色: "Half flush", 清一色: "Full flush",
+  九子連環: "Nine gates", 十八羅漢: "Four kongs", 無花: "No flowers", 一台花: "Flower set", 靚花: "Seat flowers",
+  門前清: "Concealed hand", 槓上槓自摸: "Double kong draw", 自摸: "Self-draw", 槓上自摸: "Kong draw",
+  搶槓: "Robbing a kong", 海底撈月: "Last draw", 河底撈魚: "Last discard", 十三么: "Thirteen orphans",
+  七對子: "Seven pairs", 平糊: "All chows", 坎坎糊: "Four concealed pungs", 花么九: "Mixed terminals",
+  混么九: "Mixed terminals", 對對糊: "All pungs", 大三元: "Big three dragons", 小三元: "Little three dragons",
+  中: "Red dragon", 發: "Green dragon", 白: "White dragon", 大四喜: "Big four winds", 小四喜: "Little four winds",
+  門風: "Seat wind", 圈風: "Round wind",
+};
+
+function SettlementCard({ result, winner, name, avatar, flowers }: {
+  result: NonNullable<MahjongSnapshot["result"]>;
+  winner: number;
+  name: string;
+  avatar?: string;
+  flowers: boolean;
+}) {
+  const hk = useMessages() === zhHK;
+  const hand = result.revealedHands.find(h => h.seat === winner);
+  const method = flowers ? (hk ? "花糊" : "Flower win")
+    : result.kind === "selfDraw" ? (hk ? "自摸" : "Self-draw")
+    : result.kind === "robKong" ? (hk ? "搶槓" : "Robbing a kong")
+    : (hk ? "食糊（出銃）" : "Win by discard");
+  const fan = hk ? " 番" : " fan";
+  const capped = result.intrinsic !== result.fan;
+  const points = result.deltas[winner];
+  return <article className={styles.scorecard} role="status" data-winner={winner}>
+    <div className={styles.scoreHeader}>
+      <V2Avatar className={styles.avatar} displayName={name} src={avatar}/>
+      <div><strong title={name}>{name}</strong><span>{method}</span></div>
+      <b>+{points}{hk ? " 分" : " pts"}</b>
+    </div>
+    {hand && <div className={styles.winningHand}>
+      {hand.tiles.length > 0 && <div className={styles.tileGroup}>
+        {displayHand(hand.tiles, hand.winningTileIndex).map(({tile, drawn}, i) =>
+          <span key={i} data-winning-tile={drawn || undefined}><Tile id={tile}/></span>)}
+      </div>}
+      {hand.melds.map((meld, i) => <div className={styles.tileGroup} key={i} data-meld={meld.kind}>
+        {meld.tiles.map((tile, j) => <Tile key={j} id={tile}/>)}
+      </div>)}
+      {hand.flowers.length > 0 && <div className={styles.tileGroup} data-flowers>
+        {hand.flowers.map(tile => <Tile key={tile} id={tile}/>)}
+      </div>}
+    </div>}
+    <div className={styles.awards}>
+      {result.awards.map(({name, fan: value}, i) =>
+        <div key={i}><span>{hk ? name : englishAwards[name] ?? name}</span><b>{value}{fan}</b></div>)}
+      {result.intrinsic === 0 && <div>{hk ? "雞糊" : "Chicken hand"}</div>}
+    </div>
+    <div className={styles.scoreTotal}>
+      <span>{hk ? "合計" : "Total"} {result.intrinsic}{fan}</span>
+      {capped && <strong>{hk ? "封頂計" : "Capped at"} {result.fan}{fan}</strong>}
+    </div>
+  </article>;
+}
+
 function actionPreviewTiles(action: MahjongAction, hand: MahjongSnapshot["hand"]): number[] {
   if (action.kind === "chow") return [action.first, action.first+1, action.first+2];
   if (action.kind === "declareKong") return [action.tile];
@@ -204,14 +262,14 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
   const winner = result?.winner;
   const seatName = (seat: number) => members.find(member => member.userId === seats[seat]?.userId)?.displayName ??
     (game.botSeats?.includes(seat) ? botSeatName(seat) : (hk ? "座位 " : "Seat ") + (seat + 1));
-  const winnerName = winner == null ? "" : seatName(winner);
-  const winMethod = result?.kind === "selfDraw" ? labels.selfDraw : labels.win;
+  const winnerAvatar = winner == null ? undefined : members.find(m => m.userId === seats[winner]?.userId)?.avatarUrl
+    ?? (game.botSeats?.includes(winner) ? "/bot.png" : undefined);
   const collectingUntil = game.collectingUntil;
   const collecting = collectingUntil != null;
   const collectElapsed = collectingUntil != null && room.serverTime != null
     ? Math.max(0, MAHJONG_COLLECTION_MS - (collectingUntil - room.serverTime))
     : 0;
-  const status = collecting ? (hk ? "收牌" : "Clearing tiles") : result ? (winner == null ? (hk ? "流局" : "Drawn") : labels.win + " · " + result.fan + (hk ? " 番" : " fan"))
+  const status = collecting ? (hk ? "收牌" : "Clearing tiles") : result ? (hk ? "流局" : "Drawn")
     : hand.robbing ? (hk ? "搶槓" : "Rob kong") : hand.phase === "claims" ? (hk ? "等候回應" : "Claims")
     : hand.phase === "seven" ? (hk ? "七花" : "7 flowers") : hand.phase === "draw" ? labels.draw : labels.discard;
   const turnSeat = !result && !collecting && hand.phase === "discard" ? hand.seat : null;
@@ -232,13 +290,13 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         <span>{stage}</span>
         {own >= 0 && dealer !== null && <span>{hk ? "座風 " : "Seat wind: "}{(hk ? [...winds] : ["East","South","West","North"])[(own-dealer+4)%4]}</span>}
       </footer>
-      <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>
-        {(collecting || winner == null) && <><span>{stage}</span><strong>{hand.remaining}</strong><span className={styles.turnStatus} title={turnName ? turnName + " · " + status : undefined}>{turnName ? turnName + " · " + status : status}</span></>}
-        {!collecting && winner != null && <div className={styles.winnerNotice} data-winner={winner}>
-          <strong>{winnerName}</strong><span>{winMethod} · {result?.fan}{hk ? " 番" : " fan"}</span>
+      {!collecting && result && winner != null
+        ? <SettlementCard result={result} winner={winner} name={seatName(winner)} avatar={winnerAvatar} flowers={!!hand.flowerScore}/>
+        : <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>
+          <span>{stage}</span><strong>{hand.remaining}</strong>
+          <span className={styles.turnStatus} title={turnName ? turnName + " · " + status : undefined}>{turnName ? turnName + " · " + status : status}</span>
+          {hand.robbing && <Tile id={hand.robbing.tile} />}
         </div>}
-        {hand.robbing && <Tile id={hand.robbing.tile} />}
-      </div>
       {seats.map(({ userId: id }, seat) => {
         const member = members.find(m => m.userId === id) ?? (game.botSeats?.includes(seat)
             ? {displayName:botSeatName(seat),userId:undefined,avatarUrl:"/bot.png",disconnected:false}
