@@ -375,3 +375,30 @@ test.each([3,4,5])("chow preview places the claimed tile %i after both owned til
   expect(button.split("data-claimed-preview")[1]).toContain(`aria-label="${claimed+1} Characters"`);
   expect(button.match(/data-claimed-preview/g)).toHaveLength(1);
 });
+
+test("final standings follow exact cumulative scores, not the last hand result", () => {
+  const base = tableRoom();
+  const room = {...base, members:base.members.slice(0,1).map(m=>({...m,avatarUrl:"/human.png"})),
+    seats:base.seats.map((s,i)=>i===0?s:{...s,userId:null})};
+  room.game.botSeats=[1,2,3];
+  room.game.progress={dealer:null,roundWind:null,completedCircles:1,finished:true,
+    totals:["9007199254740992","9007199254740993","-18014398509481985","0"]};
+  room.game.result={kind:"exhausted",winner:null,from:null,fan:null,intrinsic:null,awards:[],deltas:["0","0","0","0"],revealedHands:[]};
+  const table=<MahjongTable room={room} userId="0"/>;
+  expect(renderToStaticMarkup(table)).not.toContain("data-final-ranking");
+  room.game.finalRankingUntil=Date.now()+10000;
+  const markup=renderToStaticMarkup(table);
+  const card=markup.split("data-final-ranking")[1].split("</article>")[0];
+  expect([...card.matchAll(/data-ranking-seat="(\d+)"/g)].map(m=>m[1])).toEqual(["1","0","3","2"]);
+  expect(card).toContain("+9007199254740993 pts");
+  expect(card).toContain("-18014398509481985 pts");
+  expect(card).toContain("Angus");
+  expect(card).toContain('src="/human.png"');
+  expect(card.match(/src="\/bot\.png"/g)).toHaveLength(3);
+  expect(card).not.toContain("data-avatar=");
+  expect(markup).not.toContain("data-winner=");
+  const hk=renderToStaticMarkup(<LocaleContext.Provider value={{t:zhHK,preference:"zh-HK",change:()=>{}}}>{table}</LocaleContext.Provider>);
+  expect(hk).toContain("全場結算");
+  room.game.progress.totals=["5","5","-5","-5"];
+  expect([...renderToStaticMarkup(table).matchAll(/data-ranking-seat="(\d+)"/g)].map(m=>m[1])).toEqual(["0","1","2","3"]);
+});

@@ -132,7 +132,7 @@
   border-color: transparent;
 }
 .player[data-active="true"] { border-color: #ffe09a; box-shadow: 0 0 2vh #f8ce6155; }
-.scoreHeader .avatar, .player .avatar {
+.finalRanking .avatar, .scoreHeader .avatar, .player .avatar {
   width: clamp(24px,5vh,68px);
   height: clamp(24px,5vh,68px);
   background: #295551;
@@ -569,3 +569,45 @@ button.avatar { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .board[data-collecting="true"] :is(.rack, .exposed, .river, [data-wall-side]) { animation: none; visibility: hidden; }
 }
+
+.finalRanking {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(88cqw, 85cqh, 460px);
+  max-height: 86cqh;
+  overflow: auto;
+  padding: .6em .85em;
+  border: 1px solid #d7b471;
+  border-radius: .9em;
+  background: #0c292b;
+  box-shadow: 0 .7em 2em #00191999;
+  color: #fff9e8;
+  font-size: clamp(12px, 2.6cqh, 20px);
+}
+.finalRanking h2 {
+  text-align: center;
+  font-size: 1.25em;
+  margin: 0 0 .4em;
+}
+.finalRanking ol { list-style: none; margin: 0; padding: 0; }
+.finalRanking li {
+  display: grid;
+  grid-template-columns: 1.5em auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45em;
+  padding: .25em 0;
+}
+.finalRanking li + li { border-top: 1px solid #ffffff26; }
+.finalRanking li strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finalRanking .avatar {
+  overflow: hidden;
+  width: clamp(20px, 6cqh, 44px);
+  height: clamp(20px, 6cqh, 44px);
+}
+.rankNumber { text-align: center; color: #aad6cc; }
+.rankPoints { text-align: right; color: #ffda86; font-variant-numeric: tabular-nums; }
+.finalRanking li:first-child .rankNumber { color: #ffda86; }

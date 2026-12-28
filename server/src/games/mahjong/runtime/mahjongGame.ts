@@ -1,6 +1,6 @@
 import { MAHJONG_OPENING_MS } from "../../../../../shared/games/mahjong/opening";
 import { botTurn, resolveChoice, type MahjongStrategy, type BotRules } from "../bot/strategy";
-import { MAHJONG_GAME_ID, MAHJONG_FAN_HINT_MS, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_GAME_ID, MAHJONG_FAN_HINT_MS, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS, MAHJONG_FINAL_RANKING_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
 import type { GameRuntime } from "../../../platform/domain";
@@ -84,6 +84,7 @@ class MahjongGame implements GameRuntime {
   private disposed = false;
   private settlement: Settlement | null = null;
   private collecting = false;
+  private finalRanking = false;
   private nextAt: number | null = null;
 
   private readonly botSeats: Seat[];
@@ -151,7 +152,14 @@ class MahjongGame implements GameRuntime {
       this.runBots();
       return;
     }
-    if (this.match.progress.finished) return this.dispose();
+    if (this.match.progress.finished) {
+      if (this.finalRanking) return this.dispose();
+      // Keep the last hand's settlement visible for its normal interval first.
+      this.finalRanking = true;
+      this.nextAt = Date.now() + MAHJONG_FINAL_RANKING_MS;
+      this.revision++;
+      return;
+    }
     if (this.nextAt !== null) {
       if (!this.collecting && this.physicalOpening) {
         this.collecting = true;
@@ -242,6 +250,7 @@ class MahjongGame implements GameRuntime {
       actions,
       hand: opening ? {...hand,phase:"draw",seat:null,counts:[0,0,0,0],flowers:[[],[],[],[]],remaining:wall!.total,flowerScore:null} : {...hand, flowerScore}, nextAt: this.nextAt,
       ...(this.collecting && this.nextAt !== null && {collectingUntil:this.nextAt}),
+      ...(this.finalRanking && this.nextAt !== null && {finalRankingUntil:this.nextAt}),
       progress: { ...progress, totals: totals.map(String) },
       result: result && win ? {
         kind: win.kind, deltas: result.deltas.map(String),

@@ -4,6 +4,7 @@ export const MAHJONG_CLAIM_WINDOW_MS = 6000;
 export const MAHJONG_FAN_HINT_MS = 4000;
 export const MAHJONG_COLLECTION_MS = 650;
 export const MAHJONG_REVEAL_HOLD_MS = 2000;
+export const MAHJONG_FINAL_RANKING_MS = 10000;
 
 type Claim = { kind: "chow"; first: number } | { kind: "pung" | "kong" | "win" };
 export type MahjongAction = Claim
@@ -33,6 +34,7 @@ export type MahjongSnapshot = {
   revision: number;
   nextAt: number | null;
   collectingUntil?: number;
+  finalRankingUntil?: number;
   actions: MahjongAction[];
   // Private duration of the viewer's current timed prompt.
   actionWindowMs?: number;

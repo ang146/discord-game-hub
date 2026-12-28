@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MahjongTable } from "../../client/src/games/mahjong/MahjongTable";
-import { MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS } from "../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS, MAHJONG_FINAL_RANKING_MS } from "../../shared/games/mahjong/v2Mahjong";
 import { MAHJONG_OPENING_MS } from "../../shared/games/mahjong/opening";
 import { rollWallBreak } from "../../server/src/games/mahjong/rules/opening";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -187,8 +187,22 @@ test("four actual hands finish one circle, publish exact totals then release the
     expect(end.progress.finished).toBe(dealer===3);
     expect(end.progress.totals.reduce((a,b) => a+BigInt(b),0n)).toBe(0n);
     if (dealer===3) expect(end.progress.totals).toEqual(["0","0","0","0"]);
+    expect(end.finalRankingUntil).toBeUndefined();
     vi.advanceTimersByTime(200);
     expect(() => app.gameAction(old)).toThrow();
+    if (dealer===3) {
+      const ranking = view(4);
+      expect(ranking.finalRankingUntil).toBe(Date.now()+MAHJONG_FINAL_RANKING_MS);
+      expect(ranking.result).toEqual(end.result);
+      expect(ranking.progress.totals).toEqual(end.progress.totals);
+      for (const viewer of [0,1,2,3,4]) {
+        expect(view(viewer).finalRankingUntil).toBe(ranking.finalRankingUntil);
+        expect(view(viewer).actions).toEqual([]);
+      }
+      vi.advanceTimersByTime(MAHJONG_FINAL_RANKING_MS-1);
+      expect(app.getRoom(host).status).toBe("IN_PLAY");
+      vi.advanceTimersByTime(1);
+    } else expect(view(4).finalRankingUntil).toBeUndefined();
   }
   expect(app.getRoom(host).status).toBe("WAITING");
   expect(vi.getTimerCount()).toBe(0);
@@ -242,6 +256,11 @@ test.each([1,2,3])("%i human seats and fixed vacant bots complete a circle witho
     expect(game().result?.winner).toBe((dealer+1)%4);
     expect(game().progress.totals.reduce((a,b)=>a+BigInt(b),0n)).toBe(0n);
     vi.advanceTimersByTime(200);
+    if (dealer===3) {
+      expect(game().finalRankingUntil).toBe(Date.now()+MAHJONG_FINAL_RANKING_MS);
+      expect(game().botSeats).toHaveLength(4-count);
+      vi.advanceTimersByTime(MAHJONG_FINAL_RANKING_MS);
+    }
   }
   expect(app.getRoom(host).status).toBe("WAITING");
   app.dispose();
