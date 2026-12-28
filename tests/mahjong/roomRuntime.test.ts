@@ -27,8 +27,8 @@ function fixture(random: () => number) {
   app.createRoom({ ...host, roomName:"Test" });
   for (const user of people.slice(1,4)) app.joinRoom(user);
   app.joinRoom({ ...viewer, preference:"SPECTATE" });
-  function start() {
-    app.updatePreGameConfig({ ...host, configuration:settings });
+  function start(configuration: JsonObject = settings) {
+    app.updatePreGameConfig({ ...host, configuration });
     for (const user of people.slice(0,3)) app.setReady({ ...user, ready:true });
     expect(vi.getTimerCount()).toBe(0);
     app.setReady({ ...people[3], ready:true });
@@ -111,13 +111,14 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   expect(() => act(2,{kind:"pass"})).toThrow();
   app.gameAction(win);
   const result = view(4);
-  expect(result.result).toMatchObject({ winner:1, from:0, fan:8, deltas:["-128","256","-64","-64"] });
+  expect(result.result).toMatchObject({ winner:1, from:0, fan:8, intrinsic:13, awards:[{name:"地糊",fan:13}], deltas:["-128","256","-64","-64"] });
+  expect(result.result).not.toHaveProperty("fixed");
   expect(result.progress.totals).toEqual(result.result?.deltas);
   const reveal = result.result!.revealedHands;
   expect(reveal).toHaveLength(4);
   for(const seat of [0,1,2,3]) {
     expect(reveal[seat].tiles).toEqual(seat===1?[...handsBefore[seat],33]:handsBefore[seat]);
-    expect(view(seat).result?.revealedHands).toEqual(reveal);
+    expect(view(seat).result).toEqual(result.result);
   }
   expect(reveal[1].winningTileIndex).toBe(13);
   expect(reveal[2].winningTileIndex).toBeNull();
@@ -127,6 +128,21 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   expect(JSON.stringify(result)).not.toContain("shape");
   app.dispose();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test("flower settlement publishes only numeric hand scores and the public award", () => {
+  const { app, start, view, act } = fixture(shuffle({0:34,4:35,8:36,12:37,16:38,20:39,24:40,143:41}));
+  try {
+    start({...settings, flowers:{sevenBypassesMinimum:true}});
+    expect(view(4).hand.flowerScore).toBeNull();
+    expect(view(4).result).toBeNull();
+    act(0,{kind:"takeSeven"});
+    const spectator = view(4);
+    expect(spectator.hand.flowerScore).toEqual({intrinsic:3,payable:3});
+    expect(spectator.result).toMatchObject({winner:0,fan:3,intrinsic:3,awards:[{name:"七花糊",fan:3}]});
+    expect(spectator.result).toEqual(view(0).result);
+    expect(JSON.stringify(spectator)).not.toContain("shape");
+  } finally { app.dispose(); }
 });
 
 test("application drives claim deadlines and disposes pending timers", () => {
@@ -289,6 +305,10 @@ test("physical tables keep the finished hand during collection before opening th
     const claimDeadline = app.getRoom(viewer).game?.hand.deadline;
     if (claimDeadline != null) vi.advanceTimersByTime(claimDeadline - Date.now());
     const settled = app.getRoom(viewer).game!;
+    const table = () => renderToStaticMarkup(createElement(MahjongTable, {
+      room:{...app.getRoom(viewer),game:app.getRoom(viewer).game!}, userId:viewer.userId,
+    }));
+    expect(table()).toContain('data-winner="1"');
     expect(settled.result?.winner).toBe(1);
     expect(settled.collectingUntil).toBeUndefined();
     expect(settled.nextAt).toBe(Date.now()+200+MAHJONG_REVEAL_HOLD_MS);
@@ -304,6 +324,7 @@ test("physical tables keep the finished hand during collection before opening th
     expect(app.getRoom(host).game?.collectingUntil).toBe(collecting.collectingUntil);
     expect(collecting.result).toEqual(settled.result);
     expect(collecting.handNumber).toBe(settled.handNumber);
+    expect(table()).not.toContain("data-winner=");
     expect(collecting.actions).toEqual([]);
     vi.advanceTimersByTime(MAHJONG_COLLECTION_MS - 1);
     expect(app.getRoom(viewer).game?.handNumber).toBe(settled.handNumber);
@@ -311,6 +332,7 @@ test("physical tables keep the finished hand during collection before opening th
     const next = app.getRoom(viewer).game!;
     expect(next.handNumber).toBe(settled.handNumber + 1);
     expect(next.result).toBeNull();
+    expect(table()).not.toContain("data-winner=");
     expect(next.wall?.readyAt).toBe(Date.now() + MAHJONG_OPENING_MS);
     expect(next.hand.concealed).toEqual([]);
   } finally { app.dispose(); }

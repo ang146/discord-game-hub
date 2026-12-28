@@ -74,7 +74,10 @@ export type MahjongSnapshot = {
     deltas: string[];
     winner: number | null;
     from: number | null;
+    /** Payable fan after the room cap. */
     fan: number | null;
+    intrinsic: number | null;
+    awards: { name: string; fan: number }[];
     revealedHands: MahjongRevealedHand[];
   } | null;
 };

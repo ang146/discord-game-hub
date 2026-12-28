@@ -72,7 +72,7 @@ The existing guild-scoped 60-second reservation starts after the last connection
 
 ## Phase 10 · Read-only table
 
-The internal Mahjong variant of `V2RoomView` renders typed snapshots with the existing Room header, voice and egg-aware avatars and spectator controls. Seat positions rotate around the viewer. A spectator sees only server-projected hands. A declared concealed kong shows all four faces. Discards preserve each seat's order. The centre shows wall count and public state, with a result indicator instead of the next circle during settlement.
+The internal Mahjong variant of `V2RoomView` renders typed snapshots with the existing Room header, voice and egg-aware avatars and spectator controls. Seat positions rotate around the viewer. A spectator sees only server-projected hands. A declared concealed kong shows all four faces. Discards preserve each seat's order. The centre shows wall count and public state, with a scorecard for wins and a drawn-hand indicator for wall exhaustion.
 
 The table uses the available landscape viewport from 1:1 and 480 × 280. Smaller or narrower views show guidance without changing game state. The test fixture exercises layout only. Action controls, full localisation, preferences, live composition and Discord device acceptance remain pending.
 
@@ -137,7 +137,9 @@ The viewer's concealed hand is automatically sorted characters, bamboo, dots, ho
 
 Claim windows (including robbing kong) allow up to 6 seconds from the server deadline; if every eligible player has answered, claims resolve immediately.
 
-After every settled hand (discard win, self-draw, robbed kong, flower win or exhausted wall), all four seats reveal their concealed tiles, full declared melds (including concealed kongs) and flowers to all players and spectators. The claimed winning tile is shown once in the winning hand; a self-draw is not added twice. Live-hand privacy remains unchanged; the reveal clears when the next hand starts.
+After every settled hand (discard win, self-draw, robbed kong, flower win or exhausted wall), all four seats reveal their concealed tiles, full declared melds (including concealed kongs) and flowers to all players and spectators. The claimed winning tile is shown once in the winning hand; a self-draw is not added twice. Live-hand privacy remains unchanged. The reveal clears when the next hand starts.
+
+During a win reveal, the centre scorecard shows the winner, win method, concealed tiles, separated winning tile, declared sets and flowers. Flower wins have no separate winning tile. Everyone receives the same settlement awards (name and fan), intrinsic fan, payable fan and signed seat deltas. The card lists each award, shows both totals when capped and uses the winner’s delta for points earned. Zero fan is shown as 雞糊. The scoring decomposition stays on the server. Collection clears the card and confetti while keeping all four hands for the existing animation. A drawn hand has no winner card.
 
 Lobby and in-room personal preferences use one Settings / 設定 dialog, separate from host Room settings. Click outside a dialog to dismiss it without committing staged room settings; immediate personal preferences retain their normal behavior.
 
