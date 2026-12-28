@@ -402,3 +402,15 @@ test("final standings follow exact cumulative scores, not the last hand result",
   room.game.progress.totals=["5","5","-5","-5"];
   expect([...renderToStaticMarkup(table).matchAll(/data-ranking-seat="(\d+)"/g)].map(m=>m[1])).toEqual(["0","1","2","3"]);
 });
+
+test("only an eligible seated player gets the final ranking skip button, disabled after voting", () => {
+  const room = tableRoom();
+  room.game.finalRankingUntil=Date.now()+15000;
+  room.game.finalRankingCanSkip=true;
+  const view=()=>renderToStaticMarkup(<MahjongTable room={room} userId="0" send={async()=>{}}/>);
+  expect(view()).toMatch(/data-final-skip="true">Skip<\/button>/);
+  room.game.finalRankingCanSkip=false;
+  expect(view()).toMatch(/data-final-skip="true" disabled="">Skip<\/button>/);
+  delete room.game.finalRankingCanSkip;
+  expect(view()).not.toContain("data-final-skip");
+});
