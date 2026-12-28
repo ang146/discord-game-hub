@@ -5,7 +5,7 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 ## Mahjong closeout
 - Confirm personal settings in native Discord after server and Activity restart; language/audio/auto-draw are saved on the client and spectator hand-sharing persists per authenticated account on the server.
 - Native Discord acceptance of packet dealing, round-robin opening flower replacement, and competing claim priority remains optional after automated coverage; the physical deal is implemented.
-- Verify recent settlement scorecard, insufficient-fan hint, unified tabletop, action position and live cumulative score in native Discord. Test mobile layout, spectator privacy, settings persistence and complete a full circle. Choose the replacement victory sound.
+- Verify the latest action panel placement, private insufficient-fan Pass, countdown progress bar and live cumulative score in native Discord. Test mobile layout, spectator privacy, settings persistence and complete a full circle. Choose the replacement victory sound.
 - During deployment, package or provision the pinned Mahjong Bot dependency with its MIT notice, record any model-author clarification, and validate Pi performance.
 - Follow the milestone guide in [games/MAHJONG.md](games/MAHJONG.md). Merge the completed Mahjong game and Bot integration into dev only at the agreed acceptance milestone.
 - Finalize release only after both Big Two and Mahjong are accepted.
