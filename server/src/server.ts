@@ -27,7 +27,6 @@ const server = http.createServer(app);
 const io     = new Server(server, { cors: { origin: '*' } });
 const dispose = attachV2Platform(io, v2Sessions, {
   sharingStore: new FileSpectatorSharingStore(resolve(process.env.SPECTATOR_SHARING_PATH ?? '.local-data/spectator-sharing.json')),
-  localModelRoot: process.env.MAHJONG_MODEL_ROOT,
 });
 server.on('close', dispose);
 

@@ -5,7 +5,7 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 ## Mahjong closeout
 - Native Discord acceptance of packet dealing, round-robin opening flower replacement, and competing claim priority remains optional after automated coverage; the physical deal is implemented.
 - Choose the replacement victory sound (deferred).
-- During deployment, package or provision the pinned Mahjong Bot dependency with its MIT notice, record any model-author clarification, and validate Pi performance.
+- During deployment, validate the bundled pinned Mahjong Bot on Pi, retain its MIT notice, and record any model-author clarification.
 - Both Big Two and Mahjong are accepted; complete the deployment and release checks below before publication.
 ## Deployment & Infrastructure Strategy
 - **Environment Separation**: Create distinct Discord dev/prod applications with a stable development URL and separate environment variables.

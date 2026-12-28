@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join, isAbsolute } from "node:path";
+import { join } from "node:path";
 import { minimumFanAdjustments } from "./fanAware";
 import type { BotTurn, MahjongStrategy } from "./strategy";
 
@@ -53,15 +53,15 @@ type ModelModules = {
   scorer: {scoreAllActions(p:Prompt,weights:unknown):{action:Action;ev:number}[]};
 };
 
-// Local only. Load the pinned upstream modules with Node 22.12+ require(esm).
+// Load the bundled pinned upstream modules with Node 22.12+ require(esm).
 // Use the champion components directly because its convenience wrapper catches
 // inference failures and silently drops the neural term.
-export function loadLocalChampion(root: string, measured?: (ms:number)=>void, tuning:ChampionRoomTuning|false=defaultTuning): MahjongStrategy {
-  if (!root || !isAbsolute(root)) throw new Error("Set MAHJONG_MODEL_ROOT to the absolute local mahjong-bot path");
+export function loadChampion(measured?: (ms:number)=>void, tuning:ChampionRoomTuning|false=defaultTuning): MahjongStrategy {
+  const root = join(__dirname, "champion");
   const data = readFileSync(join(root,"models/policy-value.v1.json"));
   if (createHash("sha256").update(data).digest("hex") !== "40151ffc1f2efcc2cb82bfffd1e16746a47666f60c0651af9f054853be90be33")
     throw new Error("Unexpected champion weights");
-  const load = (name:string) => require(join(root,"dist",name+".js"));
+  const load = (name:string) => require(join(root,"runtime",name+".js"));
   const modules: ModelModules = {champion:load("champion"),features:load("neural/features"),mlp:load("neural/mlp"),
     context:load("eval/match-context"),scorer:load("eval/ev-scorer")};
   const {profile,neuralScale,blendMode} = modules.champion.CHAMPION_CONFIG;

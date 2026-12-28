@@ -253,6 +253,18 @@ test("authenticated Activity defaults new rooms to Big Two while offering Mahjon
 });
 
 
+test("bundled champion fills three vacant seats in the default authenticated Activity", async () => {
+  const {connect,close} = await livePlatform();
+  try {
+    const {client,socket} = await connect("solo");
+    const room = await client.createRoom({roomId:"solo-mahjong",roomName:"Mahjong",gameId:"mahjong"});
+    await client.setReady(room.roomId,true);
+    const mahjong = createMahjongSocketClient(socket);
+    await expect.poll(async()=>(await mahjong.sync()).room?.game?.botSeats,{timeout:10_000}).toEqual([1,2,3]);
+    await expect.poll(async()=>(await mahjong.sync()).room?.game?.wall?.readyAt,{timeout:10_000}).toBeNull();
+  } finally { await close(); }
+}, 20_000);
+
 test("authenticated spectator sharing survives server restart and revocation remains account-scoped", async () => {
   const dir = mkdtempSync(join(tmpdir(), "game-hub-sharing-"));
   const file = join(dir, "sharing.json");

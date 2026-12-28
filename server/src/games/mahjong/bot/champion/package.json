@@ -1,0 +1,6 @@
+{
+  "name": "vendored-mahjong-champion",
+  "private": true,
+  "type": "module",
+  "license": "MIT"
+}
