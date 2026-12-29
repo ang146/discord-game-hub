@@ -300,7 +300,7 @@ Seats are owned by the Room.
 
 The Room seat roster is the authoritative source of who currently occupies participation positions.
 
-In `WAITING`, a spectator can request a specific empty seat or let the Room assign the first available one. If the requested seat is occupied or out of range, the spectator stays unseated. Seated players cannot move directly between seats. During intermission only automatic seat assignment is available.
+In `WAITING`, a spectator can request a specific empty seat or let the Room assign the first available one. If the requested seat is occupied or out of range, the spectator stays unseated. A seated player in `WAITING` may explicitly request a different vacant seat without becoming a spectator; the move is atomic, preserves host and seat occupancy order, clears only that player’s ready state, and cancels any ongoing start countdown. Occupied or invalid targets leave the original seat untouched. During intermission only automatic seat assignment is available.
 
 A seat is not the same object as game-specific player state.
 

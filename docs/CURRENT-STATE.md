@@ -4,6 +4,8 @@
 
 Date 2026-12-29 (HKT). Big Two and Hong Kong Mahjong accepted and merged into local `dev`. 517 tests passing on the merged tree. Commands `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build` passed. Real Discord features accepted: core multiplayer, speaking green ring, Pass/Your Turn, removal of More debug, and Auto Select. Mobile gameplay and spectator privacy also accepted.
 
+Local development, 2026-12-29 (HKT): Mahjong opponent action bubbles and latest-discard heartbeat, plus direct vacant-seat selection in the shared waiting room, passed 549 tests, typecheck, lint and production build. Muted deterministic desktop/square/mobile layout and reduced-motion checks passed for the visual features; the seat-move UI and authenticated Socket.IO race/countdown tests passed. Native Discord acceptance of these three changes is pending; nothing is published or deployed. Spoken card/tile callouts are deferred.
+
 ## Implemented
 
 Big Two is the default selection for a new room; Hong Kong Mahjong and Big Two are both registered at normal startup. Tech stack: Node/TypeScript, React and Socket.IO, with in-memory state. Architecture: server-authoritative guild Lobby -> Room -> Game Runtime. The Room owns the host, seats, spectators, ready state and five-second pre-game countdown. Reconnect reservations last 60 seconds. Spectator hand sharing is per-player, opt-in and private by default. UI supports local en/zh-HK, mobile landscape, minimum desktop 1:1, shared avatars, audio controls, and shared enhanced egg throw (300ms cooldown, fried-egg recipient splat and spectator-origin animation). The owner accepted the egg effect in native Discord on 2026-12-28.

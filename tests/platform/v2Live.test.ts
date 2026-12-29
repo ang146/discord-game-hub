@@ -105,6 +105,33 @@ test("egg cooldown is 300ms per authenticated sender across tabs", async () => {
   }
 });
 
+test("two seated players racing for the same empty seat leave the loser in their original seat and cancel countdown", async () => {
+  const {connect,close} = await livePlatform();
+  const roomId = "seat-move";
+  try {
+    const [a,b,watcher] = await Promise.all([connect("a"),connect("b"),connect("watcher")]);
+    await a.client.createRoom({roomId,roomName:"Move seats"});
+    await b.client.joinRoom(roomId,"AUTO_SEAT");
+    await watcher.client.joinRoom(roomId,"SPECTATE");
+    await a.client.setReady(roomId,true);
+    await b.client.setReady(roomId,true);
+    expect((await a.client.getRoom(roomId)).startsAt).toBeTruthy();
+
+    const attempts = await Promise.allSettled([a.client.takeSeat(roomId,3),b.client.takeSeat(roomId,3)]);
+    const [winner,loser,loserSeat] = attempts[0].status === "fulfilled" ? [a,b,2] as const : [b,a,1] as const;
+    expect(attempts.filter(result=>result.status==="rejected")).toMatchObject([{reason:{code:"SEAT_UNAVAILABLE"}}]);
+    const after = await watcher.client.getRoom(roomId);
+    expect(after.seats[2].userId).toBe(winner.userId);
+    expect(after.seats[loserSeat-1].userId).toBe(loser.userId);
+    expect(after.members.filter(m=>m.role==="SEATED_PLAYER")).toHaveLength(2);
+    expect(after.spectators.map(m=>m.userId)).toEqual(["watcher"]);
+    expect(after.readyUserIds).toEqual([loser.userId]);
+    expect(after.startsAt).toBeNull();
+    expect(after.hostUserId).toBe("a");
+    await expect.poll(()=>watcher.latest()?.seats[2].userId).toBe(winner.userId);
+  } finally { await close(); }
+});
+
 test("authenticated clients sync through countdown, reconnect, win, next deal and leave", async () => {
   const { connect, close } = await livePlatform();
   const roomId = "shared";
@@ -118,7 +145,9 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     await expect.poll(() => b.updates.at(-1)?.lobby.rooms[0]?.roomId).toBe(roomId);
     for (const peer of [b, c]) await peer.client.joinRoom(roomId, "SPECTATE");
     await expect(outsider.client.takeSeat(roomId, 4)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
-    await expect(a.client.takeSeat(roomId, 4)).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    await expect(a.client.takeSeat(roomId)).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    expect((await a.client.takeSeat(roomId,4)).seats[3].userId).toBe("a");
+    expect((await a.client.takeSeat(roomId,1)).seats[0].userId).toBe("a");
     await expect(b.client.takeSeat(roomId, 5)).rejects.toMatchObject({ code: "SEAT_UNAVAILABLE" });
 
     const attempts = await Promise.allSettled([b.client.takeSeat(roomId, 4), c.client.takeSeat(roomId, 4)]);
@@ -137,6 +166,7 @@ test("authenticated clients sync through countdown, reconnect, win, next deal an
     await expect.poll(() => watcher.latest()?.startsAt).toBeTruthy();
     await expect.poll(() => watcher.latest()?.game?.phase, { timeout: 7000 }).toBe("PLAYING");
     const game = watcher.latest()!.game!;
+    await expect(a.client.takeSeat(roomId,4)).rejects.toMatchObject({code:"INVALID_OPERATION"});
     const egg = new Promise<EggThrow>(resolve => a.socket.once(V2_EGG, resolve));
     watcher.socket.emit(V2_EGG, { roomId, targetUserId: "a" });
     expect(await egg).toEqual({ roomId, senderUserId: "watcher", targetUserId: "a" });

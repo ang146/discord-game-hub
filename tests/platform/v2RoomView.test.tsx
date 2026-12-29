@@ -163,12 +163,20 @@ describe("V2 Room shell", () => {
     expect(ownSeatMarkup).toContain(">Spectate</button>");
   });
 
-  test("only waiting spectators can choose a specific empty seat", () => {
-    const room = createRoom("viewer");
-    const viewer = renderRoom(room, "viewer");
-    expect(viewer).toContain('aria-label="Take seat 4"');
-    expect(viewer).not.toContain('aria-label="Take seat 1"');
-    expect(renderRoom(room, "host")).not.toContain('aria-label="Take seat ');
+  test("waiting spectators and seated players can choose empty seats in either game", () => {
+    for (const gameId of ["big-two","mahjong"]) {
+      const fixture = createRoom("viewer");
+      const room = {...fixture,selectedGame:{...fixture.selectedGame,gameId}};
+      for (const user of ["viewer","host"]) {
+        const html = renderRoom(room,user);
+        expect(html).toContain('aria-label="Take seat 3"');
+        expect(html).toContain('aria-label="Take seat 4"');
+        expect(html).not.toContain('aria-label="Take seat 1"');
+        expect(html).not.toContain('aria-label="Take seat 2"');
+      }
+      expect(renderRoom(room,"outsider")).not.toContain('aria-label="Take seat ');
+      expect(renderRoom({...room,status:"IN_PLAY"},"host")).not.toContain('aria-label="Take seat ');
+    }
   });
 
   test("places a spectator's Take Seat action in their spectator row", () => {

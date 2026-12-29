@@ -92,6 +92,41 @@ describe("Room membership and seats", () => {
     expect(subject.isReady("creator")).toBe(false);
   });
 
+  test("a seated player moves atomically to a vacant seat without changing host or seating order", () => {
+    const subject = room();
+    subject.addMember(member("second"), "AUTO_SEAT");
+    subject.setReady("creator", true);
+    subject.setReady("second", true);
+    subject.updateCountdown(1000, true);
+    expect(subject.startsAt).toBe(6000);
+    const chronology = subject.seats[0].seatedOrder;
+
+    subject.moveToAvailableSeat("creator", 4);
+    expect(subject.seats.map(seat => seat.memberId)).toEqual([null,"second",null,"creator"]);
+    expect(subject.getMember("creator")).toMatchObject({role:"SEATED_PLAYER",seatNumber:4});
+    expect(subject.seats[3].seatedOrder).toBe(chronology);
+    expect(subject.hostMemberId).toBe("creator");
+    expect(subject.isReady("creator")).toBe(false);
+    expect(subject.isReady("second")).toBe(true);
+    expect(subject.startsAt).toBeNull();
+    expect(subject.spectators).toHaveLength(0);
+  });
+
+  test("a rejected direct move never releases the original seat or cancels readiness", () => {
+    const subject = room();
+    subject.addMember(member("second"), "AUTO_SEAT");
+    subject.addMember(member("watcher"), "SPECTATE");
+    subject.setReady("creator", true);
+    subject.setReady("second", true);
+    subject.updateCountdown(1000, true);
+    for (const target of [1,2,0,5,2.5])
+      expect(() => subject.moveToAvailableSeat("creator",target)).toThrow();
+    expect(() => subject.moveToAvailableSeat("watcher",3)).toThrow();
+    expect(subject.seats.map(seat => seat.memberId)).toEqual(["creator","second",null,null]);
+    expect(subject.isReady("creator")).toBe(true);
+    expect(subject.startsAt).toBe(6000);
+  });
+
   test("a spectator may take an available seat", () => {
     const subject = room();
     subject.addMember(member("watcher"), "SPECTATE");
