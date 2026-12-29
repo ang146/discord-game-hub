@@ -239,6 +239,7 @@ describe("Blackjack Room/runtime lifecycle", () => {
       start(); bet(); deal();
       expect(view().phase).toBe("settlement");
       expect(view().settlement?.entries[0].netPoints).toBe("0");
+      expect(view().sessionScores).toEqual({ host: "0" });
       expect(scores.begin).toHaveBeenCalledOnce();
       expect(scores.settle).toHaveBeenCalledOnce();
       expect(scores.begin.mock.invocationCallOrder[0]).toBeLessThan(scores.settle.mock.invocationCallOrder[0]);
@@ -302,12 +303,16 @@ describe("Blackjack Room/runtime lifecycle", () => {
       app.leaveRoom(host);
       expect(view(second)).toMatchObject({
         phase: "settlement", players: [{ userId: "host", departed: true }],
+        sessionScores: { host: "100", second: "0" },
         settlement: { entries: [{ userId: "host", netPoints: "100" }] },
       });
       expect(scores.settle).toHaveBeenCalledOnce();
       vi.advanceTimersByTime(blackjackSettlementMs);
       expect(view(second).phase).toBe("betting");
       expect(view(second).mySeat).toBe(1);
+      expect(view(second).sessionScores).toEqual({ second: "0" });
+      app.joinRoom(host);
+      expect(view().sessionScores).toEqual({ host: "100", second: "0" });
     } finally { app.dispose(); }
   });
 
@@ -342,6 +347,9 @@ describe("Blackjack Room/runtime lifecycle", () => {
     try {
       start(); bet(); deal(); act(host, "stand"); finishDealer();
       expect(view()).toMatchObject({ phase: "settlement", settlement: null, settlementPending: true, canBet: false });
+      expect(view().sessionScores).toEqual({ host: "0" });
+      // ScoreService won the retry race. Its next settle reports already committed.
+      scores.settle.mockReturnValueOnce(false);
       expect(() => bet()).toThrow();
       // Invalid actions do not bypass the storage retry interval.
       expect(view().roundNumber).toBe(1);
@@ -349,9 +357,11 @@ describe("Blackjack Room/runtime lifecycle", () => {
       vi.advanceTimersByTime(1000);
       expect(view().settlement?.entries[0].netPoints).toBe("100");
       expect(view().settlementPending).toBe(false);
+      expect(view().sessionScores).toEqual({ host: "100" });
       expect(view().nextAt).toBe(Date.now() + blackjackSettlementMs);
       vi.advanceTimersByTime(blackjackSettlementMs);
       expect(view().roundNumber).toBe(2);
+      expect(view().sessionScores).toEqual({ host: "100" });
       expect(scores.settle).toHaveBeenCalledTimes(2);
     } finally { app.dispose(); }
   });

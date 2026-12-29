@@ -1,6 +1,9 @@
-import { MAHJONG_ACTION, MAHJONG_GAME_ID, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
+import type { V2GameView } from "../../../../../shared/platform/v2GameView";
+import { BLACKJACK_ACTION, BLACKJACK_GAME_ID } from "../../../../../shared/games/blackjack/types";
+import { readBlackjackRequest } from "../../../games/blackjack/runtime/blackjackRequest";
+import { MAHJONG_ACTION, MAHJONG_GAME_ID } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { V2_SNAPSHOT_EVENT } from "../../../../../shared/platform/v2SocketEvents";
-import { BIG_TWO_GAME_ID, type BigTwoSnapshot } from "../../../../../shared/games/big-two/v2BigTwo";
+import { BIG_TWO_GAME_ID } from "../../../../../shared/games/big-two/v2BigTwo";
 import type { PlayerPresenceManager } from "../../application/playerPresenceManager";
 import type { Server, Socket } from "socket.io";
 import {
@@ -31,7 +34,7 @@ import {
 } from "./validation";
 
 export type PlatformApplicationPort = Pick<
-  PlatformApplication<BigTwoSnapshot | MahjongSnapshot>,
+  PlatformApplication<V2GameView>,
   | "sync"
   | "subscribe"
   | "gameAction"
@@ -105,6 +108,13 @@ export function registerV2SocketHandlers(
     (_, context) => application.getScore({ userId: context.userId }));
   registerCommand(socket, V2_SOCKET_EVENTS.RESET_SCORE, parseListRoomsRequest, options,
     (_, context) => application.resetScore({ userId: context.userId }));
+  registerCommand(socket, BLACKJACK_ACTION, payload => {
+    const request = readBlackjackRequest(payload);
+    if (!request) throw new TransportPayloadValidationError("Invalid Blackjack request");
+    return request;
+  }, options, (request, { guildId, userId }) => application.gameAction({
+    guildId, userId, roomId: request.roomId, gameId: BLACKJACK_GAME_ID, request,
+  }));
   registerCommand(socket, MAHJONG_ACTION, parseMahjongRequest, options,
     ({ roomId, ...request }, { guildId, userId }) => application.gameAction({
       guildId, userId, roomId, gameId: MAHJONG_GAME_ID, request,

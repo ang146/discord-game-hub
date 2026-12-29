@@ -234,7 +234,7 @@ test("only the active player gets play controls and spectators can choose consen
     expect(current).toContain(zhHK.yourTurn);
     expect(current).toContain("按花色排手牌");
     const offline = reduceV2PlatformDataState({ room, lobby: null, errorCode: null }, { type: "connection-lost" });
-    expect(offline.room?.game?.sharedHands).toBeUndefined();
+    expect(offline.room?.game).toHaveProperty("sharedHands", undefined);
     app.setSpectatorSharing({ ...table, userId: "alice", enabled: false });
     expect(view("viewer")).not.toContain("View shared hand");
     const active = view(game.currentTurn);

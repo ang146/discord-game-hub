@@ -131,7 +131,7 @@ describe("V2 Socket.IO event contract", () => {
 
     const { socket } = registerSocket(createV2Platform());
     expect([...socket.listeners.keys()].sort()).toEqual(
-      [...Object.values(V2_SOCKET_EVENTS), "v2:mahjong:action"].sort(),
+      [...Object.values(V2_SOCKET_EVENTS), "v2:mahjong:action", "v2:blackjack:action"].sort(),
     );
   });
 
