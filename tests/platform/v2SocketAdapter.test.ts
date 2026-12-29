@@ -1,3 +1,4 @@
+import { ScoreService } from "../../server/src/platform/application/scoreService";
 import { createV2Platform } from "../../server/src/platform/attachV2Platform";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -121,6 +122,8 @@ describe("V2 Socket.IO event contract", () => {
       SET_READY: "v2:room:set-ready",
       SET_SPECTATOR_SHARING: "v2:preferences:spectator-sharing",
       RESET_SPECTATOR_SHARING: "v2:preferences:reset-spectator-sharing",
+      GET_SCORE: "v2:score:get",
+      RESET_SCORE: "v2:score:reset",
       TRANSFER_HOST: "v2:room:transfer-host",
       CHANGE_SELECTED_GAME: "v2:room:change-game",
       UPDATE_PRE_GAME_CONFIG: "v2:room:update-config",
@@ -555,4 +558,27 @@ test("final ranking skip accepts only the exact authenticated request payload", 
   const request = {roomId:"room",runtimeId:"runtime",handNumber:4,revision:20,action:{kind:"skipFinalRanking"}};
   expect(parseMahjongRequest(request)).toEqual(request);
   expect(()=>parseMahjongRequest({...request,action:{kind:"skipFinalRanking",seat:1}})).toThrow();
+});
+
+test("account score commands authenticate identity, reject target/amount fields, and guard resets across guilds", () => {
+  const scores = new ScoreService();
+  const app = createV2Platform(scores);
+  scores.begin("runtime", 1, [HOST_CONTEXT.userId, "other"]);
+  scores.settle("runtime", 1, new Map([[HOST_CONTEXT.userId, 120n], ["other", -400n]]));
+  const {socket} = registerSocket(app);
+  const stranger = registerSocket(app, {...HOST_CONTEXT,userId:"other"}).socket;
+  const anonymous = registerSocket(app,null).socket;
+  for (const event of [V2_SOCKET_EVENTS.GET_SCORE,V2_SOCKET_EVENTS.RESET_SCORE]) {
+    expectFailure(anonymous.request(event,{}),"AUTHENTICATION_REQUIRED");
+    expectFailure(socket.request(event,{userId:"other"}),"INVALID_REQUEST");
+    expectFailure(socket.request(event,{score:"100000"}),"INVALID_REQUEST");
+  }
+  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"120",canReset:true});
+  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-400",canReset:true});
+  app.createRoom({...HOST_CONTEXT,guildId:"another-guild",roomId:"r",roomName:"Room"});
+  expectFailure(socket.request(V2_SOCKET_EVENTS.RESET_SCORE,{}),"INVALID_OPERATION");
+  app.leaveRoom({...HOST_CONTEXT,guildId:"another-guild",roomId:"r"});
+  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.RESET_SCORE,{}))).toEqual({score:"0",canReset:true});
+  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-400",canReset:true});
+  app.dispose();
 });

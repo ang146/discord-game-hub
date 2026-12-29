@@ -75,12 +75,21 @@ function playUntilWin() {
 }
 
 function finishRound() {
+  const beforeScore = BigInt(app.getScore(host).score);
   const win = playUntilWin();
   vi.advanceTimersByTime(2_999);
   expect(app.getRoom(host).game).toEqual(win);
   vi.advanceTimersByTime(1);
   const end = app.getRoom(host).game!;
   expect(end.phase).toBe("POST_ROUND");
+  const row = end.results?.find(row => row.userId === host.userId)!;
+  expect(row).toBeDefined();
+  if (end.players.filter(p=>p.type==="human").length===1) {
+    const points = {easy:20,normal:40,hard:70,professional:100};
+    const bot = end.players.find(p=>p.type==="bot");
+    const factor = bot?.type === "bot" ? points[bot.level] : 100;
+    expect(app.getScore(host).score).toBe(String(beforeScore + BigInt(row.points > 0 ? row.points * factor : row.points * 100)));
+  }
   return end;
 }
 
@@ -549,4 +558,19 @@ test("a destroyed Room cannot start a replacement with the same ID", () => {
   app.createRoom({ ...host, roomName: "Replacement" });
   vi.advanceTimersByTime(5000);
   expect(app.getRoom(host).status).toBe("WAITING");
+});
+
+test("a departed human's score remains protected until their Bot-controlled hand finishes", () => {
+  app.joinRoom(guest);
+  app.setReady({ ...guest, ready: true });
+  start();
+  app.leaveRoom(guest);
+  expect(app.memberRoomId(guest)).toBeNull();
+  expect(app.getScore(guest).canReset).toBe(false);
+  expect(() => app.resetScore(guest)).toThrow();
+  const win = playUntilWin();
+  const inherited = win.playerCardCounts[1].count;
+  expect(app.getScore(guest)).toEqual({ score: String(-100 * inherited), canReset: true });
+  expect(app.getScore({userId:"bot-1"}).score).toBe("0");
+  expect(app.resetScore(guest)).toEqual({score:"0",canReset:true});
 });

@@ -6,7 +6,8 @@ import {
 } from "../auth/session";
 import { PlatformApplication } from "./application";
 import type { SpectatorSharingStore } from "./application/spectatorSharingStore";
-import { bigTwoRegistration } from "../games/big-two/runtime/bigTwoGame";
+import { ScoreService, type ScoreStore } from "./application/scoreService";
+import { createBigTwoRegistration } from "../games/big-two/runtime/bigTwoGame";
 import { mahjongTestRegistration } from "../games/mahjong/runtime/mahjongGame";
 import { loadChampion } from "../games/mahjong/bot/localChampion";
 import type { BigTwoSnapshot } from "../../../shared/games/big-two/v2BigTwo";
@@ -15,19 +16,21 @@ import { PlayerPresenceManager } from "./application/playerPresenceManager";
 import { registerV2SocketAdapter } from "./transport/socket";
 import { registerAvatarInteractions } from "./transport/socket/avatarInteractions";
 
-export function createV2Platform() {
-  return new PlatformApplication([bigTwoRegistration]);
+export function createV2Platform(scores = new ScoreService()) {
+  return new PlatformApplication([createBigTwoRegistration(scores)], undefined, undefined, scores);
 }
 
 export function attachV2Platform(io: Server, sessions: V2SessionStore, options: {
   sharingStore?: SpectatorSharingStore;
+  scoreStore?: ScoreStore;
 } = {}) {
   const strategy = loadChampion();
+  const scores = new ScoreService(options.scoreStore);
   const platform = new PlatformApplication<BigTwoSnapshot | MahjongSnapshot>([
-    bigTwoRegistration,
+    createBigTwoRegistration(scores),
     mahjongTestRegistration(Math.random, 6000,
-      { strategy, delayMs: 550 }, false, true),
-  ], undefined, options.sharingStore);
+      { strategy, delayMs: 550 }, false, true, scores),
+  ], undefined, options.sharingStore, scores);
   const presence = new PlayerPresenceManager(60_000, (identity, transition) =>
     platform.presenceChanged(identity, transition));
   registerV2SocketSessionAuthentication(io, sessions);
@@ -36,5 +39,6 @@ export function attachV2Platform(io: Server, sessions: V2SessionStore, options: 
   return () => {
     presence.dispose();
     platform.dispose();
+    scores.dispose();
   };
 }

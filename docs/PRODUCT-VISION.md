@@ -176,3 +176,6 @@ The project is currently **not**:
 - a collection of unrelated game-specific pages with duplicated lobby logic.
 
 The intended product is one coherent Discord multiplayer tabletop platform with a shared Room experience and independent rule-enforced Game Runtimes.
+
+## Shared virtual score
+Players can keep one signed virtual account score across games and guilds without a cash balance or entry requirement. Scores can be negative, cannot be redeemed, and can be reset to zero from lobby Settings after all active rooms and unresolved rounds are cleared. Existing game rankings and rules remain independent.

@@ -45,6 +45,8 @@ export type PlatformApplicationPort = Pick<
   | "setReady"
   | "setSpectatorSharing"
   | "resetSpectatorSharing"
+  | "getScore"
+  | "resetScore"
   | "transferHost"
   | "changeSelectedGame"
   | "updatePreGameConfig"
@@ -99,6 +101,10 @@ export function registerV2SocketHandlers(
     }));
   registerCommand(socket, V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING, parseListRoomsRequest, options,
     (_, context) => application.resetSpectatorSharing({ userId: context.userId }));
+  registerCommand(socket, V2_SOCKET_EVENTS.GET_SCORE, parseListRoomsRequest, options,
+    (_, context) => application.getScore({ userId: context.userId }));
+  registerCommand(socket, V2_SOCKET_EVENTS.RESET_SCORE, parseListRoomsRequest, options,
+    (_, context) => application.resetScore({ userId: context.userId }));
   registerCommand(socket, MAHJONG_ACTION, parseMahjongRequest, options,
     ({ roomId, ...request }, { guildId, userId }) => application.gameAction({
       guildId, userId, roomId, gameId: MAHJONG_GAME_ID, request,
