@@ -559,3 +559,42 @@ test("a hint Pass cannot shorten a different seat's six-second legal decision", 
     expect(view(4).hand).toMatchObject({phase:"discard",seat:2});
   } finally { app.dispose(); }
 });
+
+test.each(["chow","pung","kong"] as const)("bot waits an extra 500 ms before %s, then resumes ordinary pacing",kind=>{
+  const fixed:Record<number,number>={52:2};
+  const owned=kind==="chow"?[0,1]:kind==="pung"?[2,2]:[2,2,2];
+  owned.forEach((tile,i)=>fixed[1+i*4]=tile);
+  const calls:{time:number;kind:string;seat:number}[]=[];
+  const app=new PlatformApplication([mahjongTestRegistration(shuffle(fixed,false),200,{
+    delayMs:550,strategy:turn=>{
+      const {actions,seat}=turn;
+      const preferred=seat===1?actions.findIndex(a=>a.kind===kind):-1;
+      const fallback=actions.findIndex(a=>a.kind==="pass"||a.kind==="draw"||a.kind==="discard");
+      const index=preferred>=0?preferred:fallback;
+      calls.push({time:Date.now(),kind:actions[index].kind,seat});
+      return {...turn,index};
+    },
+  },true)]);
+  try {
+    app.createRoom({...host,roomName:"Bot claim pacing"});
+    app.updatePreGameConfig({...host,configuration:settings});
+    app.setReady({...host,ready:true});vi.advanceTimersByTime(5000);
+    const view=()=>app.getRoom(host).game!;
+    function act(action:unknown){const {runtimeId,revision,handNumber}=view();return app.gameAction({...host,gameId:"mahjong",request:{runtimeId,revision,handNumber,action}});}
+    act({kind:"draw"});act({kind:"discard",tile:2});
+    const discardedAt=Date.now();
+    expect(view().hand.river.at(-1)).toEqual({seat:0,tile:2});
+    vi.advanceTimersByTime(1049);
+    expect(calls).toEqual([]);
+    expect(view().hand.river.at(-1)).toEqual({seat:0,tile:2});
+    expect(view().hand.melds[1]).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(calls).toContainEqual({time:discardedAt+1050,kind,seat:1});
+    expect(view().hand.melds[1][0]).toMatchObject({kind,from:0});
+    expect(view().hand.river).toEqual([]);
+    vi.advanceTimersByTime(549);
+    expect(calls.some(c=>c.seat===1&&c.kind==="discard")).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(calls).toContainEqual({time:discardedAt+1600,kind:"discard",seat:1});
+  } finally {app.dispose();}
+});
