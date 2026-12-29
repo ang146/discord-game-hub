@@ -15,94 +15,103 @@
   container-type: size;
   width: 100%;
   box-sizing: border-box;
-  overflow: hidden;
-  border: 7px solid #8d5f38;
-  border-radius: 24px 24px 48% 48% / 18px 18px 40% 40%;
-  background: radial-gradient(ellipse at 50% 36%, #296845 0%, #17513c 50%, #103a30 100%);
-  box-shadow:
-    inset 0 0 0 2px #d4b079,
-    inset 0 0 25px #051c18aa,
-    0 5px 0 #50331e;
+  isolation: isolate;
 }
-.table::before {
+/* Keep the seat badges above the rail, including at the ends of the arc. */
+.table::before, .table::after {
   content: "";
   position: absolute;
-  inset: 6px;
-  border: 1px solid #e5d2a342;
-  border-radius: inherit;
+  inset: 0;
+  border-radius: 3cqw 3cqw 50% 50% / 4cqh 4cqh 55% 55%;
   pointer-events: none;
+  z-index: -1;
+}
+.table::before {
+  background: linear-gradient(#9b6742, #583223 20%, #73462c 80%, #996543);
+  box-shadow: inset 0 2px 3px #ffdfa077, inset 0 -5px 6px #301a14, 0 4px 5px #0007;
+}
+.table::after {
+  inset: clamp(8px, 3.6cqh, 26px);
+  border: 2px solid #c19a60;
+  background:
+    repeating-linear-gradient(55deg, transparent 0 2px, #05251c12 2px 3px),
+    repeating-linear-gradient(-55deg, transparent 0 2px, #fffae408 2px 3px),
+    radial-gradient(ellipse at 50% 35%, #296845, #155139 58%, #08342b);
+  box-shadow: 0 0 0 3px #3b2019, 0 0 7px 4px #32170899, inset 0 0 24px #001c18cc;
 }
 .dealer {
   position: absolute;
-  top: 6%;
+  top: 5%;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
 }
 .dealerName {
+  line-height: 22px;
   font-size: clamp(11px, 1.6vw, 18px);
   font-weight: 800;
   letter-spacing: 0.07em;
 }
 .dealerCards {
   display: flex;
-  max-width: 60cqw;
-  overflow-x: auto;
-  padding: 3px;
+  justify-content: center;
+  padding: 2px;
 }
 .dealerCards > * + * {
-  margin-left: -12px;
+  margin-left: 3px;
+}
+.dealer .dealerCards > div, .dealer .dealerCards > span > div {
+  width: clamp(36px, 10cqh, 70px);
+  aspect-ratio: .71;
+  height: auto;
+  --pip-size: clamp(11px, 2.4cqh, 16px);
 }
 .dealerCards > span {
   display: flex;
 }
 .dealerTotal {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 3.5em);
+  white-space: nowrap;
   background: #122e27;
-  padding: 2px 8px;
+  padding: 2px 6px;
   border-radius: 6px;
   font-weight: bold;
-  font-size: 13px;
+  font-size: 12px;
 }
 .feltRules {
   position: absolute;
-  top: 19%;
+  top: 12%;
+  width: min(81cqw, 140cqh);
   left: 50%;
   transform: translateX(-50%);
-  display: grid;
-  text-align: center;
-  color: #e6d8a6bd;
+  color: #efda9fbb;
   font-family: Georgia, serif;
-  white-space: nowrap;
-  line-height: 1.25;
-  letter-spacing: 0.06em;
   pointer-events: none;
 }
-.feltRules strong {
-  font-size: clamp(14px, 2vw, 23px);
-}
-.feltRules small {
-  font-size: clamp(10px, 1vw, 13px);
-}
 .status {
-  position: absolute;
-  top: 41%;
-  max-width: 42%;
-  left: 50%;
-  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   gap: 6px;
   justify-content: center;
   color: #fff1c7;
   font-weight: 700;
-  text-align: center;
   font-size: clamp(12px, 1.4vw, 18px);
   white-space: nowrap;
-  pointer-events: none;
+}
+.table > .status {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 3px 12px;
+  border: 1px solid #dabe7880;
+  background: #113c30;
+  border-radius: 24px;
+}
+.controls .status {
+  max-width: 45%;
 }
 .status small {
   overflow: hidden;
@@ -124,10 +133,13 @@
 }
 .seat {
   position: absolute;
-  bottom: var(--seat-y);
+  top: 50px;
+  bottom: 0;
+  justify-content: flex-end;
+  pointer-events: none;
   left: var(--seat-x);
   width: 15.5%;
-  max-width: 190px;
+  max-width: 230px;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -136,20 +148,34 @@
   min-width: 0;
   z-index: 1;
 }
+.seat > * {
+  flex: none;
+  pointer-events: auto;
+}
+/* Yield the space below long hands before they reach the room header. */
+.seat::after {
+  content: "";
+  flex: 0 1 var(--seat-y);
+}
+.table[data-phase="waiting"] .badge {
+  min-height: clamp(56px, 6vw, 84px);
+  align-content: center;
+}
 .seat[data-active="true"] {
   z-index: 2;
 }
 .betRing {
   box-sizing: border-box;
-  width: clamp(45px, 6cqw, 66px);
-  height: clamp(45px, 6cqw, 66px);
+  width: clamp(58px, 8cqw, 115px);
+  height: clamp(45px, 12cqh, 90px);
   display: grid;
   place-content: center;
   place-items: center;
   gap: 0;
   border: 2px solid #cdbb7d;
-  border-radius: 50%;
-  background: #0a382bc9;
+  border-radius: 12%;
+  background: #0a382b38;
+  box-shadow: inset 0 0 0 3px #154733, inset 0 0 0 4px #e2c37e80;
   color: #fff1c7;
   font-size: clamp(10px, 1.2vw, 15px);
   line-height: 1.1;
@@ -184,50 +210,41 @@ button.betRing:enabled:hover {
   min-width: 0;
   position: relative;
   border-radius: 4px;
-  padding: 2px;
-  border: 1px solid transparent;
+  container-type: inline-size;
   text-align: center;
 }
-.hand[data-active="true"] {
-  border-color: #f3d176;
-  box-shadow: 0 0 7px #e3b75c99;
-  background: #103729;
+.hand[data-active="true"] .handValue {
+  box-shadow: 0 0 0 1px #f3d176, 0 0 7px #e3b75c99;
 }
 .cardFan {
-  --width: clamp(28px, 2.7vw, 42px);
-  --step: calc(var(--width) * 0.65);
-  --row: calc(var(--width) * 0.72);
+  /* The hand supplies cqw and the table supplies cqh. */
+  --width: min(96cqw, clamp(40px, min(14cqh, 22cqh - var(--steps) * 1.6cqh), 102px));
+  --pip-size: clamp(11px, calc(var(--width) * .24), 22px);
+  --rise: calc(var(--pip-size) + 5px);
+  width: var(--width);
   display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  padding-right: calc(var(--width) - var(--step));
-  padding-bottom: var(--row);
-}
-.cardFan[data-dense="true"] {
-  --step: clamp(13px, 1vw, 17px);
+  flex-direction: column-reverse;
+  margin: 0 auto 3px;
 }
 .cardFan > span {
-  width: var(--step);
-  margin-bottom: calc(-1 * var(--row));
+  display: block;
 }
-.cardFan > span > div {
-  width: var(--width);
-  height: calc(var(--width) * 1.43);
+.cardFan > span + span {
+  margin-bottom: calc(var(--rise) - var(--width) / .71);
 }
 .handValue {
   width: fit-content;
+  max-width: 100%;
   margin: auto;
   min-width: min(100%, 52px);
-  font: 600 clamp(9px, 1.1vw, 13px)/1.2 sans-serif;
-  background: #17382b;
+  font: 600 clamp(10px, 1.1vw, 14px)/1.12 sans-serif;
+  background: #123329;
   padding: 2px;
-  border-radius: 3px;
-  white-space: nowrap;
+  border-radius: 4px;
 }
 .handValue span {
   display: block;
   color: #f1d28c;
-  font-size: 0.93em;
 }
 .handValue[data-bust="true"] {
   color: #ffadad;
@@ -338,6 +355,7 @@ button.betRing:enabled:hover {
   color: #ffacac;
 }
 .controls {
+  gap: 12px;
   flex: none;
   display: flex;
   align-items: center;
@@ -504,62 +522,24 @@ button.betRing:enabled:hover {
   .emptySeat small {
     font-size: 9px;
   }
-  .hands:has(.hand + .hand) {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .hands .hand {
-    flex: auto;
-    padding: 1px;
-  }
-  .handValue span {
-    display: inline;
-    margin-left: 3px;
-  }
-  .handValue span:last-child:not(:first-child) {
-    display: block;
-  }
 }
 @container (max-height:460px) {
-  .table {
-    border-width: 5px;
-  }
-  .dealer {
-    top: 3%;
-    gap: 1px;
-  }
-  .dealerCards {
-    zoom: 0.78;
-  }
-  .dealerTotal {
-    position: absolute;
-    top: 50%;
-    left: 100%;
-    white-space: nowrap;
-  }
   .seat {
     gap: 1px;
   }
   .badge {
     padding: 2px 4px;
     min-height: 20px;
+    gap: 1px;
   }
   .avatar {
-    width: 18px;
-    height: 18px;
-  }
-  .betRing {
-    width: 52px;
-    height: 52px;
-    border-width: 1px;
+    width: 17px;
+    height: 17px;
   }
   .countdown {
     width: 23px;
     height: 23px;
     font-size: 14px;
-  }
-  .cardFan {
-    zoom: 0.86;
   }
   .controls {
     padding: 2px 5px;
@@ -593,76 +573,79 @@ button.betRing:enabled:hover {
   }
   .betSummary {
     max-width: 92px;
-  }
-  .hands:has(.hand + .hand) {
-    flex-direction: row;
-  }
-  .hands .hand {
-    flex: 1;
-  }
-  .handValue span {
-    display: block;
-  }
-  .chipBar {
-    min-width: 0;
-  }
-  .betSummary {
     flex: none;
   }
 }
-@container (max-height:310px) {
-  .dealerCards {
-    zoom: 0.62;
+@container (max-height:460px) {
+  .table:not([data-phase="waiting"], [data-phase="betting"]) .feltRules {
+    top: 22%;
+    width: min(82cqw, 120cqh);
   }
-  .status {
-    top: 42%;
+}
+@container (max-height:400px) {
+  .handValue {
+    padding: 1px;
+    font-size: 10px;
   }
-  .feltRules {
-    top: 16%;
+  .dealerName {
+    font-size: 10px;
   }
   .cardFan {
-    zoom: 0.75;
-  }
-  .handValue {
-    padding: 0;
+    --width: min(96cqw, clamp(32px, calc(20cqh - var(--steps) * 6px), 54px));
+    --pip-size: 11px;
+    --rise: 15px;
   }
 }
-
-@container (max-width:559px) and (max-height:360px) {
-  .table .status {
-    top: 34%;
-    font-size: 10px;
+@container (max-height:320px) {
+  .table > .status {
+    top: 50%;
+    font-size: 11px;
+    padding: 1px 6px;
   }
-  .table[data-phase="playerTurns"] .status {
-    top: 13%;
-    left: 73%;
+  .seat:has(.hands) .badge {
+    width: 100%;
+  }
+  .seat:has(.hands) .session {
+    flex-basis: auto;
+    max-width: 46%;
+  }
+  .seat:is([data-seat="3"], [data-seat="4"])::after {
+    flex-basis: 1cqh;
+  }
+  .dealerTotal {
+    left: 102%;
+  }
+  .dealerCards {
+    padding: 0;
+  }
+  .dealer:has(.dealerCards > *) .dealerName {
+    position: absolute;
+    right: 105%;
+    top: 5px;
+  }
+  .seat::after {
+    flex-basis: calc(var(--seat-y) * .85);
+  }
+  .cardFan {
+    --rise: 14px;
+    margin-bottom: 1px;
+  }
+}
+@container (max-width:559px) {
+  .dealerCards:has(> :nth-child(5)) {
+    margin-top: 14px;
+  }
+  .controls:not(:has(.bettingControls, .actionPanel)) {
+    height: 56px;
+  }
+  .controls:has(.actionPanel) {
     flex-direction: column;
-    max-width: 27%;
+    gap: 4px;
   }
-  .table .feltRules {
-    top: 14%;
-  }
-  .table .feltRules strong {
-    font-size: 12px;
-  }
-  .table .cardFan {
-    zoom: 0.7;
-  }
-  .table .dealerCards {
-    zoom: 0.55;
-  }
-  .table .dealerName {
-    font-size: 10px;
-  }
-  .handValue {
-    padding: 0;
-  }
-  .table .betRing {
-    width: 45px;
-    height: 45px;
+  .controls .status {
+    max-width: 94%;
   }
 }
-
 @container (min-width:560px) and (max-width:615px) and (max-height:460px) {
   .chipBar .arrow {
     display: block;
