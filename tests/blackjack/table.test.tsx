@@ -1,6 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import { chipDenomination } from "../../client/src/games/blackjack/chipDenomination";
 import { BlackjackTable, type BlackjackTableSnapshot } from "../../client/src/games/blackjack/BlackjackTable";
 import { LocaleContext } from "../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../client/src/shared/i18n/messages";
@@ -71,7 +72,7 @@ test("public cards, exact turn ownership, hidden dealer and no re-split", () => 
   expect(render(playing(true))).not.toContain(">Split<");
   expect(render({ ...game, mySeat: null })).not.toContain(">Hit<");
   expect(render(game, "viewer")).not.toContain(">Hit<");
-  expect(render({ ...game, serverTime: 16000 })).toContain('disabled="">Hit');
+  expect(render({ ...game, serverTime: 16000 })).toMatch(/data-action="hit"[^>]*disabled/);
   expect(render(game, "2", zhHK)).toContain("分牌");
 });
 test("settlement preserves signed points and reveals dealer", () => {
@@ -126,6 +127,8 @@ test("split results show both hand deltas even when the net is zero", () => {
       ] },
     ] },
   });
+  expect(html).toContain("Chips returned 1,200");
+  expect(html).toContain("Net points 0");
   expect(html).toContain("Loss -6");
   expect(html).toContain("Win +6");
 });
@@ -136,4 +139,54 @@ test("natural Blackjack on a 100 chip bet displays 1.5 shared points",()=>{
   ]},sessionScores:{"2":"150"}});
   expect(html).toContain("+1.5");
   expect(html).not.toContain("+150");
+});
+
+test("one chip uses the floored model and displays the full wager", () => {
+  expect(chipDenomination(0)).toBeUndefined();
+  expect(chipDenomination(100)).toBe(100);
+  expect(chipDenomination(300)).toBe(200);
+  expect(chipDenomination(1200)).toBe(1000);
+  expect(chipDenomination(13500)).toBe(5000);
+  for (let amount = 100; amount <= 200000; amount += 100) {
+    const model = chipDenomination(amount)!;
+    expect(model).toBeLessThanOrEqual(amount);
+    expect([100, 200, 500, 1000, 5000].some(value => value > model && value <= amount)).toBe(false);
+  }
+  const game = playing(true);
+  game.players[2].hands[0].bet = 1200;
+  for (const phase of ["playerTurns", "dealerTurn", "settlement"] as const) {
+    expect(render({ ...game, phase })).toContain('data-value="1000" data-wager="1800"><span>1,800');
+  }
+  expect(render({ ...betting(13500), phase: "dealing" })).toContain('data-value="5000" data-wager="13500"><span>13,500');
+  expect(render(betting(300))).toContain('data-value="200" data-wager="300"><span>300');
+});
+
+test("stand is specific to stood hands and dealer total uses the upcard alone", () => {
+  const game = playing();
+  game.dealer.value = { total: 19, soft: false, bust: false };
+  game.players[0].hands[0] = { ...game.players[0].hands[0], status: "stood" };
+  game.players[1].hands[0] = { ...game.players[1].hands[0], status: "bust" };
+  const html = render(game);
+  expect(html.match(/role="img" aria-label="Stand"/g)).toHaveLength(1);
+  expect(html).toContain(">10</span>");
+  expect(html).not.toContain(">19</span>");
+});
+
+test.each([
+  ["blackjack", "150", "250", "+1.5"],
+  ["win", "100", "200", "+1"],
+  ["loss", "-100", "0", "-1"],
+  ["push", "0", "100", "0"],
+] as const)("personal %s separates gross chips from net points", (outcome, netPoints, gross, points) => {
+  const game: BlackjackTableSnapshot = {
+    ...playing(), phase: "settlement", activeTurn: null,
+    settlement: { roundId: "round", entries: [{
+      seat: 2, userId: "2", netPoints, hands: [{ handIndex: 0, outcome, bet: 100, netPoints }],
+    }] },
+  };
+  const html = render(game);
+  expect(html).toContain("Chips returned " + gross + "<");
+  expect(html).toContain("Net points " + points + "<");
+  expect(html).not.toMatch(/[$£€¥]/);
+  expect(render(game, "viewer")).not.toContain("Chips returned");
 });

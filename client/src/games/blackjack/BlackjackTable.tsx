@@ -16,6 +16,7 @@ import {
   type BlackjackPublicHand,
 } from "../../../../shared/games/blackjack/types";
 import { formatAccountScore } from "../../../../shared/platform/scoreUnits";
+import { chipDenomination } from "./chipDenomination";
 import styles from "./BlackjackTable.module.css";
 
 export type BlackjackTableSnapshot = BlackjackGameSnapshot;
@@ -34,21 +35,23 @@ type Props = {
 };
 
 type Denomination = (typeof betDenominations)[number];
+// Seat numbers start at the two centre positions, then alternate outward.
 const positions = [
-  [10, 28],
-  [26, 11],
   [42, 3],
   [58, 3],
+  [26, 11],
   [74, 11],
+  [10, 28],
   [90, 28],
 ] as const;
 const actionSeconds = decisionTimeMs / 1000;
 const actions = {
+  double: ["加倍", "Double"],
   hit: ["要牌", "Hit"],
   stand: ["停牌", "Stand"],
-  double: ["加倍", "Double"],
   split: ["分牌", "Split"],
 } as const;
+const actionOrder = Object.keys(actions) as BlackjackAction[];
 const outcomes = {
   blackjack: ["Blackjack", "Blackjack"],
   win: ["勝", "Win"],
@@ -57,7 +60,7 @@ const outcomes = {
   bust: ["爆煲", "Bust"],
 } as const;
 
-function format(value: string | number) {
+function format(value: string | number | bigint) {
   // Round bets/deltas are integers; avoid converting an exact signed value to a float.
   return BigInt(value).toLocaleString("en-US");
 }
@@ -97,6 +100,14 @@ function useSecondsLeft(deadline: number | null, serverTime?: number) {
   return deadline == null ? null : Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
+function Chips({ amount }: { amount: number }) {
+  return (
+    <span className={`${styles.chip} ${styles.wagerChip}`} data-value={chipDenomination(amount)} data-wager={amount}>
+      <span>{format(amount)}</span>
+    </span>
+  );
+}
+
 function Hand({
   hand,
   current,
@@ -108,23 +119,24 @@ function Hand({
   result?: BlackjackSettlementHand;
   hk: boolean;
 }) {
+  if (!hand.cards.length) return null;
   return (
     <div className={styles.hand} data-active={current} data-status={hand.status}>
       <div className={styles.cardFan} data-stack="" style={{ "--steps": hand.cards.length - 1 } as CSSProperties}>
         {hand.cards.map((card, index) => (
-          <span key={index}>
+          <span key={index} style={{ "--index": index } as CSSProperties}>
             <Card card={card} stacked />
           </span>
         ))}
       </div>
-      {hand.cards.length > 0 && (
-        <div className={styles.handValue} data-bust={hand.value.bust}>
-          {hand.value.total}
-          {hand.value.soft && hand.value.total !== 21 && " / " + (hand.value.total - 10)}
-          <span title={hk ? "注碼" : "Bet"}>◆ {format(hand.bet)}</span>
-          {result && <span>{outcomes[result.outcome][hk ? 0 : 1]} {signed(result.netPoints)}</span>}
-        </div>
-      )}
+      <div className={styles.handValue} data-bust={hand.value.bust}>
+        {hand.value.total}
+        {hand.value.soft && hand.value.total !== 21 && "/" + (hand.value.total - 10)}
+        {!result && hand.status === "stood" && hand.value.total < 21 && (
+          <span role="img" aria-label={actions.stand[hk ? 0 : 1]} className={styles.stood} />
+        )}
+      </div>
+      {result && <span className={styles.outcome}>{outcomes[result.outcome][hk ? 0 : 1]} {signed(result.netPoints)}</span>}
     </div>
   );
 }
@@ -185,6 +197,18 @@ export function BlackjackTable({
   const mine = seated && game?.mySeat === me.seatNumber - 1;
   const myBet = game?.bets.find((wager) => wager.userId === userId && wager.seat === game.mySeat);
   const amount = myBet?.amount ?? 0;
+  // A pre-lock seat change cancels the wager on the server. Require explicit Clear.
+  const canMove = canChange && !busy && amount === 0;
+  const personal = phase === "settlement" && !game?.settlementPending
+    ? game?.settlement?.entries.find(entry => entry.userId === userId && entry.hands.length)
+    : undefined;
+  const returned = personal?.hands.reduce(
+    (sum, hand) => sum + BigInt(hand.bet), BigInt(personal.netPoints),
+  );
+  const upcard = game?.dealer.cards[0]?.rank;
+  const dealerTotal = game?.dealer.hiddenCards
+    ? upcard && (upcard === "A" ? "11/1" : Number(upcard) || 10)
+    : game?.dealer.value?.total;
   const bettingOpen = betting && game.canBet && mine && seconds !== 0;
   const canBet = bettingOpen && !busy;
   const canAdd = bettingOpen && (!busy || addingChips);
@@ -230,6 +254,7 @@ export function BlackjackTable({
           {seconds}
         </span>
       )}
+      {betting && amount > 0 && <small>{hk ? "先清除注碼才可離座" : "Clear to move or spectate"}</small>}
       {!turn && names && <small>{names}</small>}
     </div>
   );
@@ -251,10 +276,10 @@ export function BlackjackTable({
               ))}
             </div>
           )}
-          {game?.dealer.value && !game.dealer.hiddenCards && (
+          {dealerTotal != null && (
             <span className={styles.dealerTotal}>
-              {game.dealer.value.total}
-              {game.dealer.value.bust ? (hk ? " · 爆煲" : " · BUST") : ""}
+              {dealerTotal}
+              {!game?.dealer.hiddenCards && game?.dealer.value?.bust ? (hk ? " · 爆煲" : " · BUST") : ""}
             </span>
           )}
         </div>
@@ -275,7 +300,10 @@ export function BlackjackTable({
               {signed(game.sessionScores[participant] ?? "0")}
             </small>
           );
-          const showBet = !!game && !!member && !player?.hands.length;
+          const total = player?.hands.length
+            ? player.hands.reduce((sum, hand) => sum + hand.bet, 0)
+            : wager?.amount ?? 0;
+          const chips = total > 0 && <Chips amount={total} />;
           return (
             <div
               className={styles.seat}
@@ -285,26 +313,30 @@ export function BlackjackTable({
               data-self={self}
               data-active={active}
             >
-              {!showBet && !player?.hands.length && <div className={styles.betRing} aria-hidden="true" />}
-              {showBet &&
-                (self && mine && game.mySeat === index && betting ? (
-                  <button
-                    type="button"
-                    className={styles.betRing}
-                    aria-label={hk ? "落注 " + chip + "分" : "Place bet " + chip}
-                    disabled={!canAdd || amount + chip > maximumBet}
-                    onClick={() => void onBet({ kind: "add", amount: chip })}
-                  >
-                    <span>{wager?.amount ? format(wager.amount) : "+"}</span>
-                    <small>{hk ? "落注" : "PLACE BET"}</small>
-                  </button>
-                ) : (
-                  <div className={styles.betRing} aria-label={hk ? "注碼" : "Bet"}>
-                    <span>{wager?.amount ? format(wager.amount) : "–"}</span>
-                    <small>{hk ? "注碼" : "BET"}</small>
-                  </div>
-                ))}
-              {player?.hands.length ? (
+              {!member && !player ? (
+                <button
+                  type="button"
+                  className={styles.betRing}
+                  aria-label={t.chooseSeat(seatNumber)}
+                  disabled={!seat || seat.userId != null || !canMove}
+                  onClick={() => void onTakeSeat(seatNumber)}
+                >
+                  {seat && seat.userId == null && canMove && <span className={styles.plus}>+</span>}
+                </button>
+              ) : self && mine && game.mySeat === index && betting ? (
+                <button
+                  type="button"
+                  className={styles.betRing}
+                  aria-label={hk ? "落注 " + chip + "分" : "Place bet " + chip}
+                  disabled={!canAdd || amount + chip > maximumBet}
+                  onClick={() => void onBet({ kind: "add", amount: chip })}
+                >
+                  {chips || (hk ? "落注" : "PLACE BET")}
+                </button>
+              ) : (
+                <div className={styles.betRing}>{chips}</div>
+              )}
+              {player?.hands.some(hand => hand.cards.length) ? (
                 <div className={styles.hands}>
                   {player.hands.map((hand, i) => (
                     <Hand
@@ -347,24 +379,19 @@ export function BlackjackTable({
                   {session}
                   <small>{hk ? "已離座" : "Left seat"}</small>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.emptySeat}
-                  aria-label={t.chooseSeat(seatNumber)}
-                  disabled={!seat || !canChange || busy}
-                  onClick={() => void onTakeSeat(seatNumber)}
-                >
-                  <span>+</span>
-                  <small>{t.seat(seatNumber)}</small>
-                </button>
-              )}
+              ) : null}
             </div>
           );
         })}
       </div>
       <div className={styles.controls}>
-        {!waiting && !betting && status}
+        {!waiting && !betting && !personal && status}
+        {personal && returned != null && (
+          <div className={styles.banner} role="status">
+            <strong>{hk ? "收回籌碼" : "Chips returned"} {format(returned)}</strong>
+            <span>{hk ? "淨積分" : "Net points"} {signed(personal.netPoints)}</span>
+          </div>
+        )}
         {waiting ? (
           seated ? (
             <div className={styles.waitControls}>
@@ -450,7 +477,7 @@ export function BlackjackTable({
                 >
                   {hk ? "清除" : "Clear"}
                 </button>
-                <button type="button" disabled={!canChange || busy} onClick={() => void onSpectate()}>
+                <button type="button" disabled={!canMove} onClick={() => void onSpectate()}>
                   {t.spectate}
                 </button>
               </div>
@@ -471,14 +498,16 @@ export function BlackjackTable({
               <span style={{ width: Math.min(100, ((seconds ?? 0) * 100) / actionSeconds) + "%" }} />
             </div>
             <div>
-              {turn.actions.map((action) => (
+              {actionOrder.filter(action => turn.actions.includes(action)).map((action) => (
                 <button
-                  className={action === "stand" ? styles.primary : ""}
+                  data-action={action}
+                  aria-label={actions[action][hk ? 0 : 1]}
                   type="button"
                   key={action}
                   disabled={busy || seconds === 0}
                   onClick={() => void onAct(turn.turnId, action)}
                 >
+                  <span aria-hidden="true" />
                   {actions[action][hk ? 0 : 1]}
                 </button>
               ))}

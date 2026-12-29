@@ -227,8 +227,13 @@
   align-items: center;
   font: bold var(--pip-size, 12px)/1 Arial, sans-serif;
 }
-.stacked .pipTL { top: 2%; left: 7%; }
+.stacked .pipTL {
+  display: var(--stack-index-display, flex);
+  flex-direction: var(--stack-index-direction, row);
+  top: 2%;
+  left: var(--stack-index-left, 7%);
+}
 .stacked .pipBR { bottom: 2%; right: 7%; transform: none; }
 .stacked .rank, .stacked .pipSuit { font: inherit; }
 .stacked .underlined { text-decoration: none; }
-.stacked .suitCenter { font-size: calc(var(--pip-size, 12px) * 1.65); }
+.stacked .suitCenter { display: var(--stack-center-display, block); font-size: calc(var(--pip-size, 12px) * 1.65); }
