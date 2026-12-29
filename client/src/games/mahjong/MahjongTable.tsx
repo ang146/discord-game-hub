@@ -12,6 +12,8 @@ import { useMessages } from "../../shared/i18n/locale";
 import styles from "./MahjongTable.module.css";
 import { displayHand } from "./handDisplay";
 import { fitDiscardRivers } from "./riverLayout";
+import { mahjongCalloutLabel, type MahjongCallout } from "./actionCallouts";
+import { useMahjongActionCallouts } from "./useMahjongActionCallouts";
 
 const winds = "東南西北";
 const directions: readonly WinnerDirection[] = ["bottom", "right", "top", "left"];
@@ -224,7 +226,9 @@ export function MahjongTable(props: Props) {
     cues.forEach((name, index) => cue?.(name, index * 0.12));
   }, [game, cue]);
   const previousWall = useRef<WallMotion | undefined>(undefined);
-  return <Turn previousWall={previousWall} key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
+  const viewer = props.room.seats.findIndex(seat => seat.userId === props.userId);
+  const callouts = useMahjongActionCallouts(game,viewer);
+  return <Turn callouts={callouts} previousWall={previousWall} key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
 }
 
 function ActionCountdown({ remaining, duration, hk }: { remaining: number; duration: number; hk: boolean }) {
@@ -237,7 +241,7 @@ function ActionCountdown({ remaining, duration, hk }: { remaining: number; durat
   </div>;
 }
 
-function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {previousWall: React.RefObject<WallMotion | undefined>}) {
+function Turn({ room, userId, busy, send, autoDraw, previousWall, callouts }: Props & {previousWall: React.RefObject<WallMotion | undefined>; callouts: MahjongCallout[]}) {
   const { game, seats, members } = room;
   const { hand, result, progress } = game;
   const t = useMessages();
@@ -388,8 +392,12 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall }: Props & {pre
         const pointLabel = signedTotal + (hk ? " 分" : " pts");
         const melds = reveal?.melds ?? hand.melds[seat];
         const flowers = reveal?.flowers ?? hand.flowers[seat];
+        const callout = seat !== own ? callouts.find(item => item.seat === seat) : undefined;
         return <section key={seat} className={styles[direction]} data-position={direction} data-seat={seat} data-settled={!!reveal}>
           <div className={styles.player} data-active={active === seat}>
+            {callout && <div className={styles.actionBubble} data-action-callout={callout.kind} role="status">
+              {mahjongCalloutLabel(callout.kind,hk)}
+            </div>}
             <WinnerConfetti active={!collecting && game.finalRankingUntil == null && winner===seat} direction={direction} celebrationKey={game.handNumber}>
               <V2Avatar className={styles.avatar} userId={member.userId} displayName={member.displayName} src={member.avatarUrl}/>
             </WinnerConfetti>
