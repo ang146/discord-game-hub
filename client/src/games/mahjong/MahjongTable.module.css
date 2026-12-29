@@ -331,6 +331,22 @@ button.avatar { cursor: pointer; }
     .075em .125em #9c6945, .09em .16em .1em #0b2b20a6;
 }
 .river [data-latest="true"] .tile { outline: .10em solid #ffce60; }
+/* Scale only the tile, not its grid cell: the other discards never reflow. */
+.river [data-heartbeat="true"] .tile {
+  position: relative;
+  z-index: 1;
+  transform-origin: center;
+  animation: discard-heartbeat 1.4s ease-in-out infinite;
+}
+@keyframes discard-heartbeat {
+  0%, 30%, 65%, 100% { transform: scale(1); }
+  15% { transform: scale(1.08); }
+  48% { transform: scale(1.045); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .river [data-heartbeat="true"] .tile { animation: none; }
+}
+
 .hub {
   /* The hub occupies the fixed central opening, independently of turn text. */
   inset: calc(var(--river-top-end) + var(--river-gap))
