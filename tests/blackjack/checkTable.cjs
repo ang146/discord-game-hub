@@ -1,0 +1,61 @@
+// Run from the repository root with node tests/blackjack/checkTable.cjs.
+// Set CHROME_BIN to use a different local Chrome installation.
+const fs = require("fs"),
+  path = require("path"),
+  cp = require("child_process");
+const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "blackjack-table-"));
+console.log("Offline fixture and screenshots", dir);
+require("esbuild").buildSync({
+  entryPoints: ["tests/blackjack/table.browser.tsx"],
+  bundle: true,
+  loader: { ".png": "dataurl" },
+  jsx: "automatic",
+  outfile: path.join(dir, "ui.js"),
+  define: { "process.env.NODE_ENV": '"production"' },
+});
+const reset = fs.readFileSync("client/src/shared/styles/global.css", "utf8").replace(/@import url.*;/, "");
+fs.writeFileSync(
+  path.join(dir, "ui.html"),
+  "<!doctype html><meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'\"><style>" +
+    reset +
+    "</style><link rel=stylesheet href=ui.css><div id=root></div><script src=ui.js></script>",
+);
+for (const [w, h, stage] of [
+  [640, 320, "betting"],
+  [844, 390, "split"],
+  [500, 500, "betting"],
+  [1280, 720, "waiting"],
+  [500, 500, "split"],
+  [844, 390, "betting"],
+  [1280, 720, "split"],
+]) {
+  const dest = path.join(dir, stage + w + ".png");
+  const r = cp.spawnSync(
+    process.env.CHROME_BIN || "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    [
+      "--headless=new",
+      "--mute-audio",
+      "--disable-background-networking",
+      "--disable-sync",
+      "--disable-extensions",
+      "--disable-component-update",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+      "--user-data-dir=" + path.join(dir, "profile"),
+      "--window-size=" + w + "," + h,
+      "--screenshot=" + dest,
+      "--dump-dom",
+      require("url").pathToFileURL(path.join(dir, "ui.html")).href + `?${w}x${h}#${stage}`,
+    ],
+    { encoding: "utf8", timeout: 15000, windowsHide: true },
+  );
+  console.log(
+    stage,
+    w,
+    r.status,
+    r.stdout?.match(/<body[^>]*>/)?.[0],
+    r.error || (r.status ? r.stderr?.slice(-300) : ""),
+  );
+  if (r.status !== 0 || !fs.existsSync(dest) || !r.stdout?.includes('data-check="passed"')) process.exitCode = 1;
+}
