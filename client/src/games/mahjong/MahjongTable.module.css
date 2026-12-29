@@ -156,6 +156,45 @@ button.avatar { cursor: pointer; }
 .left .player, .right .player { top: max(16%, 45px); z-index: 1; }
 .left .player { left: 12%; }
 .right .player { left: 88%; }
+/* An accepted action is a transient public call beside the actor, not an
+   additional control or a change to the player's badge dimensions. */
+.player:has(.actionBubble) { z-index: 5; }
+.actionBubble {
+  position: absolute;
+  left: calc(100% + .72em);
+  top: 50%;
+  transform: translateY(-50%);
+  background: #fff1d4;
+  color: #143b36;
+  border: 1px solid #f2c46f;
+  box-shadow: 0 .2em .55em #001a1780;
+  border-radius: .65em;
+  padding: .30em .65em;
+  white-space: nowrap;
+  font-size: 1.12em;
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.actionBubble::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: .48em;
+  height: .48em;
+  background: inherit;
+  border-left: 1px solid #f2c46f;
+  border-bottom: 1px solid #f2c46f;
+  transform: translate(50%,-50%) rotate(45deg);
+}
+.right .actionBubble { left: auto; right: calc(100% + .72em); }
+.right .actionBubble::before {
+  right: auto;
+  left: 100%;
+  transform: translate(-50%,-50%) rotate(225deg);
+}
+
 
 .rack, .river, .exposed {
   position: absolute;

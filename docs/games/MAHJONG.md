@@ -149,6 +149,8 @@ Lobby and in-room personal preferences use one Settings / 設定 dialog, separat
 
 ### Local perspective table and physical opening
 
+Resolved chow, pung, kong (including concealed and added kongs), and win actions display a localized 1.8-second speech bubble beside the acting player badge. A seated viewer never sees their own callout; spectators can see public callouts for all seats. The client derives the callout from consecutive authoritative public snapshots, without changing server rules or showing private/pending replies. No spoken audio is added.
+
 The landscape table reserves the felt for seat-specific discards and the four two-high wall rows. The local rack stays upright and the footer shows hand number, prevailing wind and the local seat wind. During the 3.4-second opening, clients roll the dice visually, show the authoritative result and cut, then animate tiles from their physical stacks. The dealer’s last packet takes offsets 48 and 52 together. Other seats take offsets 49, 50 and 51. Reconnect resumes from the server deadline. The runtime withholds concealed tile faces and actions until that deadline. It rejects commands using the opening revision after play begins. Wall snapshots contain only dice, cut position and public tile counts. Live draws remove from the front and flower or kong replacements remove from the tail.
 
 ### Authenticated Discord Activity DEV
