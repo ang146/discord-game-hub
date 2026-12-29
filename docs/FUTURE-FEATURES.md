@@ -8,10 +8,10 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 - During deployment, validate the bundled pinned Mahjong Bot on Pi, retain its MIT notice, and record any model-author clarification.
 - Both Big Two and Mahjong are accepted; complete the deployment and release checks below before publication.
 ## Deployment & Infrastructure Strategy
-- **Environment Separation**: Create distinct Discord dev/prod applications with a stable development URL and separate environment variables.
-- **Stability Controls**: Pin supported Node LTS versions; implement CI/CD pipelines via GitHub Actions for dev and prod (no persistent staging environment).
+- **Environment Separation**: Distinct Discord DEV/PROD applications and stable hostnames configured; verify native PROD authentication.
+- **Stability Controls**: Complete first authorized GitHub-hosted CI release and activate the five-minute Pi signed-digest pull deployment. Validate end-to-end rollback and consider idle-room deployment (no persistent staging environment).
 - **Containerization**: Validate the latest Docker build in native Discord DEV and complete Pi host reboot/concurrency checks when needed. Native ARM64 startup, bot benchmark and container recreation passed.
-- **Network Security**: Track the official Discord Embedded SDK Zod security fix and re-audit before public release; configure Cloudflare Tunnel for secure external access without exposing internal ports.
+- **Network Security**: Track the official Discord Embedded SDK Zod security fix and re-audit before public release. Separate Cloudflare tunnels verified; validate the deployed PROD origin.
 - **Operational Resilience**: Implement health checks, automated rollback procedures, backup routines, and reboot scripts.
 - **Documentation**: Produce comprehensive guides for deployment and recovery scenarios.
 

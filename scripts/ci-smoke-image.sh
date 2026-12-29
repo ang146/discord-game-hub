@@ -10,7 +10,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker run -d --name "$name" --platform "$platform" \
+if [[ "$image" == *@sha256:* ]]; then
+  docker pull --platform "$platform" "$image"
+fi
+docker run -d --name "$name" --platform "$platform" --pull never \
   -p 127.0.0.1:18081:3001 \
   -e VITE_DISCORD_CLIENT_ID=123456789012345678 \
   -e DISCORD_CLIENT_SECRET=ci-smoke-dummy-not-a-secret \

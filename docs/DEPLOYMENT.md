@@ -26,7 +26,7 @@ The pinned base is Node 22.24.0 on Debian bookworm-slim. AMD64 and ARM64 images 
 
 Built and exported the ARM64 image for 5566c37 on the PC and transferred it over LAN; archive SHA-256 matched and image architecture was arm64. Raspberry Pi 4 Model B Rev 1.4, Debian 13, Docker 29.8.1, Compose 5.5.1, 1844 MiB usable RAM. A separate Compose test service used loopback port 18080, dummy Discord credentials, a named test volume, a 1.5 CPU quota and a 256 MiB V8 old-space limit. Existing services already use port 8080. The Pi currently lacks Docker cgroup memory-limit support; don't assume mem_limit is enforced.
 
-Native container health, compiled JavaScript/CSS, public config and Socket.IO polling succeeded. Three complete Mahjong hands with all four champion bots, minimum fan 0/3/5, produced 496 legal decisions (per-hand p95 47.71/38.58/37.18 ms; discard win/draw/draw). Forty Big Two Professional searches returned legal moves (p95 141.56 ms). The benchmark process peaked at 93.4 MiB RSS. The actual serving Node process used about 60–79 MiB RSS; host available RAM was 773 MiB before, 747 MiB after the benchmark, and 770 MiB after container recreation. The synthetic spectator preference survived container recreation. Existing services were left running; the isolated test container was stopped, with its image and volume retained. No native Discord OAuth login was attempted on the Pi, no public tunnel was added, and the entire Pi was not rebooted because it hosts other services. Native host reboot recovery and higher concurrency remain to be tested with approval.
+Native container health, compiled JavaScript/CSS, public config and Socket.IO polling succeeded. Three complete Mahjong hands with all four champion bots, minimum fan 0/3/5, produced 496 legal decisions (per-hand p95 47.71/38.58/37.18 ms; discard win/draw/draw). Forty Big Two Professional searches returned legal moves (p95 141.56 ms). The benchmark process peaked at 93.4 MiB RSS. The actual serving Node process used about 60–79 MiB RSS; host available RAM was 773 MiB before, 747 MiB after the benchmark, and 770 MiB after container recreation. The synthetic spectator preference survived container recreation. Existing services were left running; the isolated test container was stopped, with its image and volume retained. No native Discord OAuth login was attempted during the isolated Pi test, and the entire Pi was not rebooted because it hosts other services. Native host reboot recovery and higher concurrency remain to be tested with approval.
 
 ## Release checks outstanding
 
@@ -34,5 +34,38 @@ Native container health, compiled JavaScript/CSS, public config and Socket.IO po
 
 - Native Discord acceptance on the Docker build, including both games, OAuth, reconnect and preferences.
 - Verify physical Pi host reboot recovery and concurrent-room performance when needed. Native image startup, single-table model benchmarks and container recreation passed.
-- Configure separate PROD application and stable Cloudflare Tunnel hostname.
-- GitHub Actions: test, typecheck, lint, build and publish immutable multi-platform images; deploy prod to the Pi, health-check and rollback. No remote deployment is enabled by this Dockerfile.
+- Verify the separate PROD Discord application against the first authorized deployment.
+- First authorized CI publish, signing and real PROD deployment; enable the five-minute pull timer after validation.
+
+## CI and pull-based production CD
+
+The existing DEV tunnel maps activity-dev.icytalenty.uk to the Windows host on 5173; the separate PROD tunnel maps activity.icytalenty.uk to Pi loopback 18080. Both connectors and DNS routes were verified. The game origin is intentionally stopped until release; a 502 is expected before deployment. No inbound router port is required. The PROD cloudflared connector runs separately from the game, with its token in a private file outside Git.
+
+The public repository uses GitHub-hosted runners, not a self-hosted runner on the Pi. The workflow in .github/workflows/ci.yml checks PRs and dev/prod pushes. Only a successful push to prod in the owner's repository can publish a release:
+
+1. Test, lint, typecheck, build and smoke-test the AMD64 production container.
+2. Build the exact multi-platform candidate (linux/amd64 and linux/arm64), push a commit-tagged image, smoke-test both architectures and sign the candidate digest with the PROD workflow's GitHub OIDC identity.
+3. Promote that verified digest to ghcr.io/ang146/discord-game-hub:prod only if the branch is still current. The first GHCR package may be private by default; deliberately make it public after release approval, before the Pi's anonymous pull. Do not expose credentials or change package visibility before approval.
+4. Every five minutes, the Pi inspects the registry digest. An unchanged digest requires no layer download or restart. New digests must pass the exact workflow identity and OIDC issuer check using the pinned official ARM64-capable Cosign image. Pull the immutable digest, then recreate only the game-hub container and check Docker health and the local health endpoint.
+5. Keep the previous local image and persistent preference volume. A failed update restores the previous known-good digest; a failed initial deployment stops only the new container. The failed digest is not retried automatically until the registry changes. For an urgent deployment or an intentional retry, SSH to the Pi and run the same script rather than bypassing verification.
+
+### Provision the Pi CD files (after approval)
+
+Use the existing private ~/discord-game-hub-prod directory. Copy deploy/pi/update.sh and deploy/pi/compose.prod.yaml into that directory. Keep its .env at permission 600, containing the PROD Discord Application ID and Client Secret; those values are local only. Do not overwrite tunnel.env or provision a second connector.
+
+Copy deploy/pi/discord-game-hub-deploy.service and .timer into ~/.config/systemd/user/ (create if needed). A systemd user timer requires lingering to survive logout/reboot; run sudo loginctl enable-linger angus on the Pi if not already enabled. Once the first signed PROD image is available and the owner approves deployment:
+
+    cd ~/discord-game-hub-prod
+    bash update.sh
+    systemctl --user daemon-reload
+    systemctl --user enable --now discord-game-hub-deploy.timer
+    systemctl --user list-timers discord-game-hub-deploy.timer
+    journalctl --user -u discord-game-hub-deploy.service -n 50
+
+Manual check/deploy: bash update.sh. Retry a failed digest: bash update.sh --retry. To pause auto-deployment: systemctl --user disable --now discord-game-hub-deploy.timer. Keep current-image (last healthy image), failed-image (if present), and the named volume. Do not prune the rollback image. Inspect logs and do not force-update if signature verification fails. The local script and timer are not automatically installed or changed by image updates; review and copy changes to them explicitly.
+
+Updates restart in-memory rooms and games; graceful drain/idle-only deployment is deferred. Schedule any breaking deployment for an agreed maintenance window.
+
+### CI/CD verification status
+
+525 gameplay tests, typecheck, lint, build, workflow actionlint and native Pi ARM64 smoke script passed. The CD regression harness covers initial install, unchanged digest, invalid/unsigned image rejection, pull failure, missing rollback image, failed deployment rollback, failed-digest suppression, manual retry, new release and failed initial deployment. Production Compose and systemd user unit syntax were verified on Pi, and the pinned Cosign v3.1.7 ARM64 image runs. The registry publish/sign/verify chain and live deployment await the first authorized GitHub Actions production release; the Pi scripts and user timer files are prepared, the real PROD Compose config validates without printing secrets, and the timer is disabled/inactive. Neither a production image nor the auto-deploy timer has been activated yet.
