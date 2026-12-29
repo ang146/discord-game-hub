@@ -39,7 +39,16 @@ function parseState(text: string): ScoreState {
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) throw new Error("Invalid score format");
     return value;
   });
-  return { balances, settledThrough };
+  // Older authenticated v1 score files have no visibility field; absence means public.
+  const privateAccounts = new Set<string>();
+  if ("privateAccounts" in raw) {
+    if (!Array.isArray(raw.privateAccounts)) throw new Error("Invalid score format");
+    for (const id of raw.privateAccounts) {
+      if (typeof id !== "string" || !id || privateAccounts.has(id)) throw new Error("Invalid score format");
+      privateAccounts.add(id);
+    }
+  }
+  return { balances, settledThrough, privateAccounts };
 }
 
 /** The score file and the spectator preference file have distinct derived encryption keys and AAD. */
@@ -77,13 +86,14 @@ export class FileScoreStore implements ScoreStore {
     }
   }
 
-  save({ balances, settledThrough }: ScoreState): void {
+  save({ balances, settledThrough, privateAccounts }: ScoreState): void {
     const nonce = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", this.key, nonce, { authTagLength: 16 });
     cipher.setAAD(AAD);
     const plaintext = JSON.stringify({
       balances: [...balances].map(([id, score]) => [id, String(score)]),
       settledThrough: [...settledThrough],
+      privateAccounts: [...(privateAccounts ?? [])].sort(),
     });
     const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
     const data = JSON.stringify({ version: VERSION, nonce: nonce.toString("base64"),

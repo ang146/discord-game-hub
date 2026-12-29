@@ -123,6 +123,7 @@ describe("V2 Socket.IO event contract", () => {
       SET_SPECTATOR_SHARING: "v2:preferences:spectator-sharing",
       RESET_SPECTATOR_SHARING: "v2:preferences:reset-spectator-sharing",
       GET_SCORE: "v2:score:get",
+      SET_SCORE_VISIBILITY: "v2:preferences:score-visibility",
       RESET_SCORE: "v2:score:reset",
       TRANSFER_HOST: "v2:room:transfer-host",
       CHANGE_SELECTED_GAME: "v2:room:change-game",
@@ -573,12 +574,28 @@ test("account score commands authenticate identity, reject target/amount fields,
     expectFailure(socket.request(event,{userId:"other"}),"INVALID_REQUEST");
     expectFailure(socket.request(event,{score:"100000"}),"INVALID_REQUEST");
   }
-  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"120",canReset:true});
-  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-400",canReset:true});
+  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"120",canReset:true, scorePublic: true});
+  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-400",canReset:true, scorePublic: true});
   app.createRoom({...HOST_CONTEXT,guildId:"another-guild",roomId:"r",roomName:"Room"});
   expectFailure(socket.request(V2_SOCKET_EVENTS.RESET_SCORE,{}),"INVALID_OPERATION");
   app.leaveRoom({...HOST_CONTEXT,guildId:"another-guild",roomId:"r"});
-  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.RESET_SCORE,{}))).toEqual({score:"0",canReset:true});
-  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-400",canReset:true});
+  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.RESET_SCORE,{}))).toEqual({score:"0",canReset:true, scorePublic: true});
+  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-400",canReset:true, scorePublic: true});
+  app.dispose();
+});
+
+test("score visibility toggle permits only exact authenticated boolean and never a target account", () => {
+  const app=createV2Platform();
+  const {socket}=registerSocket(app);
+  const stranger=registerSocket(app,{...HOST_CONTEXT,userId:"stranger"}).socket;
+  const anon=registerSocket(app,null).socket;
+  const event=V2_SOCKET_EVENTS.SET_SCORE_VISIBILITY;
+  expectFailure(anon.request(event,{scorePublic:false}),"AUTHENTICATION_REQUIRED");
+  for (const payload of [{},{scorePublic:"false"},{scorePublic:false,userId:"stranger"},{scorePublic:true,guildId:"other"}]) {
+    expectFailure(socket.request(event,payload),"INVALID_REQUEST");
+  }
+  expect(requireSuccess(socket.request(event,{scorePublic:false}))).toEqual({scorePublic:false});
+  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toMatchObject({scorePublic:false});
+  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toMatchObject({scorePublic:true});
   app.dispose();
 });

@@ -77,7 +77,7 @@ export type TransportFailure = Readonly<{
 export type TransportResponse<T> = TransportSuccess<T> | TransportFailure;
 
 export type V2EventResponseData = Readonly<{
-  [V2_SOCKET_EVENTS.SYNC]: { lobby: LobbySnapshot; room: RoomSnapshot | null };
+  [V2_SOCKET_EVENTS.SYNC]: { lobby: LobbySnapshot; room: RoomSnapshot | null; accountScore?: { score: string; canReset: boolean; scorePublic: boolean } };
   [BLACKJACK_ACTION]: RoomSnapshot;
   [MAHJONG_ACTION]: RoomSnapshot;
   [V2_SOCKET_EVENTS.BIG_TWO]: RoomSnapshot;
@@ -91,8 +91,9 @@ export type V2EventResponseData = Readonly<{
   [V2_SOCKET_EVENTS.SET_READY]: RoomSnapshot;
   [V2_SOCKET_EVENTS.SET_SPECTATOR_SHARING]: RoomSnapshot;
   [V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING]: { reset: true };
-  [V2_SOCKET_EVENTS.GET_SCORE]: { score: string; canReset: boolean };
-  [V2_SOCKET_EVENTS.RESET_SCORE]: { score: string; canReset: boolean };
+  [V2_SOCKET_EVENTS.GET_SCORE]: { score: string; canReset: boolean; scorePublic: boolean };
+  [V2_SOCKET_EVENTS.SET_SCORE_VISIBILITY]: { scorePublic: boolean };
+  [V2_SOCKET_EVENTS.RESET_SCORE]: { score: string; canReset: boolean; scorePublic: boolean };
   [V2_SOCKET_EVENTS.TRANSFER_HOST]: RoomSnapshot;
   [V2_SOCKET_EVENTS.CHANGE_SELECTED_GAME]: RoomSnapshot;
   [V2_SOCKET_EVENTS.UPDATE_PRE_GAME_CONFIG]: RoomSnapshot;

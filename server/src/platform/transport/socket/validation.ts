@@ -73,6 +73,13 @@ export function parseJoinRoomRequest(payload: unknown): JoinRoomRequest {
   };
 }
 
+export function parseScoreVisibilityRequest(payload: unknown) {
+  const request = requireObject(payload);
+  requireExactKeys(request, ["scorePublic"]);
+  if (typeof request.scorePublic !== "boolean") throw new TransportPayloadValidationError("scorePublic must be a boolean");
+  return { scorePublic: request.scorePublic };
+}
+
 export function parseSpectatorSharingRequest(payload: unknown) {
   const request = requireObject(payload);
   requireExactKeys(request, ["roomId", "enabled"]);

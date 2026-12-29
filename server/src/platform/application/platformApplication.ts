@@ -108,7 +108,8 @@ export class PlatformApplication<View = unknown> {
   sync({ guildId, userId }: { guildId: string; userId: string }) {
     const lobby = this.lobbiesByGuildId.get(guildId);
     const room = lobby && this.findMemberRoom(lobby, userId);
-    return { games: [...this.gamesById.values()].map(game => game.definition), lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers) : null };
+    return { games: [...this.gamesById.values()].map(game => game.definition), lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers, this.scores) : null,
+      ...(!room && { accountScore: this.getScore({ userId }) }) };
   }
 
   setSpectatorSharing(command: RoomMemberCommand & { enabled: boolean }): RoomSnapshot<View> {
@@ -119,16 +120,32 @@ export class PlatformApplication<View = unknown> {
       throw new PlatformApplicationError("INVALID_OPERATION", "Cannot update sharing preference");
     }
     this.updateSpectatorSharing(userId, enabled);
-    return toRoomSnapshot(room, userId, this.sharingUsers);
+    return toRoomSnapshot(room, userId, this.sharingUsers, this.scores);
   }
 
   private canResetScore(userId: string): boolean {
     return !this.scores.hasPending(userId) && ![...this.lobbiesByGuildId.values()].some(lobby => this.findMemberRoom(lobby, userId));
   }
 
-  // Private account-specific reply; scores are not part of public guild/room snapshots.
+  // Private account-specific reply; public waiting-room totals are projected separately.
   getScore({ userId }: { userId: string }) {
-    return { score: String(this.scores.score(userId)), canReset: this.canResetScore(userId) };
+    return { score: String(this.scores.score(userId)), canReset: this.canResetScore(userId), scorePublic: this.scores.isPublic(userId) };
+  }
+
+  setScoreVisibility({ userId, guildId, scorePublic }: { userId: string; guildId: string; scorePublic: boolean }) {
+    if (typeof scorePublic !== "boolean") throw new PlatformApplicationError("INVALID_OPERATION", "Invalid score visibility");
+    try {
+      this.scores.setPublic(userId, scorePublic);
+    } catch {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Unable to save score visibility");
+    }
+    // Any room in which this account participates gets a fresh, authorized projection.
+    const guilds = new Set([guildId]);
+    for (const [id, lobby] of this.lobbiesByGuildId) {
+      if (this.findMemberRoom(lobby, userId)) guilds.add(id);
+    }
+    for (const id of guilds) for (const listener of this.listeners) listener(id);
+    return { scorePublic: this.scores.isPublic(userId) };
   }
 
   resetScore({ userId }: { userId: string }) {
@@ -219,7 +236,7 @@ export class PlatformApplication<View = unknown> {
       this.timers.set(room, timer);
     }
     for (const listener of this.listeners) listener(guildId);
-    return toRoomSnapshot(room, viewerId, this.sharingUsers);
+    return toRoomSnapshot(room, viewerId, this.sharingUsers, this.scores);
   }
 
   constructor(
@@ -281,7 +298,7 @@ export class PlatformApplication<View = unknown> {
   getRoom(command: Readonly<{ guildId: string; roomId: string; userId?: string }>): RoomSnapshot<View> {
     const room = this.requireRoom(command.guildId, command.roomId);
     if (command.userId !== undefined) this.requireMember(room, command.userId);
-    return toRoomSnapshot(room, command.userId, this.sharingUsers);
+    return toRoomSnapshot(room, command.userId, this.sharingUsers, this.scores);
   }
 
   joinRoom(command: JoinRoomCommand): RoomSnapshot<View> {

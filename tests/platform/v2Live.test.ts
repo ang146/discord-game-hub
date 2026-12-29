@@ -402,18 +402,18 @@ test("private shared score survives serving-process restart and reset is scoped 
     const alice = await live.connect("alice");
     const bob = await live.connect("bob","other");
     const tab = await live.connect("alice","other");
-    expect(await alice.client.getScore()).toEqual({score:"-120",canReset:true});
+    expect(await alice.client.getScore()).toEqual({score:"-120",canReset:true, scorePublic: true});
     expect(await alice.client.createRoom({roomId:"table",roomName:"Table"})).not.toHaveProperty("score");
     await expect(tab.client.resetScore()).rejects.toMatchObject({code:"INVALID_OPERATION"});
     await alice.client.leaveRoom("table");
-    expect(await tab.client.resetScore()).toEqual({score:"0",canReset:true});
-    expect(await bob.client.getScore()).toEqual({score:"900",canReset:true});
+    expect(await tab.client.resetScore()).toEqual({score:"0",canReset:true, scorePublic: true});
+    expect(await bob.client.getScore()).toEqual({score:"900",canReset:true, scorePublic: true});
     await live.close();
     live = await livePlatform(undefined,new FileScoreStore(path,key));
     const after = await live.connect("alice");
     const afterBob = await live.connect("bob");
-    expect(await after.client.getScore()).toEqual({score:"0",canReset:true});
-    expect(await afterBob.client.getScore()).toEqual({score:"900",canReset:true});
+    expect(await after.client.getScore()).toEqual({score:"0",canReset:true, scorePublic: true});
+    expect(await afterBob.client.getScore()).toEqual({score:"900",canReset:true, scorePublic: true});
   } finally {
     await live.close();
     unlinkSync(path);
@@ -505,7 +505,7 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     expect((await alice.getScore()).score).toBe("800");
     await live.close();
     live = await livePlatform(undefined, new FileScoreStore(path, key));
-    expect(await (await live.connect("alice")).client.getScore()).toEqual({ score: "800", canReset: true });
+    expect(await (await live.connect("alice")).client.getScore()).toEqual({ score: "800", canReset: true, scorePublic: true });
     expect((await (await live.connect("bob")).client.getScore()).score).toBe("0");
   } finally {
     await live.close();
@@ -513,3 +513,40 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     rmdirSync(dir);
   }
 }, 45_000);
+test("score visibility is authenticated, pushed to same waiting room, and survives serving-process restart", async () => {
+  const dir = mkdtempSync(join(tmpdir(),"live-score-visibility-"));
+  const path = join(dir,"score.json.enc");
+  const key = "22".repeat(32);
+  const store = new FileScoreStore(path,key);
+  const seed = new ScoreService(store);
+  seed.begin("seed",1,["alice","bob","spectator"]);
+  seed.settle("seed",1,new Map([["alice",-345n],["bob",600n],["spectator",999n]]));
+  let live = await livePlatform(undefined,store);
+  try {
+    const [alice,bob,spectator,outsider,tab] = await Promise.all([
+      live.connect("alice"),live.connect("bob"),live.connect("spectator"),live.connect("outsider"),live.connect("alice","other")]);
+    const roomId="score-test";
+    await alice.client.createRoom({roomId,roomName:"Room"});
+    await bob.client.joinRoom(roomId,"AUTO_SEAT");
+    await spectator.client.joinRoom(roomId,"SPECTATE");
+    expect((await bob.client.getRoom(roomId)).members.find(m=>m.userId==="alice")?.permanentScore).toBe("-345");
+    expect((await bob.client.getRoom(roomId)).spectators[0].permanentScore).toBe("999");
+    expect(await tab.client.setScoreVisibility(false)).toEqual({scorePublic:false});
+    await expect.poll(()=>{ const member=bob.latest()?.members.find(m=>m.userId==="alice"); return !!member && !("permanentScore" in member); }).toBe(true);
+    await expect.poll(()=>alice.latest()?.members.find(m=>m.userId==="alice")?.permanentScore).toBe("-345");
+    expect((await outsider.client.sync()).accountScore).toEqual({score:"0",canReset:true,scorePublic:true});
+    expect(JSON.stringify(await outsider.client.listRooms())).not.toContain("permanentScore");
+    const forged = await new Promise<unknown>(resolve=>bob.socket.emit(V2_SOCKET_EVENTS.SET_SCORE_VISIBILITY,{scorePublic:true,userId:"alice"},resolve));
+    expect(forged).toMatchObject({ok:false,error:{code:"INVALID_REQUEST"}});
+    expect((await alice.client.getScore()).scorePublic).toBe(false);
+    await live.close();
+    live=await livePlatform(undefined,new FileScoreStore(path,key));
+    const aa=await live.connect("alice"),bb=await live.connect("bob");
+    expect((await aa.client.getScore()).scorePublic).toBe(false);
+    await aa.client.createRoom({roomId,roomName:"Room"});
+    await bb.client.joinRoom(roomId,"AUTO_SEAT");
+    expect((await bb.client.getRoom(roomId)).members.find(m=>m.userId==="alice")).not.toHaveProperty("permanentScore");
+    expect(await aa.client.setScoreVisibility(true)).toEqual({scorePublic:true});
+    await expect.poll(()=>bb.latest()?.members.find(m=>m.userId==="alice")?.permanentScore).toBe("-345");
+  } finally { await live.close();unlinkSync(path);rmdirSync(dir); }
+});

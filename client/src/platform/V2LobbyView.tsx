@@ -13,6 +13,7 @@ import { LanguageSelect } from "../shared/i18n/Language";
 import { LegalLinks } from "../shared/LegalLinks";
 import type { OpenExternalLink } from "../shared/policyLinks";
 import styles from "./V2Platform.module.css";
+import { WaitingTotalScore } from "./WaitingTotalScore";
 import { LobbyScoreSettings } from "./LobbyScoreSettings";
 
 type Props = Readonly<{
@@ -28,7 +29,9 @@ type Props = Readonly<{
   onRoomNameChange: (value: string) => void;
   onCreateRoom: () => void;
   onResetSpectatorSharing?: () => Promise<boolean>;
+  accountScore?: AccountScore | null;
   getScore?: () => Promise<AccountScore>;
+  onSetScoreVisibility?: (scorePublic: boolean) => Promise<{scorePublic:boolean}>;
   onResetScore?: () => Promise<AccountScore>;
   openExternalLink?: OpenExternalLink;
   onJoin: (roomId: string) => Promise<void>;
@@ -46,7 +49,9 @@ export function V2LobbyView({
   onRoomNameChange,
   onCreateRoom,
   onResetSpectatorSharing,
+  accountScore,
   getScore,
+  onSetScoreVisibility,
   onResetScore,
   openExternalLink,
   onJoin,
@@ -71,6 +76,7 @@ export function V2LobbyView({
           <p>{t.intro}</p>
         </div>
         <div className={styles.lobbyControls}>
+          {accountScore && <WaitingTotalScore score={accountScore.score}/>}
           <span className={styles.statusPill} role="status">
             {connectionState === "READY" ? t.live : connectionState === "CONNECTING" ? t.connecting : t.offline}
           </span>
@@ -95,6 +101,7 @@ export function V2LobbyView({
             </span>}
           </div>}
           {getScore && onResetScore && <LobbyScoreSettings getScore={getScore} resetScore={onResetScore}
+            liveAccount={accountScore} setScoreVisibility={onSetScoreVisibility}
             disabled={isBusy || connectionState !== "READY"}/>}
           <LegalLinks openExternalLink={openExternalLink} />
         </div>

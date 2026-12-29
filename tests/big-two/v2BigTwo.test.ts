@@ -570,7 +570,7 @@ test("a departed human's score remains protected until their Bot-controlled hand
   expect(() => app.resetScore(guest)).toThrow();
   const win = playUntilWin();
   const inherited = win.playerCardCounts[1].count;
-  expect(app.getScore(guest)).toEqual({ score: String(-100 * inherited), canReset: true });
+  expect(app.getScore(guest)).toEqual({ score: String(-100 * inherited), canReset: true, scorePublic: true });
   expect(app.getScore({userId:"bot-1"}).score).toBe("0");
-  expect(app.resetScore(guest)).toEqual({score:"0",canReset:true});
+  expect(app.resetScore(guest)).toEqual({score:"0",canReset:true, scorePublic: true});
 });

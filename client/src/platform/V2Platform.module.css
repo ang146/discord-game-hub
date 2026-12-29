@@ -1275,3 +1275,6 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .scoreDangerButton { border: 1px solid #f87171; background: #991b1b; color: #fff; border-radius: .45rem; padding: .6rem .8rem; font: inherit; cursor: pointer; }
 .scoreDangerButton:disabled { opacity: .5; cursor: not-allowed; }
 .scoreDanger { display: grid; gap: .55rem; padding: .65rem; border: 1px solid #f87171; color: #fecaca; border-radius: .45rem; }
+
+.waitingTotalScore { font-size: .75rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: inherit; }
+.waitingTotalScore strong { color: inherit; }

@@ -16,7 +16,7 @@ import { V2_SOCKET_EVENTS, V2_SNAPSHOT_EVENT } from "../../../shared/platform/v2
 
 export { V2_SOCKET_EVENTS as V2_CLIENT_EVENTS };
 
-export type V2Snapshot<View = BigTwoSnapshot> = { games?: readonly import("./types").V2GameDefinitionSnapshot[]; lobby: V2LobbySnapshot; room: V2RoomSnapshot<View> | null };
+export type V2Snapshot<View = BigTwoSnapshot> = { games?: readonly import("./types").V2GameDefinitionSnapshot[]; lobby: V2LobbySnapshot; room: V2RoomSnapshot<View> | null; accountScore?: AccountScore };
 
 export interface V2SocketLike<View = BigTwoSnapshot> {
   on(event: typeof V2_SNAPSHOT_EVENT, listener: (snapshot: V2Snapshot<View>) => void): unknown;
@@ -51,7 +51,7 @@ export class V2ClientError extends Error {
   }
 }
 
-export type AccountScore = Readonly<{ score: string; canReset: boolean }>;
+export type AccountScore = Readonly<{ score: string; canReset: boolean; scorePublic: boolean }>;
 
 export interface V2SocketClient<View = BigTwoSnapshot> {
   getConnectionState(): V2ConnectionState;
@@ -73,6 +73,7 @@ export interface V2SocketClient<View = BigTwoSnapshot> {
   setSpectatorSharing(roomId: string, enabled: boolean): Promise<V2RoomSnapshot<View>>;
   resetSpectatorSharing(): Promise<{ reset: true }>;
   getScore(): Promise<AccountScore>;
+  setScoreVisibility(scorePublic: boolean): Promise<{scorePublic: boolean}>;
   resetScore(): Promise<AccountScore>;
   transferHost(roomId: string, newHostUserId: string): Promise<V2RoomSnapshot<View>>;
   changeSelectedGame(roomId: string, gameId: string): Promise<V2RoomSnapshot<View>>;
@@ -224,6 +225,7 @@ export function createV2SocketClient<View = BigTwoSnapshot>(
       request(socket, V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING, {},
         "Could not delete spectator sharing preference"),
     getScore: () => request(socket, V2_SOCKET_EVENTS.GET_SCORE, {}, "Could not load score"),
+    setScoreVisibility: scorePublic => request(socket, V2_SOCKET_EVENTS.SET_SCORE_VISIBILITY, { scorePublic }, "Could not update score visibility"),
     resetScore: () => request(socket, V2_SOCKET_EVENTS.RESET_SCORE, {}, "Could not reset score"),
     transferHost: (roomId, newHostUserId) =>
       request(
