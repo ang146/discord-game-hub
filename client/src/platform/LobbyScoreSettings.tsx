@@ -3,15 +3,19 @@ import { useMessages } from "../shared/i18n/locale";
 import { zhHK } from "../shared/i18n/messages";
 import type { AccountScore } from "./v2SocketClient";
 import styles from "./V2Platform.module.css";
+import { ScoreVisibilityPreference } from "./ScoreVisibilityPreference";
 
-export function LobbyScoreSettings({ getScore, resetScore, disabled }: {
+export function LobbyScoreSettings({ getScore, resetScore, disabled, liveAccount, setScoreVisibility }: {
   getScore: () => Promise<AccountScore>;
   resetScore: () => Promise<AccountScore>;
   disabled: boolean;
+  liveAccount?: AccountScore | null;
+  setScoreVisibility?: (scorePublic:boolean) => Promise<{scorePublic:boolean}>;
 }) {
   const t = useMessages();
   const zh = t === zhHK;
-  const [account, setAccount] = useState<AccountScore | null>(null);
+  const [loadedAccount, setAccount] = useState<AccountScore | null>(null);
+  const account = liveAccount ?? loadedAccount;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -48,6 +52,12 @@ export function LobbyScoreSettings({ getScore, resetScore, disabled }: {
     <h4>{zh ? "共用積分" : "Shared score"}</h4>
     <p className={styles.scoreValue}>{account ? account.score : "—"}</p>
     <p>{zh ? "所有遊戲共用，只屬虛擬分數，可以負分。" : "Virtual points shared across games. Negative scores are allowed."}</p>
+    {account && setScoreVisibility && <ScoreVisibilityPreference scorePublic={account.scorePublic}
+      disabled={disabled || busy} onChange={async value => {
+        const result = await setScoreVisibility(value);
+        setAccount(before => before ? {...before,...result} : null);
+        return result;
+      }}/>}
     {error && <p role="alert">{zh ? "無法更新積分，請重試。" : "Could not update your score. Please retry."}
       <button type="button" className={styles.secondaryButton} disabled={disabled || busy}
         onClick={() => setLoadVersion(version => version + 1)}>{t.retry}</button>

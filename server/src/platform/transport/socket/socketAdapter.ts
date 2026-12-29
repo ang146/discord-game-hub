@@ -24,6 +24,7 @@ import {
   parseRoomRequest,
   parseSetReadyRequest,
   parseSpectatorSharingRequest,
+  parseScoreVisibilityRequest,
   parseTakeSeatRequest,
   parseTransferHostRequest,
   parseUpdatePreGameConfigRequest,
@@ -46,6 +47,7 @@ export type PlatformApplicationPort = Pick<
   | "setSpectatorSharing"
   | "resetSpectatorSharing"
   | "getScore"
+  | "setScoreVisibility"
   | "resetScore"
   | "transferHost"
   | "changeSelectedGame"
@@ -101,6 +103,8 @@ export function registerV2SocketHandlers(
     }));
   registerCommand(socket, V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING, parseListRoomsRequest, options,
     (_, context) => application.resetSpectatorSharing({ userId: context.userId }));
+  registerCommand(socket, V2_SOCKET_EVENTS.SET_SCORE_VISIBILITY, parseScoreVisibilityRequest, options,
+    (request, context) => application.setScoreVisibility({ ...request, userId: context.userId, guildId: context.guildId }));
   registerCommand(socket, V2_SOCKET_EVENTS.GET_SCORE, parseListRoomsRequest, options,
     (_, context) => application.getScore({ userId: context.userId }));
   registerCommand(socket, V2_SOCKET_EVENTS.RESET_SCORE, parseListRoomsRequest, options,

@@ -62,6 +62,7 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
     isBusy: platform.isBusy || !ready, onLeave: platform.leaveRoom, onTakeSeat: platform.takeSeat,
     onBecomeSpectator: platform.becomeSpectator, onSetReady: platform.setReady,
     onSetSpectatorSharing: platform.setSpectatorSharing, onTransferHost: platform.transferHost,
+    onSetScoreVisibility: platform.setScoreVisibility,
   };
 
   return (
@@ -105,7 +106,9 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
                 onRoomNameChange={setRoomName}
                 onCreateRoom={createRoom}
                 onResetSpectatorSharing={platform.resetSpectatorSharing}
+                accountScore={platform.accountScore}
                 getScore={platform.getScore}
+                onSetScoreVisibility={platform.setScoreVisibility}
                 onResetScore={platform.resetScore}
                 openExternalLink={openExternalLink}
                 onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}

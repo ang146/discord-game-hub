@@ -13,6 +13,8 @@ import { SpeakingUsers, useRoomVoice, type VoiceSource } from "./useVoiceState";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
+import { ScoreVisibilityPreference } from "./ScoreVisibilityPreference";
+import { WaitingTotalScore } from "./WaitingTotalScore";
 import { V2RoomPreview } from "./V2RoomPreview";
 import { GameSelector, Modal, RadioGroup, RulesDialog } from "./GameDialogs";
 import { gameName } from "./gameName";
@@ -36,6 +38,7 @@ type Props = Readonly<{
   onBecomeSpectator: () => Promise<void>;
   onSetReady: (ready: boolean) => Promise<void>;
   onSetSpectatorSharing: (enabled: boolean) => Promise<void>;
+  onSetScoreVisibility?: (scorePublic: boolean) => Promise<{scorePublic:boolean}>;
   onTransferHost: (newHostUserId: string) => Promise<void>;
 }> & ({
   mahjong: true;
@@ -76,6 +79,7 @@ function RoomContent({
   onBecomeSpectator,
   onSetReady,
   onSetSpectatorSharing,
+  onSetScoreVisibility,
   onTransferHost,
 }: Props) {
   const t = useMessages();
@@ -139,6 +143,7 @@ function RoomContent({
               <span className={styles.spectatorName}>
                 {member.displayName}{member.userId === userId ? ` · ${t.you}` : ""}{member.disconnected ? ` · ${t.offline}` : ""}
               </span>
+              {room.status === "WAITING" && <WaitingTotalScore score={member.permanentScore}/>}
               {member.userId === userId && !room.game && (
                 <button
                   type="button"
@@ -190,6 +195,8 @@ function RoomContent({
                   onChange={event => void onSetSpectatorSharing(event.target.checked)} />
                 {t.sharing}
               </label>
+              {onSetScoreVisibility && <ScoreVisibilityPreference scorePublic={room.scorePublic ?? true}
+                disabled={isBusy} onChange={onSetScoreVisibility}/>}
               <label className={styles.fieldLabel}>
                 {t.language}
                 <LanguageSelect />

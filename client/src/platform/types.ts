@@ -16,6 +16,7 @@ export type V2RoomMemberSnapshot = Readonly<{
   seatNumber: number | null;
   ready: boolean;
   disconnected?: boolean;
+  permanentScore?: string;
 }>;
 
 export type V2RoomSeatSnapshot = Readonly<{
@@ -25,6 +26,7 @@ export type V2RoomSeatSnapshot = Readonly<{
 
 export type V2RoomSnapshot<View = BigTwoSnapshot> = Readonly<{
   spectatorSharing?: boolean;
+  scorePublic?: boolean;
   roomId: string;
   name: string;
   status: V2RoomStatus;

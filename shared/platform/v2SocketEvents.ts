@@ -19,6 +19,7 @@ export const V2_SOCKET_EVENTS = Object.freeze({
   SET_SPECTATOR_SHARING: "v2:preferences:spectator-sharing",
   RESET_SPECTATOR_SHARING: "v2:preferences:reset-spectator-sharing",
   GET_SCORE: "v2:score:get",
+  SET_SCORE_VISIBILITY: "v2:preferences:score-visibility",
   RESET_SCORE: "v2:score:reset",
   TRANSFER_HOST: "v2:room:transfer-host",
   CHANGE_SELECTED_GAME: "v2:room:change-game",

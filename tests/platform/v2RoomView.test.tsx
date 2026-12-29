@@ -5,6 +5,7 @@ import { LocaleContext } from "../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../client/src/shared/i18n/messages";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
+import { V2LobbyView } from "../../client/src/platform/V2LobbyView";
 import { V2RoomView } from "../../client/src/platform/V2RoomView";
 import { reduceV2PlatformDataState } from "../../client/src/platform/platformState";
 import type { V2RoomSnapshot } from "../../client/src/platform/types";
@@ -293,5 +294,36 @@ test("only the active player gets play controls and spectators can choose consen
   } finally {
     app.dispose();
     vi.useRealTimers();
+  }
+});
+
+test("both waiting-room layouts show authorized totals only, including own spectator", () => {
+  const room = createRoom("viewer");
+  const withScore = (member: V2RoomSnapshot["members"][number]) => member.userId === "player-2" ? member
+    : {...member,permanentScore:member.userId==="viewer"?"-12345678901234567":"987654321"};
+  const waiting = {...room,members:room.members.map(withScore),spectators:room.spectators.map(withScore)};
+  for (const locale of [en,zhHK]) {
+    for (const gameId of ["big-two","mahjong"]) {
+      const view = {...waiting,selectedGame:{...waiting.selectedGame,gameId}};
+      const html = renderRoom(view,"viewer",locale);
+      expect(html).toContain("987654321");
+      expect(html).toContain("-12345678901234567");
+      expect(html.match(/class="[^"]*waitingTotalScore[^"]*"/g)).toHaveLength(2);
+      const unusualStale = renderRoom({...view,status:"IN_PLAY"},"viewer",locale);
+      expect(unusualStale).not.toContain("987654321");
+      expect(unusualStale).not.toContain("-12345678901234567");
+    }
+  }
+});
+
+test("lobby own score stays visible even if hidden from other members; no room list totals", () => {
+  for (const t of [en,zhHK]) {
+    const view = createElement(V2LobbyView,{lobby:{guildId:"g",rooms:[]},connectionState:"READY",
+      accountScore:{score:"-12345678901234567",canReset:true,scorePublic:false},
+      hasError:false,isBusy:false,roomName:"Room",onRoomNameChange:vi.fn(),onCreateRoom:vi.fn(),
+      onJoin:vi.fn(),onSpectate:vi.fn()});
+    const html=renderToStaticMarkup(createElement(LocaleContext.Provider,{ value: {t,preference:"auto",change:vi.fn()} },view));
+    expect(html).toContain("-12345678901234567");
+    expect(html.match(/class="[^"]*waitingTotalScore[^"]*"/g)).toHaveLength(1);
   }
 });

@@ -1,3 +1,4 @@
+import type { ScoreService } from "./scoreService";
 import type { GameDefinition, Lobby, Room, RoomMember, RoomStatus } from "../domain";
 
 export type JsonPrimitive = string | number | boolean | null;
@@ -19,6 +20,7 @@ export type RoomMemberSnapshot = Readonly<{
   seatNumber: number | null;
   ready: boolean;
   disconnected?: boolean;
+  permanentScore?: string;
 }>;
 
 export type RoomSeatSnapshot = Readonly<{
@@ -28,6 +30,7 @@ export type RoomSeatSnapshot = Readonly<{
 
 export type RoomSnapshot<View = unknown> = Readonly<{
   spectatorSharing?: boolean;
+  scorePublic?: boolean;
   roomId: string;
   name: string;
   status: RoomStatus;
@@ -65,13 +68,20 @@ export type LobbySnapshot = Readonly<{
   rooms: readonly RoomSummarySnapshot[];
 }>;
 
-export function toRoomSnapshot<View>(room: Room<View>, viewerId?: string, sharing?: ReadonlySet<string>): RoomSnapshot<View> {
+export function toRoomSnapshot<View>(room: Room<View>, viewerId?: string, sharing?: ReadonlySet<string>,
+  scores?: Pick<ScoreService, "score" | "isPublic">): RoomSnapshot<View> {
+  const isMember = !!viewerId && !!room.getMember(viewerId);
+  const waiting = isMember && room.status === "WAITING" && room.activeGame === null;
+  function project(member: RoomMember): RoomMemberSnapshot {
+    const visible = waiting && scores && (member.memberId === viewerId || scores.isPublic(member.memberId));
+    return { ...toMemberSnapshot(room, member), ...(visible && { permanentScore: String(scores.score(member.memberId)) }) };
+  }
   const members = [...room.members]
     .sort((a, b) => a.joinedOrder - b.joinedOrder)
-    .map((member) => toMemberSnapshot(room, member));
+    .map(project);
   const spectators = [...room.spectators]
     .sort((a, b) => a.joinedOrder - b.joinedOrder)
-    .map((member) => toMemberSnapshot(room, member));
+    .map(project);
 
   return {
     roomId: room.roomId,
@@ -91,8 +101,9 @@ export function toRoomSnapshot<View>(room: Room<View>, viewerId?: string, sharin
     activeGameGameId: room.activeGame?.gameId ?? null,
     startsAt: room.startsAt,
     serverTime: Date.now(),
-    ...(viewerId && room.getMember(viewerId) && {
+    ...(viewerId && isMember && {
       spectatorSharing: sharing?.has(viewerId) ?? false,
+      ...(scores && { scorePublic: scores.isPublic(viewerId) }),
       ...(room.activeGame && { game: room.activeGame.snapshot(viewerId, sharing) }),
     }),
   };
