@@ -10,6 +10,8 @@ import { isCreateRoomEnabled } from "./platformState";
 import type { V2ConnectionState } from "./v2SocketClient";
 import { useMessages } from "../shared/i18n/locale";
 import { LanguageSelect } from "../shared/i18n/Language";
+import { LegalLinks } from "../shared/LegalLinks";
+import type { OpenExternalLink } from "../shared/policyLinks";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
@@ -25,6 +27,7 @@ type Props = Readonly<{
   onRoomNameChange: (value: string) => void;
   onCreateRoom: () => void;
   onResetSpectatorSharing?: () => Promise<boolean>;
+  openExternalLink?: OpenExternalLink;
   onJoin: (roomId: string) => Promise<void>;
   onSpectate: (roomId: string) => Promise<void>;
 }>;
@@ -40,6 +43,7 @@ export function V2LobbyView({
   onRoomNameChange,
   onCreateRoom,
   onResetSpectatorSharing,
+  openExternalLink,
   onJoin,
   onSpectate,
 }: Props) {
@@ -85,6 +89,7 @@ export function V2LobbyView({
               {t===zhHK?"已刪除分享設定，手牌將保持私密。":"Preference deleted. Your concealed hand stays private."}
             </span>}
           </div>}
+          <LegalLinks openExternalLink={openExternalLink} />
         </div>
       </Modal>}
       {people.length > 1 && (
@@ -203,6 +208,7 @@ export function V2LobbyView({
           </div>
         )}
       </div>
+      <LegalLinks openExternalLink={openExternalLink} />
     </section>
   );
 }

@@ -1,0 +1,28 @@
+.links {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-block: 4px;
+  font-size: clamp(11px, 1vw, 15px);
+  line-height: 1.5;
+}
+
+.links a {
+  color: #c9b98e;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.links a:focus-visible {
+  outline: 2px solid #e6d3a5;
+  outline-offset: 3px;
+}
+
+.notice {
+  flex-basis: 100%;
+  text-align: center;
+  color: #eee6d6;
+}

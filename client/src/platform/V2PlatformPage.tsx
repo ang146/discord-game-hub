@@ -13,15 +13,17 @@ import { V2RoomView } from "./V2RoomView";
 import type { OrientationClient } from "../games/big-two/bigTwoOrientation";
 import type { VoiceSource } from "./useVoiceState";
 import { getDefaultV2RoomName } from "./platformState";
+import type { OpenExternalLink } from "../shared/policyLinks";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
   sdk: OrientationClient & VoiceSource;
+  openExternalLink?: OpenExternalLink;
   userId: string;
   displayName: string;
 }>;
 
-export function V2PlatformPage({ userId, displayName, sdk }: Props) {
+export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: Props) {
   const [mahjongClient] = useState(() => createMahjongSocketClient(getSocket()));
   const audio = usePlatformAudio(userId);
   const { player } = audio;
@@ -56,7 +58,7 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
   const room = platform.room;
   const game = room?.game;
   const roomProps = {
-    sdk, games: platform.games, onChangeGame: platform.changeSelectedGame, userId,
+    sdk, openExternalLink, games: platform.games, onChangeGame: platform.changeSelectedGame, userId,
     isBusy: platform.isBusy || !ready, onLeave: platform.leaveRoom, onTakeSeat: platform.takeSeat,
     onBecomeSpectator: platform.becomeSpectator, onSetReady: platform.setReady,
     onSetSpectatorSharing: platform.setSpectatorSharing, onTransferHost: platform.transferHost,
@@ -103,6 +105,7 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
                 onRoomNameChange={setRoomName}
                 onCreateRoom={createRoom}
                 onResetSpectatorSharing={platform.resetSpectatorSharing}
+                openExternalLink={openExternalLink}
                 onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}
                 onSpectate={(roomId) => platform.joinRoom(roomId, "SPECTATE")}
               />
