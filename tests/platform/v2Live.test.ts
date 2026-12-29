@@ -447,13 +447,16 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     };
     const room = await alice.createRoom({ roomId, roomName: "21", gameId: "blackjack" });
     expect(room.seats).toHaveLength(6);
+    expect(room.members[0].permanentScore).toBe("900");
     await alice.setReady(roomId, true);
     const first = await waitFor("betting", 1);
     const { runtimeId, roundId } = first;
     expect(first).toMatchObject({ gameId: "blackjack", roundId: runtimeId + ":1", sessionScores: { alice: "0" } });
     const bet = { roomId, runtimeId, roundId, kind: "bet", action: { kind: "add", amount: 100 } } as const;
     await expect(bob.blackjack(bet)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
-    expect((await bob.joinRoom(roomId, "AUTO_SEAT")).game?.mySeat).toBe(1);
+    const joined = await bob.joinRoom(roomId, "AUTO_SEAT");
+    expect(joined.game?.mySeat).toBe(1);
+    expect(joined.members.every(member => !("permanentScore" in member))).toBe(true);
     await bob.blackjack(bet);
     expect((await bob.takeSeat(roomId, 6)).game).toMatchObject({ mySeat: 5, bets: [] });
     for (const spoof of [{ userId: "bob" }, { seat: 5 }, { netPoints: "500" }, { action: { kind: "add", amount: 1 } }]) {
@@ -470,7 +473,9 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     const play = await waitFor("playerTurns", 1);
     expect(updates.find(view => view.phase === "dealing")?.serverTime).toBeGreaterThanOrEqual(wager.bettingDeadline!);
     expect(play.players.map(p => p.userId)).toEqual(["alice"]);
-    const observer = (await carol.joinRoom(roomId, "AUTO_SEAT")).game!;
+    const watching = await carol.joinRoom(roomId, "AUTO_SEAT");
+    expect(JSON.stringify(watching)).not.toContain("permanentScore");
+    const observer = watching.game!;
     expect(observer.mySeat).toBeNull();
     expect(observer.activeTurn?.actions).toEqual([]);
     expect(observer.dealer).toEqual({ cards: [{ rank: "10", suit: SUITS[1] }], hiddenCards: 1, value: null });

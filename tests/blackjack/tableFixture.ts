@@ -29,6 +29,7 @@ export const room: V2RoomSnapshot<unknown> = {
 export function betting(amount = 0): BlackjackTableSnapshot {
   return {
     gameId: "blackjack",
+    sessionScores: { "0": "1200", "2": "-600" },
     runtimeId: "runtime",
     roundId: "round",
     roundNumber: 1,

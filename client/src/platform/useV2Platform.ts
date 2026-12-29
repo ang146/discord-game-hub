@@ -1,3 +1,4 @@
+import { maximumBet, type BlackjackCommand } from "../../../shared/games/blackjack/types";
 import type { BigTwoAction } from "../../../shared/games/big-two/v2BigTwo";
 import type { BotLevel } from "../../../shared/platform/types";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -34,6 +35,8 @@ export type V2PlatformState = Readonly<{
   isBusy: boolean;
   errorMessage: string | null;
   refreshLobby: () => Promise<void>;
+  blackjack: (command: BlackjackCommand) => Promise<void>;
+  addingChips: boolean;
   play: (action: BigTwoAction) => Promise<void>;
   setBotLevel: (level: BotLevel) => Promise<void>;
   retry: () => void;
@@ -66,6 +69,8 @@ export function useV2Platform(
   const [connectionState, setConnectionState] = useState(
     () => activeClient.getConnectionState(),
   );
+  const chipQueue = useRef<number[]>([]);
+  const [addingChips, setAddingChips] = useState(false);
   const [pending, setPending] = useState(0);
   const [accountScore,setAccountScore] = useState<AccountScore | null>(null);
   const [games,setGames] = useState<readonly V2GameDefinitionSnapshot[]>([]);
@@ -189,6 +194,52 @@ export function useV2Platform(
     [activeClient, updateRoom],
   );
 
+  async function blackjack(command: BlackjackCommand) {
+    const room = state.room;
+    const game = room?.game;
+    if (!room || !game || !("roundId" in game) || game.mySeat === null) return;
+    const { roomId } = room;
+    const { runtimeId, roundId, mySeat } = game;
+    const target = { roomId, runtimeId, roundId };
+    if (command.kind !== "bet" || command.action.kind !== "add") {
+      await updateRoom(() => activeClient.blackjack({ ...target, ...command }));
+      return;
+    }
+
+    // Keep the ring responsive while serializing taps. Never replay an uncertain
+    // wager after a timeout, reconnect, seat change or round transition.
+    const queue = chipQueue.current;
+    queue.push(command.action.amount);
+    if (queue.length > 1) return;
+    setAddingChips(true);
+    try {
+      await perform(async () => {
+        while (queue.length && queue === chipQueue.current) {
+          const current = currentRoomRef.current;
+          const live = current?.game;
+          if (current?.roomId !== roomId || !live || !("roundId" in live) ||
+              live.runtimeId !== runtimeId || live.roundId !== roundId ||
+              live.mySeat !== mySeat || !live.canBet || live.phase !== "betting") break;
+          const amount = queue[0];
+          const wager = live.bets.find(bet => bet.seat === mySeat)?.amount ?? 0;
+          if (wager + amount > maximumBet) {
+            queue.shift();
+            continue;
+          }
+          const started = revision.current;
+          const result = await activeClient.blackjack({ ...target, kind: "bet", action: { kind: "add", amount } });
+          if (started === revision.current) loadRoom(result);
+          queue.shift();
+        }
+      });
+    } finally {
+      if (chipQueue.current === queue) {
+        chipQueue.current = [];
+        setAddingChips(false);
+      }
+    }
+  }
+
   async function play(action: BigTwoAction) {
     const game = state.room?.game;
     if (!game || !("round" in game)) return;
@@ -219,6 +270,8 @@ export function useV2Platform(
               synced.current = false;
               setAccountScore(null);
               dispatch({ type: "connection-lost" });
+              chipQueue.current = [];
+              setAddingChips(false);
               connectionEpoch.current++;
               setPending(0);
               revision.current++;
@@ -275,6 +328,7 @@ export function useV2Platform(
     isBusy: pending > 0,
     errorMessage: state.errorCode ? t.errors[state.errorCode] : null,
     refreshLobby,
+    blackjack, addingChips,
     play,
     setBotLevel: botLevel => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { botLevel })),
     retry,

@@ -85,13 +85,16 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
         <EggTargets value={eggTargets}>
           <div className={styles.contentArea}>
             {room ? (
-              room.selectedGame.gameId === "mahjong" && (!game || "handNumber" in game)
-                ? <V2RoomView key={platform.connectionState} {...roomProps} mahjong
-                    room={{ ...room, game }} mahjongClient={mahjongClient} />
-                : !game || "round" in game
-                  ? <V2RoomView key={platform.connectionState} {...roomProps} room={{ ...room, game }}
-                      onPlay={platform.play} onSetBotLevel={platform.setBotLevel} />
-                  : null
+              room.selectedGame.gameId === "blackjack" && (!game || "roundId" in game)
+                ? <V2RoomView key={platform.connectionState} {...roomProps} blackjack
+                    room={{ ...room, game }} onBlackjack={platform.blackjack} addingChips={platform.addingChips} />
+                : room.selectedGame.gameId === "mahjong" && (!game || "handNumber" in game)
+                  ? <V2RoomView key={platform.connectionState} {...roomProps} mahjong
+                      room={{ ...room, game }} mahjongClient={mahjongClient} />
+                  : !game || "round" in game
+                    ? <V2RoomView key={platform.connectionState} {...roomProps} room={{ ...room, game }}
+                        onPlay={platform.play} onSetBotLevel={platform.setBotLevel} />
+                    : null
             ) : (
               <V2LobbyView
                 games={platform.games}
