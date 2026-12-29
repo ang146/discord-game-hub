@@ -14,6 +14,7 @@ import { displayHand } from "./handDisplay";
 import { fitDiscardRivers } from "./riverLayout";
 import { mahjongCalloutLabel, type MahjongCallout } from "./actionCallouts";
 import { useMahjongActionCallouts } from "./useMahjongActionCallouts";
+import { useDiscardHeartbeat } from "./discardHeartbeat";
 
 const winds = "東南西北";
 const directions: readonly WinnerDirection[] = ["bottom", "right", "top", "left"];
@@ -176,7 +177,7 @@ function getRiverShape(): RiverShape {
 }
 type RiverEntry = MahjongSnapshot["hand"]["river"][number];
 type RiverFit = { size: number; columns: number; rows: number };
-function DiscardRiver({direction,river,latest,shape,fit}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined;shape:RiverShape;fit?:RiverFit}) {
+function DiscardRiver({direction,river,latest,shape,fit,pulseLatest}: {direction:string;river:RiverEntry[];latest:RiverEntry|undefined;shape:RiverShape;fit?:RiverFit;pulseLatest:boolean}) {
   const vertical = direction === "left" || direction === "right";
   const perLine = fit?.columns ?? (shape === "normal" ? (vertical ? 6 : 12) : (vertical ? 8 : 18));
   const baseLines = fit?.rows ?? (shape === "normal" ? (vertical ? 6 : 3) : (vertical ? 5 : 2));
@@ -197,7 +198,7 @@ function DiscardRiver({direction,river,latest,shape,fit}: {direction:string;rive
       {river.map((r,i) => {
         const line = Math.floor(i / perLine), offset = i % perLine;
         const gridRow = line + 1, gridColumn = offset + 1;
-        return <div key={i} data-latest={r === latest} style={{gridRow,gridColumn}}><Tile id={r.tile}/></div>;
+        return <div key={i} data-latest={r === latest} data-heartbeat={pulseLatest && r === latest} style={{gridRow,gridColumn}}><Tile id={r.tile}/></div>;
       })}
     </div>
   </div>;
@@ -228,7 +229,8 @@ export function MahjongTable(props: Props) {
   const previousWall = useRef<WallMotion | undefined>(undefined);
   const viewer = props.room.seats.findIndex(seat => seat.userId === props.userId);
   const callouts = useMahjongActionCallouts(game,viewer);
-  return <Turn callouts={callouts} previousWall={previousWall} key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
+  const pulseLatest = useDiscardHeartbeat(game);
+  return <Turn pulseLatest={pulseLatest} callouts={callouts} previousWall={previousWall} key={[game.runtimeId, game.handNumber, game.revision, props.userId].join(":")} {...props} />;
 }
 
 function ActionCountdown({ remaining, duration, hk }: { remaining: number; duration: number; hk: boolean }) {
@@ -241,7 +243,7 @@ function ActionCountdown({ remaining, duration, hk }: { remaining: number; durat
   </div>;
 }
 
-function Turn({ room, userId, busy, send, autoDraw, previousWall, callouts }: Props & {previousWall: React.RefObject<WallMotion | undefined>; callouts: MahjongCallout[]}) {
+function Turn({ room, userId, busy, send, autoDraw, previousWall, callouts, pulseLatest }: Props & {previousWall: React.RefObject<WallMotion | undefined>; callouts: MahjongCallout[]; pulseLatest:boolean}) {
   const { game, seats, members } = room;
   const { hand, result, progress } = game;
   const t = useMessages();
@@ -463,7 +465,7 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall, callouts }: Pr
               </div>;
             })}
           </div>
-          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)} shape={riverShape} fit={riverFits[direction]}/>
+          <DiscardRiver direction={direction} river={river} latest={hand.river.at(-1)} shape={riverShape} fit={riverFits[direction]} pulseLatest={pulseLatest}/>
         </section>;
       })}
     </div>
