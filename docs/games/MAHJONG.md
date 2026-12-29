@@ -4,7 +4,7 @@
 
 Four seats, 13 tiles per player, two to four seated humans. Bots fill vacant seats after Room readiness. Virtual scores only. 六獨 and 十八番 are outside this milestone.
 
-Before the start the host can configure minimum fan (0 / 1 / 3 / 5), cap (8 / 13 / 18 / unlimited), flowers, 1 / 2 / 4 circles, half/full discard and half/full ladder. The default is one circle, minimum zero, cap eight, flowers on, half ladder and half discard. Win priority follows seat order; no special hand liability. Auto-draw defaults on as an individual preference.
+Before the start the host can configure minimum fan (0 / 1 / 3 / 5), cap (8 / 13 / 18 / unlimited), flowers, 1 / 2 / 4 circles, half/full discard and half/full ladder. The default is one circle, minimum zero, cap thirteen, flowers on, half ladder and full discard. Win priority follows seat order; no special hand liability. Auto-draw defaults on as an individual preference.
 
 Claim priority is win > pung / kong (same priority) > chow; response order does not determine the winner. A discard opens one six-second window for eligible 上 / 碰 / 槓 / 食糊 responses. Skip the window when there is no eligible response. Only the next seat can 上. Exhaust the wall, including the final tile. The final discard permits only a winning claim; otherwise the hand is drawn. 流局過莊. Count a circle only when the last dealer passes.
 
@@ -115,7 +115,7 @@ Before starting each task, state inputs, scope, dependencies, unresolved decisio
 
 ## Confirmed house room rules (local room UX branch, 2026-12-27)
 
-Waiting room starts with 1 circle, minimum 0 (chicken), cap 8, flowers on, half ladder and half discard payment. Host room settings offer only circles 1/2/4, minimum 0/1/3/5, cap 8/13/18/unlimited, flowers yes/no, half/full ladder and discard payment. First dealer is randomly assigned by the server at each match, not a room option. Same-tile passed-win restriction, seven distinct pairs (a quad is not two pairs), house scoring and full flower set are fixed. Seven flowers may win for 3 fan; eight for 8. Settings and game switches are waiting-room host-only, reset readiness, and never alter an active match. Personal automatic draw defaults to on and is independent of room settings.
+Waiting room starts with 1 circle, minimum 0 (chicken), cap 13, flowers on, half ladder and full discard payment. Host room settings offer only circles 1/2/4, minimum 0/1/3/5, cap 8/13/18/unlimited, flowers yes/no, half/full ladder and discard payment. First dealer is randomly assigned by the server at each match, not a room option. Same-tile passed-win restriction, seven distinct pairs (a quad is not two pairs), house scoring and full flower set are fixed. Seven flowers may win for 3 fan; eight for 8. Settings and game switches are waiting-room host-only, reset readiness, and never alter an active match. Personal automatic draw defaults to on and is independent of room settings.
 
 | Fan | Confirmed awards |
 |---|---|

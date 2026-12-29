@@ -136,7 +136,9 @@ test("room defaults are visible as radio groups, nonhost cannot submit", () => {
     <MahjongSettings config={{}} save={async()=>{}} disabled={disabled} cancel={()=>{}}/>);
   expect(render(false)).toContain("Save settings");
   expect(render(false)).toContain('name="Minimum fan" checked=""');
-  expect(render(false)).toContain('name="Fan cap" checked=""');
+  expect(render(false)).toContain('name="Fan cap" checked=""/>13</label>');
+  expect(render(false)).toContain('name="Discard payment" checked=""/>Full</label>');
+  expect(render(false)).toContain('name="Ladder" checked=""/>Half</label>');
   expect(render(false)).not.toContain("First dealer");
   expect(render(false)).not.toContain("Fan profile");
   expect(render(true)).not.toContain("Save settings");
