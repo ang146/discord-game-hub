@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import { championPrompt, loadChampion, roomFanWeights, tileId } from "../../server/src/games/mahjong/bot/localChampion";
+import { championPrompt, kongReplacementTurn, loadChampion, roomFanWeights, tileId } from "../../server/src/games/mahjong/bot/localChampion";
 import { botTurn, resolveChoice } from "../../server/src/games/mahjong/bot/strategy";
 import { MahjongHand } from "../../server/src/games/mahjong/runtime/hand";
+import { shuffle } from "./shuffle";
 
 test("champion maps HK tiles without hidden wall or opponent identities", () => {
   expect([0,9,18,31,32,33,34,38].map(tileId)).toEqual(["wan-1","bing-1","tiao-1","red","green","white","spring","mei"]);
@@ -37,4 +38,55 @@ test("bundled champion performs a legal neural discard without model path config
   const choice = strategy(turn);
   expect(resolveChoice(turn,choice)).toBeDefined();
   expect(timings).toHaveLength(1);
+});
+
+test("champion recognizes an added kong, evaluates a replacement draw, and upgrades the pung",()=>{
+  const fixed:Record<number,number>={52:31,56:31,135:24};
+  [31,31,32,32,32,0,1,2,3,4,5,27,27].forEach((tile,i)=>fixed[1+4*i]=tile);
+  const game=new MahjongHand(0,shuffle(fixed,false),()=>false);
+  expect(game.draw(0)).toBe(true);expect(game.discard(0,31,0)).toBe(true);
+  expect(game.respond(1,{kind:"pung"},1)).toBe(true);game.advance(6000);
+  expect(game.discard(1,27,6400)).toBe(true);game.advance(12400);
+  for(const [i,seat] of [2,3,0].entries()){
+    const time=16000+i*8000;expect(game.draw(seat as 0|2|3)).toBe(true);
+    expect(game.discard(seat as 0|2|3,game.view(seat as 0|2|3,time).concealed.at(-1)!,time)).toBe(true);game.advance(time+6000);
+  }
+  expect(game.draw(1)).toBe(true);
+  const turn=botTurn(game,{runtimeId:"added-kong",revision:1,handNumber:1,seat:1},40000,0,0);
+  const action={kind:"declareKong",tile:31,kongType:"added"};
+  const index=turn.actions.findIndex(a=>a.kind==="declareKong"&&a.tile===31);
+  expect(turn.actions[index]).toEqual(action);
+  expect(championPrompt(turn).actions[index].command).toEqual({type:"kong",tileId:"red",concealed:false});
+  const replacement=kongReplacementTurn(turn,index)!;
+  expect(replacement.actions).toEqual([{kind:"draw"}]);
+  expect(replacement.hand.concealed).toHaveLength(10);
+  expect(replacement.hand.melds[1][0]).toMatchObject({kind:"kong",added:true,tiles:[31,31,31,31]});
+  expect(turn.hand.melds[1][0].kind).toBe("pung");
+  expect(turn.hand.concealed).toContain(31);
+  const strategy=loadChampion();
+  const selected=resolveChoice(turn,strategy(turn));
+  expect(selected).toEqual(action);
+  expect(game.declareKong(1,31,40000)).toBe(true);
+  const view=game.view(1,40000);
+  expect(view.melds[1][0]).toMatchObject({kind:"kong",added:true,tiles:[31,31,31,31]});
+  expect(view.concealed.at(-1)).toBe(24);
+  expect(view.remaining).toBe(turn.hand.remaining-1);
+});
+
+test("concealed and discard kongs both leave the correct waiting tile count before drawing",()=>{
+  const concealed=new MahjongHand(0,shuffle({0:31,4:31,8:31,12:31},false),()=>false);
+  concealed.draw(0);
+  const own=botTurn(concealed,{runtimeId:"concealed",revision:1,handNumber:1,seat:0},0,0,0);
+  const a=own.actions.findIndex(a=>a.kind==="declareKong"&&a.tile===31);
+  const after=kongReplacementTurn(own,a)!;
+  expect(after.hand.concealed).toHaveLength(10);
+  expect(after.hand.melds[0][0]).toMatchObject({kind:"kong",concealed:true});
+  const exposed=new MahjongHand(0,shuffle({1:31,5:31,9:31,52:31},false),()=>false);
+  exposed.draw(0);exposed.discard(0,31,0);
+  const claim=botTurn(exposed,{runtimeId:"exposed",revision:1,handNumber:1,seat:1},100,0,0);
+  const b=claim.actions.findIndex(a=>a.kind==="kong");
+  const next=kongReplacementTurn(claim,b)!;
+  expect(next.hand.concealed).toHaveLength(10);
+  expect(next.hand.river).toEqual([]);
+  expect(next.hand.melds[1][0]).toMatchObject({kind:"kong",from:0,concealed:false});
 });

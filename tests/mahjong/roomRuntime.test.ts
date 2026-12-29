@@ -117,7 +117,7 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   expect(result.result).not.toHaveProperty("fixed");
   expect(result.progress.totals).toEqual(result.result?.deltas);
   expect(people.slice(0,4).map(({userId}) => app.getScore({userId}).score))
-    .toEqual(["-12800","25600","-6400","-6400"]);
+    .toEqual(["-128","256","-64","-64"]);
   expect(app.getScore(viewer).score).toBe("0");
   expect(() => app.resetScore(host)).toThrow("Score can only be reset");
   expect(app.sync(viewer).room?.game?.result).toEqual(result.result);
@@ -132,7 +132,7 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   expect(result.hand.concealed).toEqual([]);
   vi.advanceTimersByTime(200);
   expect(view(4).result).toBeNull();
-  expect(people.slice(0,4).map(({userId}) => app.getScore({userId}).score)).toEqual(["-12800","25600","-6400","-6400"]);
+  expect(people.slice(0,4).map(({userId}) => app.getScore({userId}).score)).toEqual(["-128","256","-64","-64"]);
   expect(JSON.stringify(result)).not.toContain("shape");
   app.dispose();
   expect(vi.getTimerCount()).toBe(0);
@@ -307,7 +307,7 @@ test("house room defaults are authoritative, no setup required, host-only switch
   app.createRoom({...host,roomName:"Defaults",gameId:"mahjong"});
   app.joinRoom(second);
   const config = app.getRoom(host).preGameConfiguration;
-  expect(config).toMatchObject({circles:1,flowers:{sevenBypassesMinimum:true},scoring:{minimum:0,cap:8,profile:"house",pairs:"distinctPairs",smallWinds:"ordinary6",fourConcealed:true,fullFlowerSet:2},payment:{ladder:"half",discard:"half"},passedWin:"sameTile"});
+  expect(config).toMatchObject({circles:1,flowers:{sevenBypassesMinimum:true},scoring:{minimum:0,cap:13,profile:"house",pairs:"distinctPairs",smallWinds:"ordinary6",fourConcealed:true,fullFlowerSet:2},payment:{ladder:"half",discard:"full"},passedWin:"sameTile"});
   expect(config).not.toHaveProperty("initialDealer");
   expect(app.sync(host).games.map(game=>game.gameId)).toEqual(["mahjong","other"]);
   expect(()=>app.updatePreGameConfig({...host,configuration:{...config,initialDealer:0}})).toThrow();
@@ -558,4 +558,43 @@ test("a hint Pass cannot shorten a different seat's six-second legal decision", 
     act(2,{kind:"pung"});
     expect(view(4).hand).toMatchObject({phase:"discard",seat:2});
   } finally { app.dispose(); }
+});
+
+test.each(["chow","pung","kong"] as const)("bot waits an extra 500 ms before %s, then resumes ordinary pacing",kind=>{
+  const fixed:Record<number,number>={52:2};
+  const owned=kind==="chow"?[0,1]:kind==="pung"?[2,2]:[2,2,2];
+  owned.forEach((tile,i)=>fixed[1+i*4]=tile);
+  const calls:{time:number;kind:string;seat:number}[]=[];
+  const app=new PlatformApplication([mahjongTestRegistration(shuffle(fixed,false),200,{
+    delayMs:550,strategy:turn=>{
+      const {actions,seat}=turn;
+      const preferred=seat===1?actions.findIndex(a=>a.kind===kind):-1;
+      const fallback=actions.findIndex(a=>a.kind==="pass"||a.kind==="draw"||a.kind==="discard");
+      const index=preferred>=0?preferred:fallback;
+      calls.push({time:Date.now(),kind:actions[index].kind,seat});
+      return {...turn,index};
+    },
+  },true)]);
+  try {
+    app.createRoom({...host,roomName:"Bot claim pacing"});
+    app.updatePreGameConfig({...host,configuration:settings});
+    app.setReady({...host,ready:true});vi.advanceTimersByTime(5000);
+    const view=()=>app.getRoom(host).game!;
+    function act(action:unknown){const {runtimeId,revision,handNumber}=view();return app.gameAction({...host,gameId:"mahjong",request:{runtimeId,revision,handNumber,action}});}
+    act({kind:"draw"});act({kind:"discard",tile:2});
+    const discardedAt=Date.now();
+    expect(view().hand.river.at(-1)).toEqual({seat:0,tile:2});
+    vi.advanceTimersByTime(1049);
+    expect(calls).toEqual([]);
+    expect(view().hand.river.at(-1)).toEqual({seat:0,tile:2});
+    expect(view().hand.melds[1]).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(calls).toContainEqual({time:discardedAt+1050,kind,seat:1});
+    expect(view().hand.melds[1][0]).toMatchObject({kind,from:0});
+    expect(view().hand.river).toEqual([]);
+    vi.advanceTimersByTime(549);
+    expect(calls.some(c=>c.seat===1&&c.kind==="discard")).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(calls).toContainEqual({time:discardedAt+1600,kind:"discard",seat:1});
+  } finally {app.dispose();}
 });

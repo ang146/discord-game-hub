@@ -159,40 +159,73 @@ button.avatar { cursor: pointer; }
 /* An accepted action is a transient public call beside the actor, not an
    additional control or a change to the player's badge dimensions. */
 .player:has(.actionBubble) { z-index: 5; }
-.actionBubble {
+.player > .actionBubble {
   position: absolute;
-  left: calc(100% + .72em);
+  left: calc(100% + clamp(7px, 2.4vh, 20px));
   top: 50%;
   transform: translateY(-50%);
-  background: #fff1d4;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: clamp(44px, 7.3cqw, 118px);
+  min-height: clamp(30px, 8.2cqh, 72px);
+  max-width: min(19cqw, 190px);
+  background: #fff8e9;
   color: #143b36;
   border: 1px solid #f2c46f;
   box-shadow: 0 .2em .55em #001a1780;
-  border-radius: .65em;
-  padding: .30em .65em;
-  white-space: nowrap;
-  font-size: 1.12em;
+  border-radius: .48em;
+  padding: .24em .38em;
+  width: max-content;
+  text-align: center;
+  font-size: clamp(15px, min(4vh, 3.3vw), 36px);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.1;
   pointer-events: none;
 }
 .actionBubble::before {
   content: "";
   position: absolute;
   top: 50%;
-  right: 100%;
-  width: .48em;
-  height: .48em;
+  right: calc(100% - 1px);
+  width: .58em;
+  height: .55em;
   background: inherit;
-  border-left: 1px solid #f2c46f;
-  border-bottom: 1px solid #f2c46f;
-  transform: translate(50%,-50%) rotate(45deg);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  transform: translateY(-50%);
 }
-.right .actionBubble { left: auto; right: calc(100% + .72em); }
+.left .actionBubble, .right .actionBubble {
+  top: auto;
+  bottom: calc(100% + .2vh);
+  transform: none;
+}
+.left .actionBubble::before, .right .actionBubble::before {
+  top: auto;
+  bottom: -.24em;
+  width: .76em;
+  height: .7em;
+  transform: none;
+  clip-path: polygon(100% 0, 100% 69%, 0 100%);
+}
+.left .actionBubble::before { right: calc(100% - .12em); }
+.right .actionBubble { left: auto; right: calc(100% + clamp(7px, 2.4vh, 20px)); }
 .right .actionBubble::before {
   right: auto;
-  left: 100%;
-  transform: translate(-50%,-50%) rotate(225deg);
+  left: calc(100% - .12em);
+  transform: scaleX(-1);
+}
+/* On compact or square tables the same inward placement avoids the title and top seat. */
+@media (aspect-ratio <= 5/4), (height < 450px) {
+  .left .actionBubble, .right .actionBubble { bottom: auto; top: 50%; transform: translateY(-50%); }
+  .left .actionBubble::before, .right .actionBubble::before {
+    top: 50%; bottom: auto; width: .58em; height: .55em;
+    clip-path: polygon(0 50%, 100% 0, 100% 100%);
+    transform: translateY(-50%);
+  }
+  .right .actionBubble::before { transform: translateY(-50%) scaleX(-1); }
+}
+@media (height < 450px) {
+  .actionBubble { font-size: clamp(14px, 4vh, 19px); max-width: 16cqw; }
 }
 
 

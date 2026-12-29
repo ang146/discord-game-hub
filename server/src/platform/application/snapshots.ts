@@ -1,4 +1,4 @@
-import type { ScoreService } from "./scoreService";
+import { formatAccountScore, type ScoreService } from "./scoreService";
 import type { GameDefinition, Lobby, Room, RoomMember, RoomStatus } from "../domain";
 
 export type JsonPrimitive = string | number | boolean | null;
@@ -74,7 +74,7 @@ export function toRoomSnapshot<View>(room: Room<View>, viewerId?: string, sharin
   const waiting = isMember && room.status === "WAITING" && room.activeGame === null;
   function project(member: RoomMember): RoomMemberSnapshot {
     const visible = waiting && scores && (member.memberId === viewerId || scores.isPublic(member.memberId));
-    return { ...toMemberSnapshot(room, member), ...(visible && { permanentScore: String(scores.score(member.memberId)) }) };
+    return { ...toMemberSnapshot(room, member), ...(visible && { permanentScore: formatAccountScore(scores.score(member.memberId)) }) };
   }
   const members = [...room.members]
     .sort((a, b) => a.joinedOrder - b.joinedOrder)

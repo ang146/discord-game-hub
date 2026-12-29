@@ -34,8 +34,8 @@ function valid(settings: unknown): settings is MatchSettings {
 
 export const HOUSE_ROOM_DEFAULTS = {
   circles: 1, flowers: { sevenBypassesMinimum: true }, passedWin: "sameTile",
-  scoring: { minimum: 0, cap: 8, profile: "house", pairs: "distinctPairs", smallWinds:"ordinary6", fourConcealed: true, fullFlowerSet: 2 },
-  payment: { ladder: "half", discard: "half" },
+  scoring: { minimum: 0, cap: 13, profile: "house", pairs: "distinctPairs", smallWinds:"ordinary6", fourConcealed: true, fullFlowerSet: 2 },
+  payment: { ladder: "half", discard: "full" },
 } as const;
 
 function validRoomSettings(value: unknown): boolean {
@@ -50,6 +50,7 @@ function validRoomSettings(value: unknown): boolean {
 }
 
 const gameId = MAHJONG_GAME_ID;
+const BOT_MELD_CLAIM_EXTRA_MS = 500;
 type Settlement = NonNullable<ReturnType<MahjongMatch["settle"]>>;
 type View = ReturnType<MahjongGame["snapshot"]>;
 
@@ -139,6 +140,7 @@ class MahjongGame implements GameRuntime {
     if (!this.scores || !this.settlement) return;
     const deltas = new Map<string, bigint>();
     this.scoreOwners.forEach((owner, index) => {
+      // One raw Mahjong point = one shared point (100 stored hundredths).
       if (owner !== null) deltas.set(owner, this.settlement!.deltas[index] * 100n);
     });
     try {
@@ -163,8 +165,16 @@ class MahjongGame implements GameRuntime {
       this.persistScore();
       this.nextAt = Date.now() + this.intervalMs + (this.physicalOpening ? MAHJONG_REVEAL_HOLD_MS : 0);
     }
-    else if (this.bots && this.botSeats.some(seat => this.hand.legalActions(seat, Date.now()).length)) {
-      this.botAt = Date.now() + this.bots.delayMs;
+    else if (this.bots) {
+      const now = Date.now();
+      const offers = this.botSeats.flatMap(seat => this.hand.legalActions(seat, now));
+      if (offers.length) {
+        // Give the latest discard time to be seen before a bot claims a meld.
+        // Draws, discards, and win-only windows keep their original pacing.
+        const hasMeldClaim = offers.some(a => a.kind === "chow" || a.kind === "pung" || a.kind === "kong");
+        const extra = hasMeldClaim ? BOT_MELD_CLAIM_EXTRA_MS : 0;
+        this.botAt = Math.min(now + this.bots.delayMs + extra, (this.hand.deadline ?? Infinity) - 1);
+      }
     }
   }
 
