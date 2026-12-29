@@ -4,7 +4,7 @@ const botPoints: Readonly<Record<BotLevel, bigint>> = {
   easy: 20n, normal: 40n, hard: 70n, professional: 100n,
 };
 
-/** Existing room points are unmodified; apply this only to persistent account balances. */
+/** Existing room points are unmodified. Persistent deltas use hundredths of a shared point. */
 export function bigTwoPermanentDeltas(
   originalOwners: readonly (string | null)[],
   controllers: readonly Player[],
