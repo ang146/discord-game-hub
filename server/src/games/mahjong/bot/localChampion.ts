@@ -53,6 +53,33 @@ type ModelModules = {
   scorer: {scoreAllActions(p:Prompt,weights:unknown):{action:Action;ev:number}[]};
 };
 
+// A kong produces a replacement draw BEFORE the next discard. Evaluate its
+// 13-tile-equivalent wait, not an impossible extra discard. Keep the pinned
+// upstream runtime intact; only adapt legal game-hub kong offers here.
+export function kongReplacementTurn(turn:BotTurn,index:number):BotTurn|undefined {
+  const action=turn.actions[index];
+  if(action?.kind!=="kong"&&action?.kind!=="declareKong")return;
+  const hand=structuredClone(turn.hand);
+  const melds=hand.melds[turn.seat];
+  const tile=action.kind==="declareKong"?action.tile:hand.river.at(-1)?.tile;
+  if(tile===undefined||hand.remaining<=0)return;
+  const added=action.kind==="declareKong"?melds.findIndex(m=>m.kind==="pung"&&m.tiles[0]===tile):-1;
+  const concealed=action.kind==="declareKong"&&added<0;
+  const needed=added>=0?1:concealed?4:3;
+  for(let i=0;i<needed;i++){
+    const at=hand.concealed.indexOf(tile);if(at<0)return;
+    hand.concealed.splice(at,1);
+  }
+  if(added>=0)melds[added]={...melds[added],kind:"kong",added:true,tiles:Array(4).fill(tile)};
+  else {
+    const from=concealed?turn.seat:hand.river.pop()!.seat;
+    melds.push({kind:"kong",from,concealed,tiles:Array(4).fill(tile)});
+  }
+  hand.phase="draw";hand.seat=turn.seat;hand.drawnTileIndex=null;hand.options=[];hand.deadline=null;
+  hand.counts[turn.seat]=hand.concealed.length;
+  return {...turn,hand,actions:[{kind:"draw"}]};
+}
+
 // Load the bundled pinned upstream modules with Node 22.12+ require(esm).
 // Use the champion components directly because its convenience wrapper catches
 // inference failures and silently drops the neural term.
@@ -85,10 +112,26 @@ export function loadChampion(measured?: (ms:number)=>void, tuning:ChampionRoomTu
       throw new Error("Invalid champion output");
     let best = -Infinity, index = -1;
     scores.forEach(({action,ev},i)=>{
-      const value = ev + neuralScale * logits[i] + adjustments[i];
+      const replacement=kongReplacementTurn(turn,i);
+      // An exposed discard kong opens a set; upgrading an already open pung
+      // or declaring a concealed kong does not lose another closed set.
+      const correctedEV=replacement
+        ? modules.scorer.scoreAllActions(championPrompt(replacement),weights)[0].ev-(turn.actions[i].kind==="kong"?weights.fan*.8:0)
+        : ev;
+      const value = correctedEV + neuralScale * logits[i] + adjustments[i];
       if (!Number.isFinite(value) || action !== prompt.actions[i]) throw new Error("Invalid champion score");
       if (value > best) { best = value; index = i; }
     });
+    // If the model would throw the fourth tile of its own pung anyway,
+    // prefer upgrading that very set: same remaining shape and a free tail
+    // draw. The server still resolves any rob-kong offers before replacement.
+    // Other discards and winning actions retain their normal priorities.
+    const selected=turn.actions[index];
+    if(selected?.kind==="discard"){
+      const upgrade=turn.actions.findIndex(a=>a.kind==="declareKong"&&a.tile===selected.tile&&
+        (a.kongType==="added"||turn.hand.melds[seat].some(m=>m.kind==="pung"&&m.tiles[0]===a.tile)));
+      if(upgrade>=0)index=upgrade;
+    }
     measured?.(performance.now()-start);
     return pick(index);
   };
