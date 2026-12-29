@@ -5,7 +5,7 @@ import type { V2GameDefinitionSnapshot } from "./types";
 import { gameName } from "./gameName";
 import styles from "./V2Platform.module.css";
 
-export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Modal({ title, close, children, variant }: { title: string; close: () => void; children: ReactNode; variant?: "game-selector" }) {
   const ref = useRef<HTMLDialogElement>(null);
   const backdropDown = useRef(false);
   function outside(event: {currentTarget:HTMLDialogElement;target:EventTarget;clientX:number;clientY:number}) {
@@ -16,7 +16,7 @@ export function Modal({ title, close, children }: { title: string; close: () => 
   }
   const hk = useMessages() === zhHK;
   useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog ref={ref} className={styles.modal} aria-label={title}
+  return <dialog ref={ref} className={styles.modal + (variant === "game-selector" ? " " + styles.gameSelectorModal : "")} aria-label={title}
     onCancel={event => { event.preventDefault(); close(); }}
     onPointerDown={event=>{backdropDown.current=outside(event);}}
     onClick={event=>{if(backdropDown.current && outside(event)) close(); backdropDown.current=false;}}>
@@ -25,14 +25,49 @@ export function Modal({ title, close, children }: { title: string; close: () => 
   </dialog>;
 }
 
+type GameCategory = "cards" | "casino" | "other";
+
+function gameCategory(gameId: string): GameCategory {
+  if (gameId === "big-two" || gameId === "mahjong") return "cards";
+  if (gameId === "blackjack" || gameId === "poker" || gameId === "baccarat") return "casino";
+  return "other";
+}
+
+// The artwork slot has fixed geometry so future illustrations won't change the grid.
+function gameArtwork(gameId: string) {
+  switch (gameId) {
+    case "big-two": return "♠";
+    case "mahjong": return "🀄";
+    case "blackjack": return "21";
+    default: return "♣";
+  }
+}
+
 export function GameSelector({ games, selected, choose, close }: {
   games: readonly V2GameDefinitionSnapshot[]; selected?: string; choose: (id:string)=>void; close:()=>void;
 }) {
   const t = useMessages(), hk = t === zhHK;
-  return <Modal title={hk?"選擇遊戲":"Choose game"} close={close}>
-    <h3>{hk?"牌類遊戲":"Card games"}</h3><div className={styles.gameOptions}>
-      {games.map(game => <button key={game.gameId} type="button" className={styles.gameOption}
-        aria-pressed={selected===game.gameId} onClick={()=>{choose(game.gameId);close();}}>{gameName(game,t)}</button>)}
+  const sections: readonly { id: GameCategory; title: string }[] = [
+    { id: "cards", title: hk ? "牌類遊戲" : "Card & tile games" },
+    { id: "casino", title: hk ? "賭場類遊戲" : "Casino games" },
+    { id: "other", title: hk ? "其他遊戲" : "Other games" },
+  ];
+  return <Modal title={hk ? "選擇遊戲" : "Choose game"} close={close} variant="game-selector">
+    <div className={styles.gameSelectorScroll}>
+      {sections.map(({ id, title }) => {
+        const options = games.filter(game => gameCategory(game.gameId) === id);
+        if (!options.length) return null;
+        return <section key={id} aria-label={title} data-category={id} className={styles.gameCategory}>
+          <h3>{title}</h3>
+          <div className={styles.gameOptions}>
+            {options.map(game => <button key={game.gameId} type="button" className={styles.gameOption}
+              aria-pressed={selected === game.gameId} onClick={() => { choose(game.gameId); close(); }}>
+              <span className={styles.gameOptionArtwork} aria-hidden="true">{gameArtwork(game.gameId)}</span>
+              <span className={styles.gameOptionLabel}>{gameName(game,t)}</span>
+            </button>)}
+          </div>
+        </section>;
+      })}
     </div>
   </Modal>;
 }

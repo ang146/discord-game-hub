@@ -27,6 +27,8 @@ The enhanced shared egg effect was accepted on the follow-up native test, except
 
 Separate DEV / PROD Discord URL mappings and independent Cloudflare tunnels now point to Windows loopback 5173 and Pi loopback 18080. Both tunnel connectors and DNS routes are verified; the game origin is stopped. GitHub-hosted CI and five-minute signed-digest pull-based CD are implemented locally with smoke and rollback tests; first authorized publish/deployment and timer activation remain outstanding. No self-hosted runner is needed for the public repo. See [DEPLOYMENT.md](DEPLOYMENT.md). For real Discord testing, run `npm run build` and serve the client with `npm run preview --workspace=client` alongside `npm run start --workspace=server`. Discord can cache development source modules for up to four hours; built hashed assets avoid stale source/CSS.
 
+Game selection uses fixed 144 × 112 px cards with a reserved artwork area, grouped into card/tile, casino and other games. Only registered games appear; the dialog content scrolls independently of its header. Verified in muted browser fixtures; native Discord acceptance remains pending.
+
 ## Further reading
 
 [ARCHITECTURE-V2.md](ARCHITECTURE-V2.md), [PRODUCT-VISION.md](PRODUCT-VISION.md), [FUTURE-FEATURES.md](FUTURE-FEATURES.md), [games/BIG-TWO.md](games/BIG-TWO.md), [AUDIO.md](AUDIO.md), [BIG-TWO-TRAINING.md](BIG-TWO-TRAINING.md).
