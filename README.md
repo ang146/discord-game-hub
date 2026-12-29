@@ -22,6 +22,8 @@ Put your application ID and application secret to the following variables:
 
 `DISCORD_CLIENT_SECRET`
 
+`SPECTATOR_SHARING_KEY` (generate a different random 32-byte hex key for each environment; see [Deployment](docs/DEPLOYMENT.md#spectator-preference-encryption))
+
 ## Installation
 
 Run the following command in the root of the project

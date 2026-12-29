@@ -5,7 +5,7 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/bin" "$work/deploy"
 cp "$root/deploy/pi/update.sh" "$root/deploy/pi/compose.prod.yaml" "$work/deploy/"
-printf 'VITE_DISCORD_CLIENT_ID=123456789012345678\nDISCORD_CLIENT_SECRET=test-dummy\n' > "$work/deploy/.env"
+printf 'VITE_DISCORD_CLIENT_ID=123456789012345678\nDISCORD_CLIENT_SECRET=test-dummy\nSPECTATOR_SHARING_KEY=0000000000000000000000000000000000000000000000000000000000000001\n' > "$work/deploy/.env"
 export MOCK_DIR="$work"
 export PATH="$work/bin:$PATH"
 

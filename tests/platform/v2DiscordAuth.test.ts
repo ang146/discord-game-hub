@@ -349,6 +349,7 @@ test("avatar requests stay on Discord's PNG endpoint without forwarding credenti
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const response = await fetch(base + AVATAR_PATH, { headers: { authorization: "private" } });
     expect(await response.text()).toBe("image");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(cdn.mock.calls[0][0]).toBe(`https://cdn.discordapp.com/avatars/${DISCORD_USER_ID}/${AVATAR_HASH}.png?size=128`);
     expect(cdn.mock.calls[0][1]?.headers).toBeUndefined();
     expect((await fetch(base + AVATAR_PATH.replace(AVATAR_HASH, "invalid"))).status).toBe(404);

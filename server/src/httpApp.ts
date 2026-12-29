@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type ErrorRequestHandler } from 'express';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createAuthRouter } from './auth/router';
@@ -28,5 +28,20 @@ export function createHttpApp(clientId: string, clientSecret: string, sessions: 
       },
     }));
   }
+  // Express's default error handler may log malformed request bodies (OAuth codes included).
+  const handleError: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
+    const status = error && typeof error === "object" && "status" in error ? error.status : undefined;
+    if (status === 400 || status === 413 || status === 415) {
+      res.status(status).json({ error: "invalid_request" });
+      return;
+    }
+    console.error("[server] HTTP request failed (details omitted to protect player data)");
+    res.status(500).json({ error: "internal_error" });
+  };
+  app.use(handleError);
   return app;
 }

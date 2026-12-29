@@ -44,6 +44,7 @@ export type PlatformApplicationPort = Pick<
   | "becomeSpectator"
   | "setReady"
   | "setSpectatorSharing"
+  | "resetSpectatorSharing"
   | "transferHost"
   | "changeSelectedGame"
   | "updatePreGameConfig"
@@ -96,6 +97,8 @@ export function registerV2SocketHandlers(
     (request, context) => application.setSpectatorSharing({
       ...request, guildId: context.guildId, userId: context.userId,
     }));
+  registerCommand(socket, V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING, parseListRoomsRequest, options,
+    (_, context) => application.resetSpectatorSharing({ userId: context.userId }));
   registerCommand(socket, MAHJONG_ACTION, parseMahjongRequest, options,
     ({ roomId, ...request }, { guildId, userId }) => application.gameAction({
       guildId, userId, roomId, gameId: MAHJONG_GAME_ID, request,
@@ -291,7 +294,7 @@ function registerCommand<TRequest, TEvent extends keyof V2EventResponseData>(
           response = { ok: true, data: operation(request, context) };
         }
       } catch (error) {
-        response = mapError(event, socket, error, options.logger ?? console);
+        response = mapError(event, error, options.logger ?? console);
       }
 
       acknowledge(response);
@@ -313,7 +316,6 @@ function assertTrustedContext(
 
 function mapError(
   event: keyof V2EventResponseData,
-  socket: Socket,
   error: unknown,
   logger: V2SocketAdapterLogger,
 ): TransportFailure {
@@ -332,8 +334,8 @@ function mapError(
   }
 
   logger.error(
-    `[v2 socket] Unexpected error for ${event} on socket ${socket.id}`,
-    error,
+    `[v2 socket] Unexpected error for ${event}`,
+    "Internal error (details omitted to protect player data)",
   );
   return {
     ok: false,

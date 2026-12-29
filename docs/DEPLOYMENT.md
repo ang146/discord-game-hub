@@ -4,7 +4,7 @@ The release path is feature branches into dev, native Discord acceptance with te
 
 ## Local Docker acceptance
 
-Install Docker Engine/Compose (Docker Desktop is sufficient on Windows). Copy example.env to .env in the testing-dev worktree and set its DEV Discord application ID and secret. These are runtime variables: one built image can serve either DEV or PROD without rebuilding.
+Install Docker Engine/Compose (Docker Desktop is sufficient on Windows). Copy example.env to .env in the testing-dev worktree and set its DEV Discord application ID and secret. Set a separate DEV `SPECTATOR_SHARING_KEY` as described below. These are runtime variables: one built image can serve either DEV or PROD without rebuilding.
 
     docker compose up -d --build
     docker compose ps
@@ -17,6 +17,18 @@ Use a DEV tunnel to map the Discord DEV Activity to the local port. Do not start
     docker compose down
 
 Do not use down -v unless intending to delete saved preferences.
+
+## Spectator preference encryption
+
+Each environment (DEV and PROD) must have its own persistent `SPECTATOR_SHARING_KEY`: a cryptographically random 32-byte key encoded as exactly 64 hexadecimal characters. Generate it locally using your preferred password manager or Node's `crypto.randomBytes(32).toString('hex')`. Do not use the example placeholder or the synthetic CI test key. Place the value in the private runtime `.env` (also required for `npm run dev`); Compose injects it at runtime. Do not put the key in the repository, image, named preference volume, shell command history, shared logs or container registry. Limit access to the host and Docker group; Docker administrators can inspect a running container's environment. Keep an encrypted recovery copy in a secure password vault separate from any preference-volume backup. Never regenerate the key just because an image changes or the host restarts.
+
+The default legacy preference pathname is `server/.local-data/spectator-sharing.json` (or `SPECTATOR_SHARING_PATH` if explicitly overridden). The serving process writes only the adjacent `.enc` file, using authenticated AES-256-GCM with a fresh 96-bit random nonce and a versioned authenticated format. Writes use a temporary encrypted file and atomic rename. The runtime refuses missing or malformed keys, wrong keys, invalid ciphertext and invalid legacy JSON; it never falls back to an empty/opted-in store on authentication errors. A new store is private by default.
+
+On the first successful start with the new image, existing valid plaintext opt-ins are encrypted and the former plaintext file is unlinked only after the encrypted file is written. A restart after interruption authenticates the encrypted file before removing a stale legacy copy. This does not erase historical plaintext backups or recoverable old filesystem blocks; review and securely remove obsolete plaintext copies under the operator's retention policy. The ordinary preference checkbox removes the saved account opt-in when switched off. Authenticated users can also open Settings from the lobby and delete the saved hand-sharing preference without joining a room. Both actions persist deletion and restore private hands on future sessions, except normal game-rule reveal phases.
+
+If the key is lost, do not overwrite the encrypted file: restore the matching secure vault key or explicitly authorize a reset of the preferences. For a planned rotation, pause the app and auto-deploy, back up the ciphertext and matching old key separately, then re-encrypt the authenticated preference set offline using the new key without persisting plaintext. Verify decryption with the new key before replacing the runtime value/restarting. No automatic rotation is implemented; after migration, do not roll back to a pre-encryption build that would read/write plaintext.
+
+The encryption key and volume are separated by configuration and permissions, not by physical media: this is application-level encryption, not whole-disk encryption. A host compromise or theft of the entire host disk could expose both. The game container uses per-container Docker json-file log rotation (`max-size: 10m`, `max-file: 3`); this caps files, not a guaranteed retention period. The app does not intentionally log OAuth tokens, user identifiers or sharing preferences; unexpected server errors omit raw payloads. Avatar responses are `private, no-store` and token responses `no-store`. Client-local preferences remain keyed by account ID in Discord's browser storage; device protection and any CDN/tunnel logs need separate administrative review.
 
 ## Verified local Docker baseline (2026-12-29)
 
@@ -62,7 +74,7 @@ The public repository uses GitHub-hosted runners, not a self-hosted runner on th
 
 ### Provision the Pi CD files (after approval)
 
-Use the existing private ~/discord-game-hub-prod directory. Copy deploy/pi/update.sh and deploy/pi/compose.prod.yaml into that directory. Keep its .env at permission 600, containing the PROD Discord Application ID and Client Secret; those values are local only. Do not overwrite tunnel.env or provision a second connector.
+Use the existing private ~/discord-game-hub-prod directory. Copy deploy/pi/update.sh and deploy/pi/compose.prod.yaml into that directory. Keep its .env at permission 600, containing the PROD Discord Application ID, Client Secret and separately generated `SPECTATOR_SHARING_KEY`; those values are local only. See [Spectator preference encryption](#spectator-preference-encryption) for migration and backup. Do not overwrite tunnel.env or provision a second connector.
 
 Copy deploy/pi/discord-game-hub-deploy.service and .timer into ~/.config/systemd/user/ (create if needed). A systemd user timer requires lingering to survive logout/reboot; run sudo loginctl enable-linger angus on the Pi if not already enabled. Once the first signed PROD image is available and the owner approves deployment:
 

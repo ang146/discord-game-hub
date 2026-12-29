@@ -120,6 +120,7 @@ describe("V2 Socket.IO event contract", () => {
       BECOME_SPECTATOR: "v2:room:spectate",
       SET_READY: "v2:room:set-ready",
       SET_SPECTATOR_SHARING: "v2:preferences:spectator-sharing",
+      RESET_SPECTATOR_SHARING: "v2:preferences:reset-spectator-sharing",
       TRANSFER_HOST: "v2:room:transfer-host",
       CHANGE_SELECTED_GAME: "v2:room:change-game",
       UPDATE_PRE_GAME_CONFIG: "v2:room:update-config",
@@ -141,6 +142,22 @@ describe("V2 Socket.IO event contract", () => {
     expectFailure(socket.request(event, { ...request, userId: "victim" }), "INVALID_REQUEST");
     expectFailure(socket.request(event, { ...request, enabled: "true" }), "INVALID_REQUEST");
     expect(app.sync(HOST_CONTEXT).room?.spectatorSharing).toBe(false);
+    app.dispose();
+  });
+
+  test("reset only removes the authenticated account's preference without requiring a room", () => {
+    const app = createV2Platform();
+    const victim = { ...HOST_CONTEXT, userId: "victim" };
+    app.createRoom({ ...victim, roomId: "victim-room", roomName: "Table" });
+    app.setSpectatorSharing({ ...victim, roomId: "victim-room", enabled: true });
+    const { socket } = registerSocket(app);
+    const reset = V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING;
+    expectFailure(registerSocket(app, null).socket.request(reset, {}), "AUTHENTICATION_REQUIRED");
+    expectFailure(socket.request(reset, { userId: victim.userId }), "INVALID_REQUEST");
+    expect(requireSuccess(socket.request(reset, {}))).toEqual({ reset: true });
+    expect(app.sync(victim).room?.spectatorSharing).toBe(true);
+    expect(requireSuccess(registerSocket(app, victim).socket.request(reset, {}))).toEqual({ reset: true });
+    expect(app.sync(victim).room?.spectatorSharing).toBe(false);
     app.dispose();
   });
 
@@ -442,8 +459,9 @@ describe("V2 Socket.IO response and lifecycle boundaries", () => {
     expect(JSON.stringify(response)).not.toContain("stack");
     expect(options.logger.error).toHaveBeenCalledWith(
       expect.stringContaining(V2_SOCKET_EVENTS.LIST_ROOMS),
-      internalError,
+      "Internal error (details omitted to protect player data)",
     );
+    expect(JSON.stringify(options.logger.error.mock.calls)).not.toContain("secret database");
   });
 
   test("Room and Lobby responses remain plain JSON-safe snapshots", () => {

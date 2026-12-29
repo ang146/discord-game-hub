@@ -40,6 +40,7 @@ export function createAuthRouter(
   const discordFetch = options.fetch ?? fetch;
 
   router.post('/api/token', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     const code = req.body?.code;
     const guildId = req.body?.guildId;
     if (typeof code !== 'string' || !code.trim()) {
@@ -82,7 +83,7 @@ export function createAuthRouter(
         redirect: 'error', signal: AbortSignal.timeout(5000),
       });
       if (!image.ok || image.headers.get('content-type') !== 'image/png') return res.sendStatus(404);
-      return res.type('png').set('Cache-Control', 'public, max-age=86400')
+      return res.type('png').set('Cache-Control', 'private, no-store')
         .send(Buffer.from(await image.arrayBuffer()));
     } catch {
       return res.sendStatus(502);

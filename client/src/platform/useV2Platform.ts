@@ -42,6 +42,7 @@ export type V2PlatformState = Readonly<{
   becomeSpectator: () => Promise<void>;
   setReady: (ready: boolean) => Promise<void>;
   setSpectatorSharing: (enabled: boolean) => Promise<void>;
+  resetSpectatorSharing: () => Promise<boolean>;
   transferHost: (newHostUserId: string) => Promise<void>;
   changeSelectedGame: (gameId: string) => Promise<void>;
 }>;
@@ -257,6 +258,7 @@ export function useV2Platform(
     becomeSpectator,
     setReady,
     setSpectatorSharing: enabled => updateRoom(roomId => activeClient.setSpectatorSharing(roomId, enabled)),
+    resetSpectatorSharing: async () => (await perform(() => activeClient.resetSpectatorSharing()))?.reset === true,
     transferHost,
     changeSelectedGame,
   };

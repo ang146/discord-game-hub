@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, unlinkSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileSpectatorSharingStore } from "../../server/src/platform/storage/fileSpectatorSharingStore";
@@ -270,7 +270,7 @@ test("authenticated spectator sharing survives server restart and revocation rem
   const file = join(dir, "sharing.json");
   const roomId = "sharing-restart";
   try {
-    let instance = await livePlatform(new FileSpectatorSharingStore(file));
+    let instance = await livePlatform(new FileSpectatorSharingStore(file, "01".repeat(32)));
     try {
       const a = await instance.connect("saved-user");
       const b = await instance.connect("another-user");
@@ -280,7 +280,7 @@ test("authenticated spectator sharing survives server restart and revocation rem
       expect((await b.client.getRoom(roomId)).spectatorSharing).toBe(false);
     } finally { await instance.close(); }
 
-    instance = await livePlatform(new FileSpectatorSharingStore(file));
+    instance = await livePlatform(new FileSpectatorSharingStore(file, "01".repeat(32)));
     try {
       const a = await instance.connect("saved-user");
       const b = await instance.connect("another-user");
@@ -300,7 +300,7 @@ test("authenticated spectator sharing survives server restart and revocation rem
       await expect.poll(() => watcher.latest()?.game?.sharedHands).toBeUndefined();
     } finally { await instance.close(); }
 
-    instance = await livePlatform(new FileSpectatorSharingStore(file));
+    instance = await livePlatform(new FileSpectatorSharingStore(file, "01".repeat(32)));
     try {
       const a = await instance.connect("saved-user");
       expect((await a.client.createRoom({roomId,roomName:"Revoked"})).spectatorSharing).toBe(false);
@@ -308,10 +308,38 @@ test("authenticated spectator sharing survives server restart and revocation rem
       expect((await unrelated.client.joinRoom(roomId,"SPECTATE")).spectatorSharing).toBe(false);
     } finally { await instance.close(); }
   } finally {
-    try { unlinkSync(file); } catch { /* No file if setup failed. */ }
+    try { unlinkSync(file + ".enc"); } catch { /* No file if setup failed. */ }
     rmdirSync(dir);
   }
 }, 20_000);
+
+test("authenticated lobby reset deletes only its saved opt-in and persists it across restart", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "game-hub-reset-"));
+  const file = join(dir, "sharing.json");
+  const key = "01".repeat(32);
+  const store = new FileSpectatorSharingStore(file, key);
+  const ownerId = "synthetic-owner";
+  const otherId = "synthetic-other";
+  store.save(new Set([ownerId, otherId]));
+  try {
+    const instance = await livePlatform(store);
+    try {
+      const owner = await instance.connect(ownerId);
+      expect((await owner.client.sync()).room).toBeNull();
+      expect(await owner.client.resetSpectatorSharing()).toEqual({ reset: true });
+      expect((await owner.client.createRoom({roomId:"owner",roomName:"Owner table"})).spectatorSharing).toBe(false);
+      const other = await instance.connect(otherId);
+      expect((await other.client.createRoom({roomId:"other",roomName:"Other table"})).spectatorSharing).toBe(true);
+    } finally { await instance.close(); }
+    expect([...new FileSpectatorSharingStore(file, key).load()]).toEqual([otherId]);
+    const disk = readFileSync(file + ".enc", "utf8");
+    expect(disk).not.toContain(ownerId);
+    expect(disk).not.toContain(otherId);
+  } finally {
+    try { unlinkSync(file + ".enc"); } catch { /* No file if setup failed. */ }
+    rmdirSync(dir);
+  }
+});
 
 test("sharing update fails rather than falsely acknowledging a failed save", async () => {
   const { connect, close } = await livePlatform({

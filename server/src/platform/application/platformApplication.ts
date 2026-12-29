@@ -114,6 +114,17 @@ export class PlatformApplication<View = unknown> {
     if (typeof enabled !== "boolean" || room.isDisconnected(userId)) {
       throw new PlatformApplicationError("INVALID_OPERATION", "Cannot update sharing preference");
     }
+    this.updateSpectatorSharing(userId, enabled);
+    return toRoomSnapshot(room, userId, this.sharingUsers);
+  }
+
+  // Reset is available even outside a room. The socket adapter supplies the authenticated account.
+  resetSpectatorSharing({ userId }: { userId: string }): { reset: true } {
+    this.updateSpectatorSharing(userId, false);
+    return { reset: true };
+  }
+
+  private updateSpectatorSharing(userId: string, enabled: boolean): void {
     if (this.sharingUsers.has(userId) !== enabled) {
       const next = new Set(this.sharingUsers);
       if (enabled) next.add(userId);
@@ -130,7 +141,6 @@ export class PlatformApplication<View = unknown> {
       if (!this.findMemberRoom(lobby, userId)) continue;
       for (const listener of this.listeners) listener(id);
     }
-    return toRoomSnapshot(room, userId, this.sharingUsers);
   }
 
   presenceChanged(

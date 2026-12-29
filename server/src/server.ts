@@ -26,7 +26,10 @@ const app = createHttpApp(CLIENT_ID, CLIENT_SECRET, v2Sessions, clientDist);
 const server = http.createServer(app);
 const io     = new Server(server, { cors: { origin: '*' } });
 const dispose = attachV2Platform(io, v2Sessions, {
-  sharingStore: new FileSpectatorSharingStore(resolve(process.env.SPECTATOR_SHARING_PATH ?? '.local-data/spectator-sharing.json')),
+  sharingStore: new FileSpectatorSharingStore(
+    resolve(process.env.SPECTATOR_SHARING_PATH ?? '.local-data/spectator-sharing.json'),
+    process.env.SPECTATOR_SHARING_KEY,
+  ),
 });
 server.on('close', dispose);
 
