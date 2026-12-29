@@ -3,6 +3,7 @@ import { useMessages } from './shared/i18n/locale';
 import { zhHK } from './shared/i18n/messages';
 import { useDiscord, type DiscordAuthState } from './shared/hooks/useDiscord';
 import { V2PlatformPage } from './platform/V2PlatformPage';
+import { LegalLinks } from './shared/LegalLinks';
 import styles from './shared/styles/App.module.css';
 
 export default function App() {
@@ -23,6 +24,7 @@ function Activity({ discord }: { discord: DiscordAuthState }) {
       <div className={styles.centred}>
         <div className={styles.suits}>♠ ♥ ♦ ♣</div>
         <p className={styles.loadingText}>{t.connectingDiscord} <span lang="zh-HK">{zhHK.connectingDiscord}</span></p>
+        <LegalLinks />
       </div>
     );
   }
@@ -34,6 +36,7 @@ function Activity({ discord }: { discord: DiscordAuthState }) {
         <p className={styles.errorTitle}>{t.connectFailed}</p>
         <p className={styles.errorMessage}>{t[discord.reason]}</p>
         <LanguageSelect className={styles.language} />
+        <LegalLinks />
       </div>
     );
   }
@@ -41,7 +44,8 @@ function Activity({ discord }: { discord: DiscordAuthState }) {
   return (
     <div className={styles.activityShell}>
       <div className={styles.workspaceContent}>
-        <V2PlatformPage userId={discord.userId} displayName={discord.displayName} sdk={discord.sdk} />
+        <V2PlatformPage userId={discord.userId} displayName={discord.displayName} sdk={discord.sdk}
+          openExternalLink={discord.sdk.commands.openExternalLink} />
       </div>
     </div>
   );

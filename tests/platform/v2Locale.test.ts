@@ -56,6 +56,8 @@ test("the same lobby renders translated controls and leaves an edited room name 
       onJoin: vi.fn(), onSpectate: vi.fn(),
     })));
   expect(render(en)).toContain("No Rooms yet");
+  expect(render(en)).toContain("https://ang146.github.io/discord-game-hub/privacy/");
+  expect(render(en)).toContain("https://ang146.github.io/discord-game-hub/terms/");
   const hk = render(zhHK);
   expect(hk).toContain("暫時未有房間");
   expect(hk).toContain("房間列表");

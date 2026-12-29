@@ -20,12 +20,15 @@ import { zhHK } from "../shared/i18n/messages";
 import type { V2GameDefinitionSnapshot } from "./types";
 import { useMessages } from "../shared/i18n/locale";
 import { LanguageSelect } from "../shared/i18n/Language";
+import { LegalLinks } from "../shared/LegalLinks";
+import type { OpenExternalLink } from "../shared/policyLinks";
 import styles from "./V2Platform.module.css";
 
 type Props = Readonly<{
   games?: readonly V2GameDefinitionSnapshot[];
   onChangeGame?: (id:string)=>Promise<void>;
   sdk?: OrientationClient & VoiceSource;
+  openExternalLink?: OpenExternalLink;
   userId: string;
   isBusy: boolean;
   onLeave: () => Promise<void>;
@@ -62,6 +65,7 @@ function RoomContent({
   mahjongClient,
   games, onChangeGame,
   sdk,
+  openExternalLink,
   room,
   userId,
   isBusy,
@@ -192,6 +196,7 @@ function RoomContent({
               </label>
               {room.game && spectators}
               <AudioControls />
+              <LegalLinks openExternalLink={openExternalLink} />
               {mahjong && <section><h4>{hk?"遊戲專屬設定":"Game-specific preferences"}: {t.mahjong}</h4>
                 <RadioGroup title={t.autoDraw} value={autoDraw} options={[[true,hk?"自動":"Automatic"],[false,hk?"手動":"Manual"]]} onChange={auto=>{
                   setAutoDraw(auto); try {localStorage.setItem(drawKey,auto?"auto":"manual");} catch { /* Session only. */ }
