@@ -447,7 +447,7 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     };
     const room = await alice.createRoom({ roomId, roomName: "21", gameId: "blackjack" });
     expect(room.seats).toHaveLength(6);
-    expect(room.members[0].permanentScore).toBe("900");
+    expect(room.members[0].permanentScore).toBe("9");
     await alice.setReady(roomId, true);
     const first = await waitFor("betting", 1);
     const { runtimeId, roundId } = first;
@@ -469,7 +469,7 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     expect(wager.bettingDeadline).toBeGreaterThanOrEqual(before + 8000);
     expect(wager.bettingDeadline).toBeLessThanOrEqual(wager.serverTime + 8000);
     expect(wager.bets).toEqual([{ seat: 0, userId: "alice", amount: 100, canUndo: true }]);
-    expect((await alice.getScore()).score).toBe("900");
+    expect((await alice.getScore()).score).toBe("9");
     const play = await waitFor("playerTurns", 1);
     expect(updates.find(view => view.phase === "dealing")?.serverTime).toBeGreaterThanOrEqual(wager.bettingDeadline!);
     expect(play.players.map(p => p.userId)).toEqual(["alice"]);
@@ -490,7 +490,7 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     await expect(alice.blackjack({ ...stand, turnId: stand.turnId + 1 })).rejects.toMatchObject({ code: "INVALID_OPERATION" });
     await alice.blackjack(stand);
     expect((await waitFor("settlement", 1)).sessionScores).toEqual({ alice: "100", bob: "0" });
-    expect((await alice.getScore()).score).toBe("1000");
+    expect((await alice.getScore()).score).toBe("10");
     const second = await waitFor("betting", 2);
     expect(second.roundId).toBe(runtimeId + ":2");
     await alice.leaveRoom(roomId);
@@ -507,10 +507,10 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
       sessionScores: { alice: "-100", bob: "0" },
       settlement: { entries: [{ userId: "alice", netPoints: "-200", hands: [{ outcome: "bust" }] }] },
     });
-    expect((await alice.getScore()).score).toBe("800");
+    expect((await alice.getScore()).score).toBe("8");
     await live.close();
     live = await livePlatform(undefined, new FileScoreStore(path, key));
-    expect(await (await live.connect("alice")).client.getScore()).toEqual({ score: "800", canReset: true, scorePublic: true });
+    expect(await (await live.connect("alice")).client.getScore()).toEqual({ score: "8", canReset: true, scorePublic: true });
     expect((await (await live.connect("bob")).client.getScore()).score).toBe("0");
   } finally {
     await live.close();

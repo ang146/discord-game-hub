@@ -15,6 +15,7 @@ import {
   type BlackjackSettlementHand,
   type BlackjackPublicHand,
 } from "../../../../shared/games/blackjack/types";
+import { formatAccountScore } from "../../../../shared/platform/scoreUnits";
 import styles from "./BlackjackTable.module.css";
 
 export type BlackjackTableSnapshot = BlackjackGameSnapshot;
@@ -62,7 +63,12 @@ function format(value: string | number) {
 }
 
 function signed(value: string) {
-  return (BigInt(value) > 0n ? "+" : "") + format(value);
+  // Bets and settlement units stay in chips. Net/session display uses the
+  // same shared point conversion as the lobby, with no floating-point loss.
+  const units=BigInt(value);
+  const [whole,fraction]=formatAccountScore(units).split(".");
+  const grouped=whole.replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  return (units>0n?"+":"")+grouped+(fraction?"."+fraction:"");
 }
 
 // A new server sample already accounts for elapsed time since the last snapshot.
