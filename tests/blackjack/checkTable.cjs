@@ -1,12 +1,15 @@
 // Run from the repository root with node tests/blackjack/checkTable.cjs.
+// Add --activity to exercise V2PlatformPage with the offline socket.
 // Set CHROME_BIN to use a different local Chrome installation.
 const fs = require("fs"),
   path = require("path"),
   cp = require("child_process");
+const activity = process.argv.includes("--activity");
 const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "blackjack-table-"));
 console.log("Offline fixture and screenshots", dir);
 require("esbuild").buildSync({
-  entryPoints: ["tests/blackjack/table.browser.tsx"],
+  entryPoints: [activity ? "tests/blackjack/activity.browser.tsx" : "tests/blackjack/table.browser.tsx"],
+  alias: activity ? { "socket.io-client": "./tests/blackjack/activity.browser.tsx" } : {},
   bundle: true,
   loader: { ".png": "dataurl" },
   jsx: "automatic",
@@ -21,6 +24,7 @@ fs.writeFileSync(
     "</style><link rel=stylesheet href=ui.css><div id=root></div><script src=ui.js></script>",
 );
 for (const [w, h, stage] of [
+  ...(activity ? [[500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
   [640, 320, "betting"],
   [844, 390, "split"],
   [500, 500, "betting"],
@@ -35,6 +39,7 @@ for (const [w, h, stage] of [
     [
       "--headless=new",
       "--mute-audio",
+      ...(activity ? ["--virtual-time-budget=1500"] : []),
       "--disable-background-networking",
       "--disable-sync",
       "--disable-extensions",
@@ -57,5 +62,5 @@ for (const [w, h, stage] of [
     r.stdout?.match(/<body[^>]*>/)?.[0],
     r.error || (r.status ? r.stderr?.slice(-300) : ""),
   );
-  if (r.status !== 0 || !fs.existsSync(dest) || !r.stdout?.includes('data-check="passed"')) process.exitCode = 1;
+  if (r.status !== 0 || !fs.existsSync(dest) || !r.stdout?.includes('data-check="passed"')) { process.exitCode = 1; break; }
 }

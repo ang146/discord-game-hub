@@ -75,7 +75,8 @@ export const blackjackDealerStepMs = 650;
 export const blackjackSettlementMs = 3_000;
 
 type BlackjackRequestTarget = { roomId: string; runtimeId: string; roundId: string };
-export type BlackjackRequest = BlackjackRequestTarget & (
+export type BlackjackRequest = BlackjackRequestTarget & BlackjackCommand;
+export type BlackjackCommand = (
   | { kind: "bet"; action: BlackjackBetAction }
   | { kind: "act"; turnId: number; action: BlackjackAction }
 );

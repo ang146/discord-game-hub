@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Card } from "../../shared/components/Card";
 import { useMessages } from "../../shared/i18n/locale";
 import { zhHK } from "../../shared/i18n/messages";
+import { WaitingTotalScore } from "../../platform/WaitingTotalScore";
 import { V2Avatar } from "../../platform/V2Avatar";
 import type { V2RoomSnapshot } from "../../platform/types";
 import {
@@ -10,27 +11,20 @@ import {
   decisionTimeMs,
   type BlackjackAction,
   type BlackjackBetAction,
-  type BlackjackSnapshot,
+  type BlackjackGameSnapshot,
+  type BlackjackSettlementHand,
   type BlackjackPublicHand,
 } from "../../../../shared/games/blackjack/types";
 import styles from "./BlackjackTable.module.css";
 
-export type BlackjackTableSnapshot = BlackjackSnapshot & {
-  gameId: "blackjack";
-  runtimeId: string;
-  serverTime: number;
-  nextAt: number | null;
-  canChangeSeats: boolean;
-  canBet: boolean;
-  settlementPending: boolean;
-  mySeat: number | null;
-};
+export type BlackjackTableSnapshot = BlackjackGameSnapshot;
 
 type Props = {
   room: V2RoomSnapshot<unknown>;
   game?: BlackjackTableSnapshot;
   userId: string;
   busy: boolean;
+  addingChips?: boolean;
   onTakeSeat: (seat: number) => Promise<void>;
   onSpectate: () => Promise<void>;
   onReady: (ready: boolean) => Promise<void>;
@@ -100,12 +94,12 @@ function useSecondsLeft(deadline: number | null, serverTime?: number) {
 function Hand({
   hand,
   current,
-  outcome,
+  result,
   hk,
 }: {
   hand: BlackjackPublicHand;
   current: boolean;
-  outcome?: keyof typeof outcomes;
+  result?: BlackjackSettlementHand;
   hk: boolean;
 }) {
   return (
@@ -122,7 +116,7 @@ function Hand({
           {hand.value.total}
           {hand.value.soft && hand.value.total !== 21 && " / " + (hand.value.total - 10)}
           <span title={hk ? "注碼" : "Bet"}>◆ {format(hand.bet)}</span>
-          {outcome && <span>{outcomes[outcome][hk ? 0 : 1]}</span>}
+          {result && <span>{outcomes[result.outcome][hk ? 0 : 1]} {signed(result.netPoints)}</span>}
         </div>
       )}
     </div>
@@ -135,6 +129,7 @@ export function BlackjackTable({
   game,
   userId,
   busy,
+  addingChips = false,
   onTakeSeat,
   onSpectate,
   onReady,
@@ -161,7 +156,9 @@ export function BlackjackTable({
   const mine = seated && game?.mySeat === me.seatNumber - 1;
   const myBet = game?.bets.find((wager) => wager.userId === userId && wager.seat === game.mySeat);
   const amount = myBet?.amount ?? 0;
-  const canBet = betting && game.canBet && mine && !busy && seconds !== 0;
+  const bettingOpen = betting && game.canBet && mine && seconds !== 0;
+  const canBet = bettingOpen && !busy;
+  const canAdd = bettingOpen && (!busy || addingChips);
   const turn = mine && offer?.userId === userId && offer.seat === game.mySeat ? offer : null;
   const heading =
     !game && !waiting
@@ -244,7 +241,13 @@ export function BlackjackTable({
           const result = game?.settlement?.entries.find((candidate) => candidate.seat === index);
           const self = member?.userId === userId;
           const active = offer?.seat === index;
-          const points = result?.netPoints;
+          const points = result?.hands.length ? undefined : result?.netPoints;
+          const participant = player?.userId ?? member?.userId;
+          const session = game && participant && (
+            <small className={styles.session} aria-label={hk ? "本局積分" : "Session score"}>
+              {signed(game.sessionScores[participant] ?? "0")}
+            </small>
+          );
           const showBet = !!game && !!member && !player?.hands.length;
           return (
             <div
@@ -261,7 +264,7 @@ export function BlackjackTable({
                     type="button"
                     className={styles.betRing}
                     aria-label={hk ? "落注 " + chip + "分" : "Place bet " + chip}
-                    disabled={!canBet || amount + chip > maximumBet}
+                    disabled={!canAdd || amount + chip > maximumBet}
                     onClick={() => void onBet({ kind: "add", amount: chip })}
                   >
                     <span>{wager?.amount ? format(wager.amount) : "+"}</span>
@@ -281,7 +284,7 @@ export function BlackjackTable({
                       hand={hand}
                       hk={hk}
                       current={active && offer?.handIndex === i}
-                      outcome={result?.hands.find((entry) => entry.handIndex === i)?.outcome}
+                      result={result?.hands.find((entry) => entry.handIndex === i)}
                     />
                   ))}
                 </div>
@@ -307,10 +310,13 @@ export function BlackjackTable({
                       {member.disconnected ? t.reconnecting : member.ready ? t.readyStatus : t.notReady}
                     </small>
                   )}
+                  {waiting && <WaitingTotalScore score={member.permanentScore} />}
+                  {session}
                   {game && member.disconnected && <small>{t.reconnecting}</small>}
                 </div>
               ) : player ? (
                 <div className={styles.badge}>
+                  {session}
                   <small>{hk ? "已離座" : "Left seat"}</small>
                 </div>
               ) : (
@@ -387,7 +393,7 @@ export function BlackjackTable({
                       className={styles.chip}
                       data-value={value}
                       aria-pressed={chip === value}
-                      disabled={!canBet}
+                      disabled={!canAdd}
                       onClick={() => setChip(value)}
                     >
                       {format(value)}

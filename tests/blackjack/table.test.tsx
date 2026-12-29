@@ -7,11 +7,11 @@ import { en, zhHK } from "../../client/src/shared/i18n/messages";
 import { betting, playing, room } from "./tableFixture";
 
 const noop = async () => {};
-function render(game?: BlackjackTableSnapshot, userId = "2", t = en) {
+function render(game?: BlackjackTableSnapshot, userId = "2", t = en, snapshot = room) {
   return renderToStaticMarkup(
     <LocaleContext.Provider value={{ t, preference: "auto", change: noop }}>
       <BlackjackTable
-        room={room}
+        room={snapshot}
         game={game}
         userId={userId}
         busy={false}
@@ -81,4 +81,34 @@ test("settlement preserves signed points and reveals dealer", () => {
   expect(html).toContain("+600");
   expect(html).toContain("Saving score");
   expect(html).not.toContain("Hole card");
+});
+test("waiting respects omitted totals and play uses only exact session scores by identity", () => {
+  const snapshot = {
+    ...room,
+    members: room.members.map(m => m.userId === "2" ? { ...m, permanentScore: "987654321" } : m),
+  };
+  const waiting = render(undefined, "2", en, snapshot);
+  expect(waiting.match(/Total score/g)).toHaveLength(1);
+  expect(waiting).toContain("987654321");
+  const game = { ...betting(), sessionScores: { "2": "9007199254740993", "0": "-1100" } };
+  const html = render(game, "2", en, { ...snapshot, status: "IN_PLAY" });
+  expect(html).not.toContain("987654321");
+  expect(html).not.toContain("Total score");
+  expect(html).toContain("+9,007,199,254,740,993");
+  expect(html).toContain("-1,100");
+  expect(html.match(/Session score/g)).toHaveLength(6);
+});
+
+test("split results show both hand deltas even when the net is zero", () => {
+  const html = render({
+    ...playing(true), phase: "settlement", activeTurn: null,
+    settlement: { roundId: "round", entries: [
+      { seat: 2, userId: "2", netPoints: "0", hands: [
+        { handIndex: 0, outcome: "loss", bet: 600, netPoints: "-600" },
+        { handIndex: 1, outcome: "win", bet: 600, netPoints: "600" },
+      ] },
+    ] },
+  });
+  expect(html).toContain("Loss -600");
+  expect(html).toContain("Win +600");
 });

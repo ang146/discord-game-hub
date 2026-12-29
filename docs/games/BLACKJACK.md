@@ -30,4 +30,10 @@ The authenticated Activity server registers Blackjack alongside Big Two and Mahj
 
 The live table uses `sessionScores`, a map of user IDs to signed decimal strings. It starts at zero per runtime and adds each settled net once after the shared score commit. A departing bettor remains visible through their hand. Rejoining the same runtime restores the user's total even at another seat. Waiting and Lobby use permanent account points.
 
-Waiting and active table UI integration and native Discord DEV acceptance remain separate. One player controlling several seats is deferred to the future backlog.
+## Activity table
+
+The host can switch games from the waiting table header. Ready and Spectate are below the felt. Settings includes the spectator list and shared score visibility preference. A waiting badge shows a permanent total only when the server includes it for this viewer. Active badges show cumulative session points and each settled hand shows its own signed change.
+
+The same table stays mounted through countdown, betting, play and settlement. Select a chip and tap your betting circle once per chip. The Activity sends taps in order, one at a time, and discards pending taps when betting closes or the seat, round or connection changes. Server snapshots take precedence over late acknowledgements. Use a vacant seat on the felt to request that exact position.
+
+Run `node tests/blackjack/checkTable.cjs --activity` for the muted offline Activity flow. Native Discord DEV acceptance remains pending. One player controlling several seats is deferred to the future backlog.

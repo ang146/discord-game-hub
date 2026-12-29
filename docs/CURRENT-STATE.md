@@ -6,6 +6,10 @@ Date 2026-12-29 (HKT). Big Two and Hong Kong Mahjong accepted and merged into lo
 
 Local development, 2026-12-29 (HKT): Mahjong opponent action bubbles and latest-discard heartbeat, plus direct vacant-seat selection in the shared waiting room, passed 549 tests, typecheck, lint and production build. Muted deterministic desktop/square/mobile layout and reduced-motion checks passed for the visual features; the seat-move UI and authenticated Socket.IO race/countdown tests passed. Native Discord acceptance of these three changes is pending; nothing is published or deployed. Spoken card/tile callouts are deferred.
 
+## Local Blackjack milestone
+
+On `feat/blackjack-activity-integration` from `blackjack-dev` at `df31ced`, the Activity now uses the [six-seat Blackjack table](games/BLACKJACK.md) from waiting through settlement. All 616 tests, typecheck, lint and build passed locally. Muted offline checks exercised the actual platform page at 500×500, 640×320, 844×390 and 1280×720. Native Discord acceptance is pending. The feature remains local and unmerged.
+
 ## Local account score feature
 
 The cross-game virtual account score has encrypted persistence in the existing volume with exact signed bigint arithmetic. Existing per-room scores remain unchanged; Big Two and Mahjong submit their approved persistent multipliers. Lobby and waiting rooms show the permanent total; the independent encrypted score visibility preference defaults public for same-waiting-room members only. The player always sees their own total, and active games expose no permanent totals. Lobby Settings retains the red two-step reset guarded against any room membership or unresolved round. This local feature still requires native Activity acceptance; it is not published or deployed.
