@@ -13,10 +13,10 @@ export function MahjongSettings({ config, save, disabled, cancel }: {
   const scoring = config.scoring as Config | undefined, payment = config.payment as Config | undefined;
   const [circles,setCircles] = useState(Number(config.circles ?? 1));
   const [minimum,setMinimum] = useState(Number(scoring?.minimum ?? 0));
-  const [cap,setCap] = useState<number|string>(typeof scoring?.cap === "number" ? scoring.cap : scoring?.cap === "unlimited" ? "unlimited" : 8);
+  const [cap,setCap] = useState<number|string>(typeof scoring?.cap === "number" ? scoring.cap : scoring?.cap === "unlimited" ? "unlimited" : 13);
   const [flowers,setFlowers] = useState(config.flowers !== false);
   const [ladder,setLadder] = useState(payment?.ladder === "full" ? "full" : "half");
-  const [discard,setDiscard] = useState(payment?.discard === "full" ? "full" : "half");
+  const [discard,setDiscard] = useState(payment?.discard === "half" ? "half" : "full");
   const [pending,setPending] = useState(false), [error,setError] = useState(false);
   const locked = pending || disabled;
   return <form onSubmit={async event=>{

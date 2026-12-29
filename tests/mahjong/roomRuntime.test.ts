@@ -307,7 +307,7 @@ test("house room defaults are authoritative, no setup required, host-only switch
   app.createRoom({...host,roomName:"Defaults",gameId:"mahjong"});
   app.joinRoom(second);
   const config = app.getRoom(host).preGameConfiguration;
-  expect(config).toMatchObject({circles:1,flowers:{sevenBypassesMinimum:true},scoring:{minimum:0,cap:8,profile:"house",pairs:"distinctPairs",smallWinds:"ordinary6",fourConcealed:true,fullFlowerSet:2},payment:{ladder:"half",discard:"half"},passedWin:"sameTile"});
+  expect(config).toMatchObject({circles:1,flowers:{sevenBypassesMinimum:true},scoring:{minimum:0,cap:13,profile:"house",pairs:"distinctPairs",smallWinds:"ordinary6",fourConcealed:true,fullFlowerSet:2},payment:{ladder:"half",discard:"full"},passedWin:"sameTile"});
   expect(config).not.toHaveProperty("initialDealer");
   expect(app.sync(host).games.map(game=>game.gameId)).toEqual(["mahjong","other"]);
   expect(()=>app.updatePreGameConfig({...host,configuration:{...config,initialDealer:0}})).toThrow();
