@@ -25,3 +25,6 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 ## Future Games Post-Launch
 - **Card & Table Games**: Poker, Blackjack, Baccarat, UNO, 13-card, Dou Dizhu, Flying Chess, Property Trading, Billiards, Air Hockey, Chinese Chess, Liar Dice, Three Kingdoms Kill, Betrayal at House on the Hill, Nemesis and other tabletop ideas.
 - **Implementation Notes**: For Poker/Blackjack, consider short automatic intermissions and between-hand seat changes. Keep game-specific pre-game settings snapshotted at runtime creation. No speculative generic abstractions will be introduced.
+
+## Blackjack after v1
+- Allow a single player to occupy and independently play multiple seats; v1 remains one seat per user.

@@ -1,0 +1,398 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { RANKS, SUITS } from "../../../../../shared/games/big-two/types";
+import {
+  blackjackSeats, betDenominations, maximumBet, bettingTimeMs, decisionTimeMs,
+  type BlackjackCard, type BlackjackSeat, type BlackjackAction, type BlackjackBetAction,
+  type BlackjackPhase, type BlackjackHandValue, type BlackjackHandStatus, type BlackjackTurn,
+  type BlackjackSnapshot, type BlackjackSettlement, type BlackjackSettlementEntry, type BlackjackOutcome,
+} from "../../../../../shared/games/blackjack/types";
+
+type Hand = {
+  cards: BlackjackCard[];
+  bet: number;
+  status: BlackjackHandStatus;
+  split: boolean;
+  splitAces: boolean;
+};
+type Player = {
+  seat: BlackjackSeat;
+  userId: string;
+  departed: boolean;
+  hands: Hand[];
+};
+type Wager = {
+  seat: BlackjackSeat;
+  userId: string;
+  amount: number;
+  history: number[];
+};
+
+export type BlackjackEngineOptions = {
+  now?: () => number;
+  // Server-only deterministic test dependency; cards are drawn in array order.
+  shoeFactory?: () => BlackjackCard[];
+  gameId?: string;
+};
+
+const copyCard = (card: BlackjackCard): BlackjackCard => ({ ...card });
+const isSeat = (seat: number): seat is BlackjackSeat => blackjackSeats.some(candidate => candidate === seat);
+const isFinished = (hand: Hand) => hand.status === "stood" || hand.status === "bust" || hand.status === "blackjack";
+
+export function cardValue(card: BlackjackCard): number {
+  if (card.rank === "A") return 1;
+  if (card.rank === "J" || card.rank === "Q" || card.rank === "K") return 10;
+  return Number(card.rank);
+}
+
+export function handValue(cards: readonly BlackjackCard[]): BlackjackHandValue {
+  let total = cards.reduce((sum, card) => sum + cardValue(card), 0);
+  const soft = cards.some(card => card.rank === "A") && total + 10 <= 21;
+  if (soft) total += 10;
+  return { total, soft, bust: total > 21 };
+}
+
+export function isNatural(cards: readonly BlackjackCard[]): boolean {
+  return cards.length === 2 && handValue(cards).total === 21;
+}
+
+/** Six ordinary decks. The cryptographic shuffle never comes from a client. */
+export function createShuffledShoe(): BlackjackCard[] {
+  const shoe: BlackjackCard[] = [];
+  for (let deck = 0; deck < 6; deck++) {
+    for (const suit of SUITS) for (const rank of RANKS) shoe.push({ suit, rank });
+  }
+  for (let i = shoe.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
+  }
+  return shoe;
+}
+
+const freshHand = (cards: BlackjackCard[], bet: number, split = false, splitAces = false): Hand =>
+  ({ cards, bet, split, splitAces, status: "pending" });
+
+/**
+ * Round rules only. The Room remains authoritative for seats and member identity.
+ * The adapter must pass the authenticated user's current seat to bet/act and
+ * notify depart before releasing a seat. Locked-in wagers survive departure.
+ */
+export class BlackjackEngine {
+  readonly gameId: string;
+  #now: () => number;
+  #shoeFactory: () => BlackjackCard[];
+  #shoe: BlackjackCard[] = [];
+  #roundNumber = 1;
+  #phase: BlackjackPhase = "betting";
+  #wagers = new Map<BlackjackSeat, Wager>();
+  #players: Player[] = [];
+  #dealer: BlackjackCard[] = [];
+  #bettingDeadline: number | null = null;
+  #turn: BlackjackTurn | null = null;
+  #turnSequence = 0;
+  #settlement: BlackjackSettlement | null = null;
+
+  constructor(options: BlackjackEngineOptions = {}) {
+    this.#now = options.now ?? Date.now;
+    this.#shoeFactory = options.shoeFactory ?? createShuffledShoe;
+    this.gameId = options.gameId ?? randomUUID();
+  }
+
+  get nextDeadline(): number | null {
+    return this.#phase === "betting" ? this.#bettingDeadline : this.#turn?.deadline ?? null;
+  }
+
+  get roundId(): string { return `${this.gameId}:${this.#roundNumber}`; }
+
+  /** Deadline checks also run on incoming actions, not only the timer callback. */
+  canChangeSeats(): boolean {
+    return this.#phase === "betting" &&
+      (this.#bettingDeadline === null || this.#now() < this.#bettingDeadline);
+  }
+
+  bet(seat: number, userId: string, action: BlackjackBetAction): boolean {
+    if (this.#phase !== "betting") return false;
+    if (!this.canChangeSeats()) { this.tick(); return false; }
+    if (!isSeat(seat) || !userId) return false;
+    const previous = this.#wagers.get(seat);
+    if (previous && previous.userId !== userId) return false;
+    if ([...this.#wagers.values()].some(wager => wager.userId === userId && wager.seat !== seat)) return false;
+    const amount = previous?.amount ?? 0;
+    const history = previous ? [...previous.history] : [];
+    let next: number;
+    switch (action.kind) {
+      case "add":
+        if (!betDenominations.some(denomination => denomination === action.amount)) return false;
+        next = amount + action.amount;
+        break;
+      case "clear":
+        next = 0;
+        break;
+      case "double":
+        if (amount === 0) return false;
+        next = amount * 2;
+        break;
+      case "undo": {
+        const value = history.pop();
+        if (value === undefined) return false;
+        next = value;
+        break;
+      }
+      default: return false;
+    }
+    if (next === amount || next > maximumBet || next < 0) return false;
+    if (action.kind !== "undo") history.push(amount);
+    this.#wagers.set(seat, { seat, userId, amount: next, history });
+    this.#updateBettingDeadline();
+    return true;
+  }
+
+  #updateBettingDeadline(): void {
+    if ([...this.#wagers.values()].some(wager => wager.amount > 0)) {
+      this.#bettingDeadline ??= this.#now() + bettingTimeMs;
+    } else this.#bettingDeadline = null;
+  }
+
+  /** Advance exactly one server deadline (bet closure or automatic Stand). */
+  tick(): boolean {
+    const now = this.#now();
+    if (this.#phase === "betting" && this.#bettingDeadline !== null && now >= this.#bettingDeadline) {
+      this.#lockBets();
+      return true;
+    }
+    if (this.#phase === "playerTurns" && this.#turn && now >= this.#turn.deadline) {
+      const { hand } = this.#currentHand();
+      hand.status = "stood";
+      this.#advanceTurn();
+      return true;
+    }
+    return false;
+  }
+
+  #lockBets(): void {
+    this.#players = [...this.#wagers.values()].filter(wager => wager.amount > 0)
+      .sort((a, b) => a.seat - b.seat)
+      .map(wager => ({
+        seat: wager.seat, userId: wager.userId, departed: false, hands: [freshHand([], wager.amount)],
+      }));
+    this.#bettingDeadline = null;
+    this.#phase = "dealing";
+  }
+
+  #draw(): BlackjackCard {
+    const card = this.#shoe.shift();
+    if (!card) throw new Error("Blackjack shoe exhausted during a locked round");
+    return card;
+  }
+
+  /** Starts the initial deal after betting closes; the adapter owns animation pacing. */
+  deal(): boolean {
+    if (this.#phase !== "dealing") return false;
+    // Reshuffle only between hands at 50% penetration. A six-deck shoe with
+    // 156 cards remaining cannot run out during a six-seat, two-hand round.
+    if (this.#shoe.length < 156) this.#shoe = this.#shoeFactory().map(copyCard);
+    for (let pass = 0; pass < 2; pass++) {
+      for (const player of this.#players) player.hands[0].cards.push(this.#draw());
+      this.#dealer.push(this.#draw());
+    }
+    for (const player of this.#players) {
+      const hand = player.hands[0];
+      if (isNatural(hand.cards)) hand.status = "blackjack";
+    }
+    // US-style hole card: immediately settle a dealer natural before permitting
+    // Double or Split. For any other dealer hand the second card stays private.
+    if (isNatural(this.#dealer)) this.#settle();
+    else this.#advanceTurn();
+    return true;
+  }
+
+  #legalActions(player: Player, hand: Hand): BlackjackAction[] {
+    const actions: BlackjackAction[] = ["hit", "stand"];
+    if (hand.cards.length === 2 && !hand.splitAces) {
+      actions.push("double");
+      if (player.hands.length === 1 && cardValue(hand.cards[0]) === cardValue(hand.cards[1])) actions.push("split");
+    }
+    return actions;
+  }
+
+  #advanceTurn(): void {
+    this.#turn = null;
+    for (const player of this.#players) {
+      for (let handIndex = 0; handIndex < player.hands.length; handIndex++) {
+        const hand = player.hands[handIndex];
+        if (isFinished(hand)) continue;
+        // A split hand is dealt its second card only when its own turn starts.
+        if (hand.cards.length === 1) hand.cards.push(this.#draw());
+        const value = handValue(hand.cards);
+        if (value.bust) { hand.status = "bust"; continue; }
+        if (player.departed || hand.splitAces || value.total === 21) { hand.status = "stood"; continue; }
+        hand.status = "playing";
+        this.#phase = "playerTurns";
+        this.#turn = {
+          seat: player.seat, userId: player.userId, handIndex,
+          turnId: ++this.#turnSequence, deadline: this.#now() + decisionTimeMs,
+          actions: this.#legalActions(player, hand),
+        };
+        return;
+      }
+    }
+    this.#phase = "dealerTurn";
+  }
+
+  #currentHand(): { player: Player; hand: Hand } {
+    if (!this.#turn) throw new Error("No active Blackjack turn");
+    const player = this.#players.find(candidate => candidate.seat === this.#turn!.seat)!;
+    return { player, hand: player.hands[this.#turn.handIndex] };
+  }
+
+  act(seat: number, userId: string, turnId: number, action: BlackjackAction): boolean {
+    if (this.#phase !== "playerTurns" || !this.#turn) return false;
+    if (this.#now() >= this.#turn.deadline) { this.tick(); return false; }
+    if (seat !== this.#turn.seat || userId !== this.#turn.userId ||
+      turnId !== this.#turn.turnId || !this.#turn.actions.includes(action)) return false;
+    const { player, hand } = this.#currentHand();
+    switch (action) {
+      case "stand":
+        hand.status = "stood";
+        break;
+      case "double":
+        hand.bet *= 2;
+        hand.cards.push(this.#draw());
+        hand.status = handValue(hand.cards).bust ? "bust" : "stood";
+        break;
+      case "hit": {
+        hand.cards.push(this.#draw());
+        const value = handValue(hand.cards);
+        if (value.bust) hand.status = "bust";
+        else if (value.total === 21) hand.status = "stood";
+        break;
+      }
+      case "split": {
+        const aces = hand.cards[0].rank === "A";
+        player.hands = [
+          freshHand([hand.cards[0]], hand.bet, true, aces),
+          freshHand([hand.cards[1]], hand.bet, true, aces),
+        ];
+        break;
+      }
+    }
+    this.#advanceTurn();
+    return true;
+  }
+
+  /** Dealer's hole card is now public. Draw one card or settle with S17. */
+  stepDealer(): boolean {
+    if (this.#phase !== "dealerTurn") return false;
+    const competitive = this.#players.some(player =>
+      player.hands.some(hand => hand.status !== "bust" && hand.status !== "blackjack"));
+    if (competitive && handValue(this.#dealer).total < 17) {
+      this.#dealer.push(this.#draw());
+      // Leave the final draw visible for the adapter before settlement.
+      return true;
+    }
+    this.#settle();
+    return true;
+  }
+
+  #settle(): void {
+    this.#turn = null;
+    const dealer = handValue(this.#dealer);
+    const dealerNatural = isNatural(this.#dealer);
+    const entries: BlackjackSettlementEntry[] = this.#players.map(player => {
+      let total = 0n;
+      const hands = player.hands.map((hand, handIndex) => {
+        const playerValue = handValue(hand.cards);
+        const bet = BigInt(hand.bet);
+        let net: bigint;
+        let outcome: BlackjackOutcome;
+        if (hand.status === "bust") { outcome = "bust"; net = -bet; }
+        else if (hand.status === "blackjack") {
+          outcome = dealerNatural ? "push" : "blackjack";
+          net = dealerNatural ? 0n : bet * 3n / 2n;
+        } else if (dealerNatural) { outcome = "loss"; net = -bet; }
+        else if (dealer.bust || playerValue.total > dealer.total) { outcome = "win"; net = bet; }
+        else if (playerValue.total === dealer.total) { outcome = "push"; net = 0n; }
+        else { outcome = "loss"; net = -bet; }
+        total += net;
+        // On dealer natural, a non-natural player's decision was never offered.
+        if (!isFinished(hand)) hand.status = "stood";
+        return { handIndex, outcome, bet: hand.bet, netPoints: net.toString() };
+      });
+      return { seat: player.seat, userId: player.userId, netPoints: total.toString(), hands };
+    });
+    this.#settlement = { roundId: this.roundId, entries };
+    this.#phase = "settlement";
+  }
+
+  /**
+   * Explicit seat release / presence loss. A pre-lock wager is cancelled;
+   * after lock the original user remains liable and all their hands Stand.
+   * If no betting participant remains, finish the locked round immediately
+   * so a Room may safely dispose its runtime without losing results.
+   */
+  depart(seat: number, userId: string): boolean {
+    if (!isSeat(seat)) return false;
+    if (this.#phase === "betting" && !this.canChangeSeats()) this.tick();
+    if (this.#phase === "betting") {
+      if (this.#wagers.get(seat)?.userId !== userId) return false;
+      this.#wagers.delete(seat);
+      this.#updateBettingDeadline();
+      return true;
+    }
+    if (this.#phase === "settlement") return false;
+    const player = this.#players.find(candidate => candidate.seat === seat && candidate.userId === userId);
+    if (!player || player.departed) return false;
+    player.departed = true;
+    if (this.#turn?.seat === seat) {
+      const { hand } = this.#currentHand();
+      hand.status = "stood";
+      this.#advanceTurn();
+    }
+    if (this.#players.every(candidate => candidate.departed)) {
+      if (this.#phase === "dealing") this.deal();
+      // All players Stand automatically, including the undealt second split hand.
+      while (this.#phase === "dealerTurn") this.stepDealer();
+    }
+    return true;
+  }
+
+  /** Caller must consume the immutable settlement before opening another round. */
+  nextRound(): boolean {
+    if (this.#phase !== "settlement") return false;
+    this.#roundNumber++;
+    this.#phase = "betting";
+    this.#wagers.clear();
+    this.#players = [];
+    this.#dealer = [];
+    this.#settlement = null;
+    return true;
+  }
+
+  snapshot(): BlackjackSnapshot {
+    const revealed = this.#phase === "dealerTurn" || this.#phase === "settlement";
+    // The hidden card and shoe never enter the public projection.
+    const visible = revealed ? this.#dealer : this.#dealer.slice(0, 1);
+    return {
+      gameId: this.gameId, roundId: this.roundId, roundNumber: this.#roundNumber, phase: this.#phase,
+      bettingDeadline: this.#bettingDeadline,
+      bets: [...this.#wagers.values()].sort((a, b) => a.seat - b.seat).map(wager =>
+        ({ seat: wager.seat, userId: wager.userId, amount: wager.amount,
+          canUndo: this.#phase === "betting" && wager.history.length > 0 })),
+      players: this.#players.map(player => ({
+        seat: player.seat, userId: player.userId, departed: player.departed,
+        hands: player.hands.map(hand => ({
+          cards: hand.cards.map(copyCard), bet: hand.bet, status: hand.status,
+          split: hand.split, value: handValue(hand.cards),
+        })),
+      })),
+      dealer: {
+        cards: visible.map(copyCard), hiddenCards: this.#dealer.length - visible.length,
+        value: revealed ? handValue(this.#dealer) : null,
+      },
+      activeTurn: this.#turn ? { ...this.#turn, actions: [...this.#turn.actions] } : null,
+      settlement: this.#settlement ? {
+        roundId: this.#settlement.roundId,
+        entries: this.#settlement.entries.map(entry => ({ ...entry, hands: entry.hands.map(hand => ({ ...hand })) })),
+      } : null,
+    };
+  }
+}
