@@ -50,6 +50,7 @@ function validRoomSettings(value: unknown): boolean {
 }
 
 const gameId = MAHJONG_GAME_ID;
+const BOT_MELD_CLAIM_EXTRA_MS = 500;
 type Settlement = NonNullable<ReturnType<MahjongMatch["settle"]>>;
 type View = ReturnType<MahjongGame["snapshot"]>;
 
@@ -164,8 +165,16 @@ class MahjongGame implements GameRuntime {
       this.persistScore();
       this.nextAt = Date.now() + this.intervalMs + (this.physicalOpening ? MAHJONG_REVEAL_HOLD_MS : 0);
     }
-    else if (this.bots && this.botSeats.some(seat => this.hand.legalActions(seat, Date.now()).length)) {
-      this.botAt = Date.now() + this.bots.delayMs;
+    else if (this.bots) {
+      const now = Date.now();
+      const offers = this.botSeats.flatMap(seat => this.hand.legalActions(seat, now));
+      if (offers.length) {
+        // Give the latest discard time to be seen before a bot claims a meld.
+        // Draws, discards, and win-only windows keep their original pacing.
+        const hasMeldClaim = offers.some(a => a.kind === "chow" || a.kind === "pung" || a.kind === "kong");
+        const extra = hasMeldClaim ? BOT_MELD_CLAIM_EXTRA_MS : 0;
+        this.botAt = Math.min(now + this.bots.delayMs + extra, (this.hand.deadline ?? Infinity) - 1);
+      }
     }
   }
 
