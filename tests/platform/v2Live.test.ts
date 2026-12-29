@@ -3,6 +3,8 @@ import { once } from "node:events";
 import { mkdtempSync, readFileSync, unlinkSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { FileScoreStore } from "../../server/src/platform/storage/fileScoreStore";
+import { ScoreService, type ScoreStore } from "../../server/src/platform/application/scoreService";
 import { FileSpectatorSharingStore } from "../../server/src/platform/storage/fileSpectatorSharingStore";
 import type { SpectatorSharingStore } from "../../server/src/platform/application/spectatorSharingStore";
 import { Server } from "socket.io";
@@ -15,11 +17,11 @@ import type { BigTwoSnapshot } from "../../shared/games/big-two/v2BigTwo";
 import { sortCards } from "../../shared/games/big-two/cardLogic";
 import { V2_EGG, V2_LOBBY_PEOPLE, V2_SOCKET_EVENTS, type EggThrow, type LobbyPerson } from "../../shared/platform/v2SocketEvents";
 
-async function livePlatform(sharingStore?: SpectatorSharingStore) {
+async function livePlatform(sharingStore?: SpectatorSharingStore, scoreStore?: ScoreStore) {
   const http = createServer();
   const server = new Server(http);
   const sessions = new V2SessionStore();
-  const dispose = attachV2Platform(server, sessions, { sharingStore });
+  const dispose = attachV2Platform(server, sessions, { sharingStore, scoreStore });
   const sockets: Socket[] = [];
   http.listen(0, "127.0.0.1");
   await once(http, "listening");
@@ -383,4 +385,36 @@ test("sharing update fails rather than falsely acknowledging a failed save", asy
     await expect(a.client.setSpectatorSharing(roomId, true)).rejects.toMatchObject({code:"INVALID_OPERATION"});
     expect((await a.client.getRoom(roomId)).spectatorSharing).toBe(false);
   } finally { await close(); }
+});
+
+test("private shared score survives serving-process restart and reset is scoped to the authenticated account", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "live-score-"));
+  const path = join(dir, "score.json.enc");
+  const key = "11".repeat(32);
+  const store = new FileScoreStore(path,key);
+  const seed = new ScoreService(store);
+  seed.begin("test-runtime",1,["alice","bob"]);
+  seed.settle("test-runtime",1,new Map([["alice",-120n],["bob",900n]]));
+  let live = await livePlatform(undefined,store);
+  try {
+    const alice = await live.connect("alice");
+    const bob = await live.connect("bob","other");
+    const tab = await live.connect("alice","other");
+    expect(await alice.client.getScore()).toEqual({score:"-120",canReset:true});
+    expect(await alice.client.createRoom({roomId:"table",roomName:"Table"})).not.toHaveProperty("score");
+    await expect(tab.client.resetScore()).rejects.toMatchObject({code:"INVALID_OPERATION"});
+    await alice.client.leaveRoom("table");
+    expect(await tab.client.resetScore()).toEqual({score:"0",canReset:true});
+    expect(await bob.client.getScore()).toEqual({score:"900",canReset:true});
+    await live.close();
+    live = await livePlatform(undefined,new FileScoreStore(path,key));
+    const after = await live.connect("alice");
+    const afterBob = await live.connect("bob");
+    expect(await after.client.getScore()).toEqual({score:"0",canReset:true});
+    expect(await afterBob.client.getScore()).toEqual({score:"900",canReset:true});
+  } finally {
+    await live.close();
+    unlinkSync(path);
+    rmdirSync(dir);
+  }
 });

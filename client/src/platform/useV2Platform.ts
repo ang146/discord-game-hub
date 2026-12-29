@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import {
   getV2ErrorCode,
   type V2ConnectionState,
+  type AccountScore,
   type V2SocketClient,
 } from "./v2SocketClient";
 import { useMessages } from "../shared/i18n/locale";
@@ -43,6 +44,8 @@ export type V2PlatformState = Readonly<{
   setReady: (ready: boolean) => Promise<void>;
   setSpectatorSharing: (enabled: boolean) => Promise<void>;
   resetSpectatorSharing: () => Promise<boolean>;
+  getScore: () => Promise<AccountScore>;
+  resetScore: () => Promise<AccountScore>;
   transferHost: (newHostUserId: string) => Promise<void>;
   changeSelectedGame: (gameId: string) => Promise<void>;
 }>;
@@ -240,6 +243,9 @@ export function useV2Platform(
     void refreshLobby();
   }, [activeClient, refreshLobby]);
 
+  const getScore = useCallback(() => activeClient.getScore(), [activeClient]);
+  const resetScore = useCallback(() => activeClient.resetScore(), [activeClient]);
+
   return {
     games,
     lobby: state.lobby,
@@ -259,6 +265,8 @@ export function useV2Platform(
     setReady,
     setSpectatorSharing: enabled => updateRoom(roomId => activeClient.setSpectatorSharing(roomId, enabled)),
     resetSpectatorSharing: async () => (await perform(() => activeClient.resetSpectatorSharing()))?.reset === true,
+    getScore,
+    resetScore,
     transferHost,
     changeSelectedGame,
   };

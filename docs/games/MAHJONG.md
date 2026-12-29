@@ -164,3 +164,6 @@ Branch each independent gameplay task from `dev`, test, commit, and merge it bac
 The gameplay turn order remains +1 (counterclockwise). The physical wall uses clockwise canonical side index (4-seat)%4. Dice select logical seat (dealer+sum-1)%4 and the break starts after counting sum two-tile stacks clockwise from that owner's right edge. The Wall's rotated front advances clockwise and replacements consume the opposite tail; both 136/144 tile sizes preserve ownership and count. The renderer shares canonical stack index geometry, reversing bottom and left DOM order only for viewer-relative orientation. The same canonical geometry locates each flight origin.
 
 When a physical table continues to another hand, the server keeps the settled hand through a 650 ms collection phase. Clients fade and shrink the previous tiles using the shared deadline. The next wall and dice appear only after collection finishes. Reduced-motion mode hides the previous tiles at collection start.
+
+## Shared account score
+Each completed hand's actual server settlement delta is multiplied by 100 and applied to each human participant's persistent shared virtual account score. Existing room totals and rankings, fan, ladder and payment rules stay unchanged. Bots have no persistent score. The existing fixed-roster cancellation of unfinished hands is unchanged.

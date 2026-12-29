@@ -10,6 +10,9 @@ import { deal } from "../rules/deal";
 import type { GameDefinition, GameRuntime } from "../../../platform/domain";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
 
+import type { ScoreRounds } from "../../../platform/application/scoreService";
+import { bigTwoPermanentDeltas } from "../rules/permanentScore";
+
 import { botSeatName } from "../../../../../shared/platform/botSeatNames";
 
 export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
@@ -19,7 +22,8 @@ export const BIG_TWO_GAME_DEFINITION: GameDefinition = Object.freeze({
   maxPlayers: 4,
 });
 
-export const bigTwoRegistration: GameRegistration<BigTwoSnapshot> = {
+export function createBigTwoRegistration(scores?: ScoreRounds): GameRegistration<BigTwoSnapshot> {
+  return {
   definition: BIG_TWO_GAME_DEFINITION,
   defaultConfiguration: { botLevel: "easy" },
   configurationError({ botsEnabled, botLevel }) {
@@ -29,9 +33,12 @@ export const bigTwoRegistration: GameRegistration<BigTwoSnapshot> = {
   },
   create(room) {
     const { botLevel } = room.preGameConfiguration;
-    return new BigTwoGame(room, { botLevel: isBotLevel(botLevel) ? botLevel : "easy" });
+    return new BigTwoGame(room, { botLevel: isBotLevel(botLevel) ? botLevel : "easy" }, scores);
   },
-};
+  };
+}
+
+export const bigTwoRegistration = createBigTwoRegistration();
 
 export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   readonly gameId = BIG_TWO_GAME_ID;
@@ -55,10 +62,14 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   private botAt: number | null = null;
   private pending?: NodeJS.Immediate;
   private suggestion?: BotMove;
+  private scoreOwners: (string | null)[] = [];
+  private scoreDeltas?: ReadonlyMap<string, bigint>;
+  private scoreRetryAt: number | null = null;
 
   constructor(
     private readonly room: GameRoom,
     readonly settings: Readonly<{ botLevel: BotLevel }>,
+    private readonly scores?: ScoreRounds,
   ) {
     this.startRound();
   }
@@ -90,7 +101,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   }
 
   get deadline(): number | null {
-    return this.winningPlay?.endsAt ?? this.nextRoundAt ?? this.botAt;
+    return this.scoreRetryAt ?? this.winningPlay?.endsAt ?? this.nextRoundAt ?? this.botAt;
   }
 
   private startRound(): void {
@@ -109,6 +120,10 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     this.lastPlayedBy = null;
     this.passes = this.turn = 0;
     this.round++;
+    this.scoreOwners = players.map(player => player.type === "human" ? player.userId : null);
+    this.scores?.begin(this.runtimeId, this.round, this.scoreOwners.filter((id): id is string => id !== null));
+    this.scoreDeltas = undefined;
+    this.scoreRetryAt = null;
     this.ready.clear();
     this.winner = null;
     this.rosterChanged = false;
@@ -137,6 +152,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
   }
 
   dispose(): void {
+    this.scores?.cancel(this.runtimeId, this.round);
     this.cancelSearch();
   }
 
@@ -179,6 +195,7 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
         request.turn !== this.turn) return false;
     const member = this.room.getMember(userId);
     if (member?.role !== "SEATED_PLAYER" || this.room.isDisconnected(userId)) return false;
+    if (this.scoreRetryAt !== null) return false;
     if (request.action === "next") {
       if (this.nextRoundAt === null) return false;
       this.ready.add(userId);
@@ -222,6 +239,11 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
           this.totals.set(userId, total);
           return { userId, displayName, remaining, points, total };
         });
+        if (this.scores) {
+          this.scoreDeltas = bigTwoPermanentDeltas(this.scoreOwners, this.winningPlay.players,
+            this.hands.map(hand => hand.length), this.current);
+          this.persistScore();
+        }
       }
     }
     this.turn++;
@@ -230,9 +252,21 @@ export class BigTwoGame implements GameRuntime<BigTwoSnapshot> {
     return true;
   }
 
+  private persistScore(): void {
+    if (!this.scores || !this.scoreDeltas) return;
+    try {
+      this.scores.settle(this.runtimeId, this.round, this.scoreDeltas);
+      this.scoreRetryAt = null;
+      this.scoreDeltas = undefined;
+    } catch {
+      this.scoreRetryAt = Date.now() + 1_000;
+    }
+  }
+
   /** Called only by the application's deadline scheduler. */
   advance(): void {
     if (this.deadline === null || Date.now() < this.deadline) return;
+    if (this.scoreRetryAt !== null) return this.persistScore();
     if (this.winningPlay) {
       this.winningPlay = undefined;
       this.turn++; // Reject delayed ready requests sent during the reveal.

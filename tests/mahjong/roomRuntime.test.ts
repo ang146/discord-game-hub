@@ -7,6 +7,7 @@ import { rollWallBreak } from "../../server/src/games/mahjong/rules/opening";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PlatformApplication, type JsonObject } from "../../server/src/platform/application";
 import { mahjongTestRegistration } from "../../server/src/games/mahjong/runtime/mahjongGame";
+import { ScoreService } from "../../server/src/platform/application/scoreService";
 import { shuffle } from "./shuffle";
 
 const settings = {
@@ -20,10 +21,11 @@ const people = ["east","south","west","north","viewer"].map(userId => ({
 const [host, second,,, viewer] = people;
 
 function fixture(random: () => number) {
-  const registration = mahjongTestRegistration(random, 200, undefined, true);
+  const scores = new ScoreService();
+  const registration = mahjongTestRegistration(random, 200, undefined, true, false, scores);
   if (!registration.create) throw new Error("Missing runtime factory");
   const create = vi.fn(registration.create);
-  const app = new PlatformApplication([{ ...registration, create }]);
+  const app = new PlatformApplication([{ ...registration, create }], undefined, undefined, scores);
   app.createRoom({ ...host, roomName:"Test" });
   for (const user of people.slice(1,4)) app.joinRoom(user);
   app.joinRoom({ ...viewer, preference:"SPECTATE" });
@@ -114,6 +116,11 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   expect(result.result).toMatchObject({ winner:1, from:0, fan:8, intrinsic:13, awards:[{name:"地糊",fan:13}], deltas:["-128","256","-64","-64"] });
   expect(result.result).not.toHaveProperty("fixed");
   expect(result.progress.totals).toEqual(result.result?.deltas);
+  expect(people.slice(0,4).map(({userId}) => app.getScore({userId}).score))
+    .toEqual(["-12800","25600","-6400","-6400"]);
+  expect(app.getScore(viewer).score).toBe("0");
+  expect(() => app.resetScore(host)).toThrow("Score can only be reset");
+  expect(app.sync(viewer).room?.game?.result).toEqual(result.result);
   const reveal = result.result!.revealedHands;
   expect(reveal).toHaveLength(4);
   for(const seat of [0,1,2,3]) {
@@ -125,6 +132,7 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   expect(result.hand.concealed).toEqual([]);
   vi.advanceTimersByTime(200);
   expect(view(4).result).toBeNull();
+  expect(people.slice(0,4).map(({userId}) => app.getScore({userId}).score)).toEqual(["-12800","25600","-6400","-6400"]);
   expect(JSON.stringify(result)).not.toContain("shape");
   app.dispose();
   expect(vi.getTimerCount()).toBe(0);

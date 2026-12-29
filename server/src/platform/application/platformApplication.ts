@@ -9,6 +9,7 @@ import {
   type RoomMember,
 } from "../domain";
 import { PlatformApplicationError } from "./errors";
+import { ScoreService } from "./scoreService";
 import type { SpectatorSharingStore } from "./spectatorSharingStore";
 import {
   cloneJsonObject,
@@ -118,6 +119,27 @@ export class PlatformApplication<View = unknown> {
     return toRoomSnapshot(room, userId, this.sharingUsers);
   }
 
+  private canResetScore(userId: string): boolean {
+    return !this.scores.hasPending(userId) && ![...this.lobbiesByGuildId.values()].some(lobby => this.findMemberRoom(lobby, userId));
+  }
+
+  // Private account-specific reply; scores are not part of public guild/room snapshots.
+  getScore({ userId }: { userId: string }) {
+    return { score: String(this.scores.score(userId)), canReset: this.canResetScore(userId) };
+  }
+
+  resetScore({ userId }: { userId: string }) {
+    if (!this.canResetScore(userId)) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Score can only be reset in the lobby with no unresolved round");
+    }
+    try {
+      this.scores.reset(userId);
+    } catch {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Unable to reset score");
+    }
+    return this.getScore({ userId });
+  }
+
   // Reset is available even outside a room. The socket adapter supplies the authenticated account.
   resetSpectatorSharing({ userId }: { userId: string }): { reset: true } {
     this.updateSpectatorSharing(userId, false);
@@ -201,6 +223,7 @@ export class PlatformApplication<View = unknown> {
     games: readonly GameRegistration<View>[],
     private readonly defaultGameId: string = games[0]?.definition.gameId,
     private readonly sharingStore?: SpectatorSharingStore,
+    private readonly scores = new ScoreService(),
   ) {
     this.sharingUsers = new Set(sharingStore?.load() ?? []);
     for (const registration of games) {

@@ -804,3 +804,6 @@ These are intentionally not required for initial V2:
 - production deployment architecture.
 
 Deferring these is deliberate. They should not block the Lobby → Room → Game migration.
+
+## Account scores
+The platform owns one private signed virtual score per authenticated Discord account across guilds and games. A game runtime registers the account owners of an unresolved round, emits authoritative net score deltas on settlement, and cancels genuinely unfinished rounds. The common service persists balances and a per-runtime monotonic settlement marker in one encrypted atomic file update; use bigint internally and decimal strings at the transport boundary. A failed commit stays pending for retry and cannot be reset. The exact game multipliers live in each game module. Lobby-only reset requires no membership in any guild's room and no pending score round. Private authenticated score requests expose no account identity, raw score mutation, or public leaderboard.
