@@ -7,12 +7,13 @@ import { gameName } from "./gameName";
 import { zhHK } from "../shared/i18n/messages";
 import type { V2GameDefinitionSnapshot, V2LobbySnapshot } from "./types";
 import { isCreateRoomEnabled } from "./platformState";
-import type { V2ConnectionState } from "./v2SocketClient";
+import type { AccountScore, V2ConnectionState } from "./v2SocketClient";
 import { useMessages } from "../shared/i18n/locale";
 import { LanguageSelect } from "../shared/i18n/Language";
 import { LegalLinks } from "../shared/LegalLinks";
 import type { OpenExternalLink } from "../shared/policyLinks";
 import styles from "./V2Platform.module.css";
+import { LobbyScoreSettings } from "./LobbyScoreSettings";
 
 type Props = Readonly<{
   games?: readonly V2GameDefinitionSnapshot[];
@@ -27,6 +28,8 @@ type Props = Readonly<{
   onRoomNameChange: (value: string) => void;
   onCreateRoom: () => void;
   onResetSpectatorSharing?: () => Promise<boolean>;
+  getScore?: () => Promise<AccountScore>;
+  onResetScore?: () => Promise<AccountScore>;
   openExternalLink?: OpenExternalLink;
   onJoin: (roomId: string) => Promise<void>;
   onSpectate: (roomId: string) => Promise<void>;
@@ -43,6 +46,8 @@ export function V2LobbyView({
   onRoomNameChange,
   onCreateRoom,
   onResetSpectatorSharing,
+  getScore,
+  onResetScore,
   openExternalLink,
   onJoin,
   onSpectate,
@@ -89,6 +94,8 @@ export function V2LobbyView({
               {t===zhHK?"已刪除分享設定，手牌將保持私密。":"Preference deleted. Your concealed hand stays private."}
             </span>}
           </div>}
+          {getScore && onResetScore && <LobbyScoreSettings getScore={getScore} resetScore={onResetScore}
+            disabled={isBusy || connectionState !== "READY"}/>}
           <LegalLinks openExternalLink={openExternalLink} />
         </div>
       </Modal>}

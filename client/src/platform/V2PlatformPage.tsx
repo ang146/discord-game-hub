@@ -105,6 +105,8 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
                 onRoomNameChange={setRoomName}
                 onCreateRoom={createRoom}
                 onResetSpectatorSharing={platform.resetSpectatorSharing}
+                getScore={platform.getScore}
+                onResetScore={platform.resetScore}
                 openExternalLink={openExternalLink}
                 onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}
                 onSpectate={(roomId) => platform.joinRoom(roomId, "SPECTATE")}

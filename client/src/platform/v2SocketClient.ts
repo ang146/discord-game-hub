@@ -50,6 +50,8 @@ export class V2ClientError extends Error {
   }
 }
 
+export type AccountScore = Readonly<{ score: string; canReset: boolean }>;
+
 export interface V2SocketClient<View = BigTwoSnapshot> {
   getConnectionState(): V2ConnectionState;
   subscribeConnectionState(
@@ -69,6 +71,8 @@ export interface V2SocketClient<View = BigTwoSnapshot> {
   setReady(roomId: string, ready: boolean): Promise<V2RoomSnapshot<View>>;
   setSpectatorSharing(roomId: string, enabled: boolean): Promise<V2RoomSnapshot<View>>;
   resetSpectatorSharing(): Promise<{ reset: true }>;
+  getScore(): Promise<AccountScore>;
+  resetScore(): Promise<AccountScore>;
   transferHost(roomId: string, newHostUserId: string): Promise<V2RoomSnapshot<View>>;
   changeSelectedGame(roomId: string, gameId: string): Promise<V2RoomSnapshot<View>>;
   updatePreGameConfig(
@@ -210,6 +214,8 @@ export function createV2SocketClient<View = BigTwoSnapshot>(
     resetSpectatorSharing: () =>
       request(socket, V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING, {},
         "Could not delete spectator sharing preference"),
+    getScore: () => request(socket, V2_SOCKET_EVENTS.GET_SCORE, {}, "Could not load score"),
+    resetScore: () => request(socket, V2_SOCKET_EVENTS.RESET_SCORE, {}, "Could not reset score"),
     transferHost: (roomId, newHostUserId) =>
       request(
         socket,

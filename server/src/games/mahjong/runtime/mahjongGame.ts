@@ -3,6 +3,7 @@ import { botTurn, resolveChoice, type MahjongStrategy, type BotRules } from "../
 import { MAHJONG_GAME_ID, MAHJONG_FAN_HINT_MS, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_COLLECTION_MS, MAHJONG_REVEAL_HOLD_MS, MAHJONG_FINAL_RANKING_MS, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
 import { randomUUID } from "node:crypto";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
+import type { ScoreRounds } from "../../../platform/application/scoreService";
 import type { GameRuntime } from "../../../platform/domain";
 import { fanCaps, minimumFan } from "../rules/match";
 import { seats, type Seat } from "../rules/tiles";
@@ -53,7 +54,7 @@ type Settlement = NonNullable<ReturnType<MahjongMatch["settle"]>>;
 type View = ReturnType<MahjongGame["snapshot"]>;
 
 // Internal fixture only. The caller supplies the clock interval and shuffle, never a Room client.
-export function mahjongTestRegistration(random: () => number, intervalMs: number, bots?: { strategy: MahjongStrategy; delayMs: number }, legacyTestSettings = false, physicalOpening = false): GameRegistration<View> {
+export function mahjongTestRegistration(random: () => number, intervalMs: number, bots?: { strategy: MahjongStrategy; delayMs: number }, legacyTestSettings = false, physicalOpening = false, scores?: ScoreRounds): GameRegistration<View> {
   if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) throw new RangeError("Invalid hand interval");
   if (bots && (!Number.isSafeInteger(bots.delayMs) || bots.delayMs < 1 || bots.delayMs >= MAHJONG_CLAIM_WINDOW_MS)) throw new RangeError("Invalid bot delay");
   const minHumanPlayers = bots ? 1 : 4;
@@ -68,7 +69,7 @@ export function mahjongTestRegistration(random: () => number, intervalMs: number
         ...configuration, initialDealer: seats[Math.floor(random() * seats.length)],
       };
       if (!valid(settings) || room.seatedMembers.length < minHumanPlayers) throw new Error("Invalid Mahjong start");
-      return new MahjongGame(room, settings, random, intervalMs, bots, physicalOpening);
+      return new MahjongGame(room, settings, random, intervalMs, bots, physicalOpening, scores);
     },
   };
 }
@@ -92,10 +93,14 @@ class MahjongGame implements GameRuntime {
   private readonly botRules: BotRules;
   private openingUntil: number | null = null;
   private botAt: number | null = null;
+  private readonly scoreOwners: (string | null)[];
+  private scoreRetryAt: number | null = null;
 
   constructor(private readonly room: GameRoom, settings: MatchSettings,
     private readonly random: () => number, private readonly intervalMs: number,
-    private readonly bots?: { strategy: MahjongStrategy; delayMs: number }, private readonly physicalOpening = false) {
+    private readonly bots?: { strategy: MahjongStrategy; delayMs: number }, private readonly physicalOpening = false, private readonly scores?: ScoreRounds) {
+    this.scoreOwners = room.seats.map(seat => seat.memberId);
+    this.beginScoreRound();
     this.botRules = {scoring:structuredClone(settings.scoring),flowersEnabled:!!settings.flowers};
     this.botSeats = seats.filter(seat => !room.seats[seat].memberId);
     this.match = new MahjongMatch(settings);
@@ -108,6 +113,7 @@ class MahjongGame implements GameRuntime {
   get shouldEnd() { return this.disposed || this.room.seatedMembers.length + this.botSeats.length !== 4; }
   get deadline() {
     if (this.shouldEnd) return null;
+    if (this.scoreRetryAt !== null) return this.scoreRetryAt;
     if (this.openingUntil !== null) return this.openingUntil;
     if (this.botAt !== null) return Math.min(this.botAt, this.hand.deadline ?? Infinity);
     return this.nextAt ?? this.hand.deadline;
@@ -118,10 +124,29 @@ class MahjongGame implements GameRuntime {
   }
 
   dispose() {
+    this.scores?.cancel(this.runtimeId, this.handNumber);
     this.disposed = true;
     this.openingUntil = null;
     this.nextAt = null;
     this.botAt = null;
+  }
+
+  private beginScoreRound() {
+    this.scores?.begin(this.runtimeId, this.handNumber, this.scoreOwners.filter((id): id is string => id !== null));
+  }
+
+  private persistScore() {
+    if (!this.scores || !this.settlement) return;
+    const deltas = new Map<string, bigint>();
+    this.scoreOwners.forEach((owner, index) => {
+      if (owner !== null) deltas.set(owner, this.settlement!.deltas[index] * 100n);
+    });
+    try {
+      this.scores.settle(this.runtimeId, this.handNumber, deltas);
+      this.scoreRetryAt = null;
+    } catch {
+      this.scoreRetryAt = Date.now() + 1_000;
+    }
   }
 
   private beginOpening() {
@@ -134,7 +159,10 @@ class MahjongGame implements GameRuntime {
     this.drawHintUntil = Date.now() + MAHJONG_FAN_HINT_MS;
     this.settlement = this.match.settle(this.hand);
     this.botAt = null;
-    if (this.settlement) this.nextAt = Date.now() + this.intervalMs + (this.physicalOpening ? MAHJONG_REVEAL_HOLD_MS : 0);
+    if (this.settlement) {
+      this.persistScore();
+      this.nextAt = Date.now() + this.intervalMs + (this.physicalOpening ? MAHJONG_REVEAL_HOLD_MS : 0);
+    }
     else if (this.bots && this.botSeats.some(seat => this.hand.legalActions(seat, Date.now()).length)) {
       this.botAt = Date.now() + this.bots.delayMs;
     }
@@ -143,6 +171,7 @@ class MahjongGame implements GameRuntime {
   advance() {
     const deadline = this.deadline;
     if (deadline === null || Date.now() < deadline) return;
+    if (this.scoreRetryAt !== null) return this.persistScore();
     if (this.openingUntil !== null) {
       this.openingUntil = null;
       this.revision++;
@@ -173,6 +202,7 @@ class MahjongGame implements GameRuntime {
       this.nextAt = null;
       this.hand = this.match.startHand(this.random, this.physicalOpening, this.botSeats);
       this.handNumber++;
+      this.beginScoreRound();
       this.revision++;
       this.beginOpening();
       return;
@@ -272,7 +302,7 @@ class MahjongGame implements GameRuntime {
 
   act(userId: string, request: unknown): boolean {
     const seat = this.seat(userId);
-    if (this.shouldEnd || this.openingUntil !== null || seat === null || this.room.isDisconnected(userId) ||
+    if (this.shouldEnd || this.scoreRetryAt !== null || this.openingUntil !== null || seat === null || this.room.isDisconnected(userId) ||
         !record(request, ["runtimeId","handNumber","revision","action"]) ||
         request.runtimeId !== this.runtimeId || request.handNumber !== this.handNumber ||
         request.revision !== this.revision) return false;

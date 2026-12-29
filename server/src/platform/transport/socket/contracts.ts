@@ -90,6 +90,8 @@ export type V2EventResponseData = Readonly<{
   [V2_SOCKET_EVENTS.SET_READY]: RoomSnapshot;
   [V2_SOCKET_EVENTS.SET_SPECTATOR_SHARING]: RoomSnapshot;
   [V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING]: { reset: true };
+  [V2_SOCKET_EVENTS.GET_SCORE]: { score: string; canReset: boolean };
+  [V2_SOCKET_EVENTS.RESET_SCORE]: { score: string; canReset: boolean };
   [V2_SOCKET_EVENTS.TRANSFER_HOST]: RoomSnapshot;
   [V2_SOCKET_EVENTS.CHANGE_SELECTED_GAME]: RoomSnapshot;
   [V2_SOCKET_EVENTS.UPDATE_PRE_GAME_CONFIG]: RoomSnapshot;

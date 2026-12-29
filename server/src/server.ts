@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import http from 'http';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { FileScoreStore } from './platform/storage/fileScoreStore';
 import { FileSpectatorSharingStore } from './platform/storage/fileSpectatorSharingStore';
 import { Server } from 'socket.io';
 import { createHttpApp } from './httpApp';
@@ -25,9 +26,11 @@ const app = createHttpApp(CLIENT_ID, CLIENT_SECRET, v2Sessions, clientDist);
 
 const server = http.createServer(app);
 const io     = new Server(server, { cors: { origin: '*' } });
+const sharingPath = resolve(process.env.SPECTATOR_SHARING_PATH ?? '.local-data/spectator-sharing.json');
 const dispose = attachV2Platform(io, v2Sessions, {
+  scoreStore: new FileScoreStore(resolve(dirname(sharingPath), 'account-score.json.enc'), process.env.SPECTATOR_SHARING_KEY),
   sharingStore: new FileSpectatorSharingStore(
-    resolve(process.env.SPECTATOR_SHARING_PATH ?? '.local-data/spectator-sharing.json'),
+    sharingPath,
     process.env.SPECTATOR_SHARING_KEY,
   ),
 });
