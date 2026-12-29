@@ -1,6 +1,6 @@
 services:
   game-hub:
-    image: discord-game-hub:local
+    image: ${GAME_HUB_IMAGE:-discord-game-hub:local}
     build:
       context: .
     environment:

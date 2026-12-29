@@ -1,4 +1,4 @@
-name: CI and production image
+name: CI and environment images
 
 on:
   pull_request:
@@ -35,11 +35,11 @@ jobs:
 
   publish:
     needs: checks
-    if: github.repository == 'ang146/discord-game-hub' && github.ref == 'refs/heads/prod' && github.event_name == 'push'
+    if: github.repository == 'ang146/discord-game-hub' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/prod') && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:
-      group: game-hub-prod-release
+      group: game-hub-image-${{ github.ref_name }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -64,7 +64,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+          tags: ${{ env.IMAGE }}:${{ github.ref_name }}-sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/ang146/discord-game-hub
             org.opencontainers.image.revision=${{ github.sha }}
@@ -82,14 +82,14 @@ jobs:
           DIGEST: ${{ steps.candidate.outputs.digest }}
         run: |
           set -euo pipefail
-          # A superseded run must never overwrite a newer prod release.
-          prod_head="$(git ls-remote origin refs/heads/prod | cut -f1)"
-          if [[ "$prod_head" != "$GITHUB_SHA" ]]; then
-            echo "Production branch advanced; skipping promotion."
+          # A superseded run must never overwrite a newer environment image.
+          branch_head="$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)"
+          if [[ "$branch_head" != "$GITHUB_SHA" ]]; then
+            echo "Environment branch advanced; skipping promotion."
             exit 0
           fi
           cosign sign --yes "$IMAGE@$DIGEST"
-          cosign verify --certificate-identity "https://github.com/ang146/discord-game-hub/.github/workflows/ci.yml@refs/heads/prod" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$IMAGE@$DIGEST" >/dev/null
-          docker buildx imagetools create --tag "$IMAGE:prod" "$IMAGE@$DIGEST"
-          [[ "$(docker buildx imagetools inspect "$IMAGE:prod" --format '{{.Manifest.Digest}}')" == "$DIGEST" ]]
+          cosign verify --certificate-identity "https://github.com/ang146/discord-game-hub/.github/workflows/ci.yml@refs/heads/$GITHUB_REF_NAME" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$IMAGE@$DIGEST" >/dev/null
+          docker buildx imagetools create --tag "$IMAGE:$GITHUB_REF_NAME" "$IMAGE@$DIGEST"
+          [[ "$(docker buildx imagetools inspect "$IMAGE:$GITHUB_REF_NAME" --format '{{.Manifest.Digest}}')" == "$DIGEST" ]]
           echo "Released $IMAGE@$DIGEST"

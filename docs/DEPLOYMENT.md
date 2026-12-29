@@ -37,15 +37,26 @@ Native container health, compiled JavaScript/CSS, public config and Socket.IO po
 - Verify the separate PROD Discord application against the first authorized deployment.
 - First authorized CI publish, signing and real PROD deployment; enable the five-minute pull timer after validation.
 
+## Pull a tested DEV image on Windows
+
+In testing-dev, keep the existing DEV .env; use the same Compose project and preference volume. After GitHub-hosted DEV CI successfully publishes a public image, run:
+
+    $env:GAME_HUB_IMAGE = 'ghcr.io/ang146/discord-game-hub:dev'
+    $env:HOST_PORT = '5173'
+    docker compose pull
+    docker compose up -d --no-build --wait
+
+This uses the tested image without rebuilding locally. Clear GAME_HUB_IMAGE to return to local build-based acceptance. No PROD credentials are needed on Windows; the Pi never pulls the DEV tag.
+
 ## CI and pull-based production CD
 
 The existing DEV tunnel maps activity-dev.icytalenty.uk to the Windows host on 5173; the separate PROD tunnel maps activity.icytalenty.uk to Pi loopback 18080. Both connectors and DNS routes were verified. The game origin is intentionally stopped until release; a 502 is expected before deployment. No inbound router port is required. The PROD cloudflared connector runs separately from the game, with its token in a private file outside Git.
 
-The public repository uses GitHub-hosted runners, not a self-hosted runner on the Pi. The workflow in .github/workflows/ci.yml checks PRs and dev/prod pushes. Only a successful push to prod in the owner's repository can publish a release:
+The public repository uses GitHub-hosted runners, not a self-hosted runner on the Pi. The workflow in .github/workflows/ci.yml checks PRs and dev/prod pushes. Only a successful push to dev or prod in the owner's repository can publish that environment's image. PRs and manual CI dispatch do not publish:
 
 1. Test, lint, typecheck, build and smoke-test the AMD64 production container.
-2. Build the exact multi-platform candidate (linux/amd64 and linux/arm64), push a commit-tagged image, smoke-test both architectures and sign the candidate digest with the PROD workflow's GitHub OIDC identity.
-3. Promote that verified digest to ghcr.io/ang146/discord-game-hub:prod only if the branch is still current. The first GHCR package may be private by default; deliberately make it public after release approval, before the Pi's anonymous pull. Do not expose credentials or change package visibility before approval.
+2. Build the exact multi-platform candidate (linux/amd64 and linux/arm64), push a commit-tagged image, smoke-test both architectures and sign the candidate digest with the corresponding branch workflow's GitHub OIDC identity.
+3. Promote that verified digest to ghcr.io/ang146/discord-game-hub:dev or :prod only if the branch is still current. Each candidate carries the branch and commit in its tag. The Pi verifies the PROD identity only and cannot deploy a DEV-signed image. The first GHCR package may be private by default; deliberately make it public after release approval, before the Pi's anonymous pull. Do not expose credentials or change package visibility before approval.
 4. Every five minutes, the Pi inspects the registry digest. An unchanged digest requires no layer download or restart. New digests must pass the exact workflow identity and OIDC issuer check using the pinned official ARM64-capable Cosign image. Pull the immutable digest, then recreate only the game-hub container and check Docker health and the local health endpoint.
 5. Keep the previous local image and persistent preference volume. A failed update restores the previous known-good digest; a failed initial deployment stops only the new container. The failed digest is not retried automatically until the registry changes. For an urgent deployment or an intentional retry, SSH to the Pi and run the same script rather than bypassing verification.
 
