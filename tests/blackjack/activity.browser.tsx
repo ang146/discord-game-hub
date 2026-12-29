@@ -76,6 +76,39 @@ const settled = {
     { handIndex: 1, outcome: "win" as const, bet: 600, netPoints: "600" },
   ] }] },
 };
+function checkLayout(felt: Element) {
+  const rect = (el: Element) => el.getBoundingClientRect();
+  const boxes = Array.from(document.querySelectorAll(
+    "header > *, [data-seat] > *, [data-dealer-cards], [data-dealer-cards] + span, [aria-live=polite], [role=progressbar]",
+  )).filter(el => rect(el).height && rect(el).width);
+  for (const [i, el] of boxes.entries()) {
+    const a = rect(el);
+    for (const other of boxes.slice(i + 1)) {
+      const b = rect(other);
+      check(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top,
+        "collision " + el.className + "/" + other.className + JSON.stringify([a,b]));
+    }
+  }
+  for (const stack of felt.querySelectorAll("[data-stack]")) {
+    const next = stack.parentElement!.nextElementSibling?.querySelector("[data-stack]");
+    if (next) check(rect(stack).right < rect(next).left, "split collision");
+    const cards = Array.from(stack.children);
+    for (const [i, wrapper] of cards.entries()) {
+      const card = wrapper.firstElementChild!;
+      const corner = card.lastElementChild!;
+      const box = rect(card);
+      check(box.width >= (felt.clientWidth >= 1200 ? 65 : 32), "small card " + box.width);
+      check(corner.children.length === 2 && rect(corner).left >= box.left && rect(corner).bottom <= box.bottom,
+        "missing index");
+      if (cards[i + 1]) {
+        const above = rect(cards[i + 1]);
+        check(above.top < box.top && above.bottom > box.top && above.bottom <= rect(corner).top,
+          "covered index " + JSON.stringify([above, rect(corner)]));
+      }
+    }
+  }
+}
+
 async function verify() {
   localStorage.setItem("v2.audio.2", JSON.stringify({ musicMuted: true, effectsMuted: true }));
   // Anchor the fixed room to the requested size during Chrome's initial resize.
@@ -129,7 +162,7 @@ async function verify() {
   await reply(BLACKJACK_ACTION, live(betting(200)));
   check(find('[data-phase="dealing"]'), "late ack");
   push(live(playing()));
-  check(find('[aria-label="Hole card"]') && find('[role="timer"]')?.textContent === "15", "offer");
+  check(find('[aria-label="Hole card"]')?.textContent === "" && find('[role="timer"]')?.textContent === "15", "offer");
   click("Split");
   await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
   click("Hit");
@@ -137,6 +170,17 @@ async function verify() {
   check(felt.textContent.includes("Loss -6") && felt.textContent.includes("Win +6") && !find('[aria-label="Hole card"]'), "results");
   push(watching({ ...playing(), players: playing().players.filter(p => p.seat !== 2) }));
   check(find('[data-seat="3"] button:disabled') && !find('[role="progressbar"]'), "spectator");
+  // Stress both outer seats against the header and the centre seats against the dealer.
+  const six = settled.players[2].hands[0];
+  const seven = { ...six, cards: [...six.cards, six.cards[1]], value: { ...six.value, total: 20 } };
+  const longHands = {
+    ...settled,
+    dealer: { ...settled.dealer, cards: [six.cards[0], ...six.cards.slice(1, 4), { rank: "5" as const, suit: "♦" as const }] },
+    players: settled.players.map(player => ({ ...player, hands: [six, seven] })),
+  };
+  push(live(longHands));
+  check(felt.querySelectorAll("[data-stack]").length === 12, "six split pairs");
+  checkLayout(felt);
   const stage = location.hash.slice(1);
   push(stage === "waiting" ? waiting : live(stage === "betting" ? betting(600) : stage === "split" ? split : settled));
   check(felt.querySelectorAll("[data-seat]").length === 6 && felt.isConnected, "remount");
@@ -144,6 +188,7 @@ async function verify() {
     const b = el.getBoundingClientRect();
     check(b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height, "overflow " + el.textContent + JSON.stringify(b));
   }
+  checkLayout(felt);
   document.body.dataset.check = "passed";
 }
 verify().catch(error => { document.body.dataset.check = String(error); });

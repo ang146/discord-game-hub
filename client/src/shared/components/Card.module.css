@@ -213,3 +213,22 @@
   .large .pipBR      { bottom: 11px; right: 12px; }
   .large .suitCenter { font-size: 54px; }
 }
+
+/* Inline indices keep both symbols visible on a narrow exposed edge. */
+.stacked.card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 0.71;
+  border-radius: 10% / 7%;
+  box-shadow: 0 1px 3px #0005;
+}
+.stacked .pip {
+  flex-direction: row;
+  align-items: center;
+  font: bold var(--pip-size, 12px)/1 Arial, sans-serif;
+}
+.stacked .pipTL { top: 2%; left: 7%; }
+.stacked .pipBR { bottom: 2%; right: 7%; transform: none; }
+.stacked .rank, .stacked .pipSuit { font: inherit; }
+.stacked .underlined { text-decoration: none; }
+.stacked .suitCenter { font-size: calc(var(--pip-size, 12px) * 1.65); }

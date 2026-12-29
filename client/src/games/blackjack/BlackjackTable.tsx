@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Card } from "../../shared/components/Card";
 import { useMessages } from "../../shared/i18n/locale";
 import { zhHK } from "../../shared/i18n/messages";
@@ -35,12 +35,12 @@ type Props = {
 
 type Denomination = (typeof betDenominations)[number];
 const positions = [
-  [10, 34],
-  [26, 16],
-  [42, 6],
-  [58, 6],
-  [74, 16],
-  [90, 34],
+  [10, 28],
+  [26, 11],
+  [42, 3],
+  [58, 3],
+  [74, 11],
+  [90, 28],
 ] as const;
 const actionSeconds = decisionTimeMs / 1000;
 const actions = {
@@ -50,7 +50,7 @@ const actions = {
   split: ["分牌", "Split"],
 } as const;
 const outcomes = {
-  blackjack: ["黑傑克", "Blackjack"],
+  blackjack: ["Blackjack", "Blackjack"],
   win: ["勝", "Win"],
   push: ["和", "Push"],
   loss: ["負", "Loss"],
@@ -110,10 +110,10 @@ function Hand({
 }) {
   return (
     <div className={styles.hand} data-active={current} data-status={hand.status}>
-      <div className={styles.cardFan} data-dense={hand.split || hand.cards.length > 3}>
+      <div className={styles.cardFan} data-stack="" style={{ "--steps": hand.cards.length - 1 } as CSSProperties}>
         {hand.cards.map((card, index) => (
           <span key={index}>
-            <Card card={card} small />
+            <Card card={card} stacked />
           </span>
         ))}
       </div>
@@ -126,6 +126,29 @@ function Hand({
         </div>
       )}
     </div>
+  );
+}
+
+function FeltRules() {
+  const id = useId();
+  return (
+    <svg className={styles.feltRules} viewBox="0 0 600 134" aria-hidden="true">
+      <defs>
+        <path id={id + "-pay"} d="M45 9 Q300 139 555 9" />
+        <path id={id + "-draw"} d="M25 35 Q300 183 575 35" />
+      </defs>
+      <g fill="none" stroke="currentColor">
+        <path d="M104 4 Q300 88 496 4" />
+        <path d="M18 44 Q300 206 582 44" strokeWidth="2" />
+        <path d="M19 51 Q300 211 581 51" />
+      </g>
+      <text textAnchor="middle" fill="currentColor" fontSize="25" fontWeight="bold" letterSpacing="2">
+        <textPath href={"#" + id + "-pay"} startOffset="50%">♦ BLACKJACK PAYS 3 TO 2 ♦</textPath>
+      </text>
+      <text textAnchor="middle" fill="currentColor" fontSize="19" letterSpacing="0.7">
+        <textPath href={"#" + id + "-draw"} startOffset="50%">Dealer must draw to 16 and stand on all 17s</textPath>
+      </text>
+    </svg>
   );
 }
 
@@ -199,15 +222,27 @@ export function BlackjackTable({
                     ? "等候玩家"
                     : "Player's turn";
   const names = offer && room.members.find((member) => member.userId === offer.userId)?.displayName;
+  const status = (
+    <div className={styles.status} aria-live="polite">
+      <span>{heading}</span>
+      {seconds != null && (
+        <span className={styles.countdown} role="timer">
+          {seconds}
+        </span>
+      )}
+      {!turn && names && <small>{names}</small>}
+    </div>
+  );
   return (
-    <section className={styles.shell} aria-label={hk ? "21點枱" : "Blackjack table"}>
+    <section className={styles.shell} aria-label={hk ? "Blackjack 枱" : "Blackjack table"}>
       <div className={styles.table} data-phase={phase ?? "waiting"}>
+        <FeltRules />
         <div className={styles.dealer}>
           <div className={styles.dealerName}>{hk ? "莊家" : "DEALER"}</div>
           {game && (
-            <div className={styles.dealerCards}>
+            <div className={styles.dealerCards} data-dealer-cards="">
               {game.dealer.cards.slice(0, game.dealer.hiddenCards ? 1 : undefined).map((card, index) => (
-                <Card key={index} card={card} />
+                <Card key={index} card={card} stacked />
               ))}
               {Array.from({ length: game.dealer.hiddenCards }, (_, index) => (
                 <span key={"hidden" + index} role="img" aria-label={hk ? "暗牌" : "Hole card"}>
@@ -223,21 +258,7 @@ export function BlackjackTable({
             </span>
           )}
         </div>
-        {(waiting || betting) && (
-          <div className={styles.feltRules}>
-            <strong>{hk ? "黑傑克賠 3:2" : "BLACKJACK PAYS 3:2"}</strong>
-            <small>{hk ? "莊家 17 點停牌（包括軟 17）" : "DEALER STANDS ON ALL 17s"}</small>
-          </div>
-        )}
-        <div className={styles.status} aria-live="polite">
-          <span>{heading}</span>
-          {seconds != null && (
-            <span className={styles.countdown} role="timer">
-              {seconds}
-            </span>
-          )}
-          {!turn && names && <small>{names}</small>}
-        </div>
+        {(waiting || betting) && status}
         {positions.map(([x, y], index) => {
           const seatNumber = index + 1;
           const seat = room.seats.find((candidate) => candidate.seatNumber === seatNumber);
@@ -259,11 +280,12 @@ export function BlackjackTable({
             <div
               className={styles.seat}
               key={seatNumber}
-              style={{ "--seat-x": x + "%", "--seat-y": y + "%" } as CSSProperties}
+              style={{ "--seat-x": x + "%", "--seat-y": y + "cqh" } as CSSProperties}
               data-seat={seatNumber}
               data-self={self}
               data-active={active}
             >
+              {!showBet && !player?.hands.length && <div className={styles.betRing} aria-hidden="true" />}
               {showBet &&
                 (self && mine && game.mySeat === index && betting ? (
                   <button
@@ -342,9 +364,8 @@ export function BlackjackTable({
         })}
       </div>
       <div className={styles.controls}>
-        {!game && !waiting ? (
-          heading
-        ) : !game ? (
+        {!waiting && !betting && status}
+        {waiting ? (
           seated ? (
             <div className={styles.waitControls}>
               <button
@@ -463,11 +484,9 @@ export function BlackjackTable({
               ))}
             </div>
           </div>
-        ) : (
-          <span>
-            {phase === "settlement" && game.settlementPending ? (hk ? "正在儲存分數" : "Saving score") : heading}
-          </span>
-        )}
+        ) : game?.settlementPending ? (
+          <span>{hk ? "正在儲存分數" : "Saving score"}</span>
+        ) : null}
       </div>
     </section>
   );

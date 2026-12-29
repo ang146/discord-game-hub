@@ -35,6 +35,23 @@ test("waiting and betting share six avatars and only the local bettor has a targ
   expect(render(betting(600))).toContain('role="timer">8');
   expect(render(betting(600), "2", zhHK)).toContain("落注");
 });
+test("both locales keep the Blackjack name, natural and printed rules during play", () => {
+  for (const locale of [zhHK, en]) {
+    const html = render({
+      ...playing(), phase: "settlement", activeTurn: null,
+      settlement: { roundId: "round", entries: [
+        { seat: 2, userId: "2", netPoints: "900", hands: [
+          { handIndex: 0, outcome: "blackjack", bet: 600, netPoints: "900" },
+        ] },
+      ] },
+    }, "2", locale);
+    expect(html).toContain('aria-label="Blackjack ');
+    expect(html).toContain("Blackjack +9");
+    expect(html).toContain("BLACKJACK PAYS 3 TO 2");
+    expect(html).toContain("Dealer must draw to 16 and stand on all 17s");
+  }
+});
+
 test("maximum initial wager, permissions and expired offers disable edits", () => {
   for (const game of [betting(50000), { ...betting(600), canBet: false }, { ...betting(600), serverTime: 9000 }]) {
     const html = render(game);

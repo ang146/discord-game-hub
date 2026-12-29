@@ -35,10 +35,10 @@ describe("categorised game selection", () => {
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(html.slice(other)).toContain("New game");
   });
-  test("localises both category labels and Blackjack",()=>{
+  test("localises category labels and keeps the Blackjack name",()=>{
     const html=render([bigTwo, mahjong, blackjack],zhHK);
     expect(html).toContain("牌類遊戲");
     expect(html).toContain("賭場類遊戲");
-    expect(html).toContain("21點");
+    expect(html).toContain("Blackjack");
   });
 });

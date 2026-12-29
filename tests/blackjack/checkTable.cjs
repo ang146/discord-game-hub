@@ -5,7 +5,7 @@ const fs = require("fs"),
   path = require("path"),
   cp = require("child_process");
 const activity = process.argv.includes("--activity");
-const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "blackjack-table-"));
+const dir = fs.mkdtempSync(path.resolve(require("os").tmpdir(), "blackjack-table-"));
 console.log("Offline fixture and screenshots", dir);
 require("esbuild").buildSync({
   entryPoints: [activity ? "tests/blackjack/activity.browser.tsx" : "tests/blackjack/table.browser.tsx"],
@@ -24,7 +24,7 @@ fs.writeFileSync(
     "</style><link rel=stylesheet href=ui.css><div id=root></div><script src=ui.js></script>",
 );
 for (const [w, h, stage] of [
-  ...(activity ? [[500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
+  ...(activity ? [[640,320,"split"], [500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
   [640, 320, "betting"],
   [844, 390, "split"],
   [500, 500, "betting"],

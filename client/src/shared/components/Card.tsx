@@ -7,12 +7,13 @@ type Props = {
   selected?: boolean;
   small?: boolean;
   large?: boolean;
+  stacked?: boolean;
 };
 
 const RED_SUITS  = new Set(['♥', '♦']);
 const UNDERLINED = new Set(['6', '9']);
 
-export function Card({ card, faceUp = true, selected = false, small = false, large = false }: Props) {
+export function Card({ card, faceUp = true, selected = false, small = false, large = false, stacked = false }: Props) {
   const sizeClass = small ? styles.small : large ? styles.large : '';
 
   if (!faceUp || !card) {
@@ -36,7 +37,7 @@ export function Card({ card, faceUp = true, selected = false, small = false, lar
   );
 
   return (
-    <div className={[styles.card, styles.face, colourCls, selected ? styles.selected : '', sizeClass].filter(Boolean).join(' ')}>
+    <div className={[styles.card, styles.face, colourCls, stacked ? styles.stacked : '', selected ? styles.selected : '', sizeClass].filter(Boolean).join(' ')}>
       {pip(styles.pipTL)}
       <span className={styles.suitCenter}>{card.suit}</span>
       {pip(styles.pipBR)}
