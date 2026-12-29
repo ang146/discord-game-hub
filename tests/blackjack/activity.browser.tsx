@@ -134,7 +134,7 @@ async function verify() {
   await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
   click("Hit");
   await reply(BLACKJACK_ACTION, live(settled), { ...target, kind: "act", turnId: 8, action: "hit" });
-  check(felt.textContent.includes("Loss -600") && felt.textContent.includes("Win +600") && !find('[aria-label="Hole card"]'), "results");
+  check(felt.textContent.includes("Loss -6") && felt.textContent.includes("Win +6") && !find('[aria-label="Hole card"]'), "results");
   push(watching({ ...playing(), players: playing().players.filter(p => p.seat !== 2) }));
   check(find('[data-seat="3"] button:disabled') && !find('[role="progressbar"]'), "spectator");
   const stage = location.hash.slice(1);

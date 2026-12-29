@@ -77,8 +77,8 @@ test("settlement preserves signed points and reveals dealer", () => {
       ],
     },
   });
-  expect(html).toContain("-1,200");
-  expect(html).toContain("+600");
+  expect(html).toContain("-12");
+  expect(html).toContain("+6");
   expect(html).toContain("Saving score");
   expect(html).not.toContain("Hole card");
 });
@@ -94,8 +94,8 @@ test("waiting respects omitted totals and play uses only exact session scores by
   const html = render(game, "2", en, { ...snapshot, status: "IN_PLAY" });
   expect(html).not.toContain("987654321");
   expect(html).not.toContain("Total score");
-  expect(html).toContain("+9,007,199,254,740,993");
-  expect(html).toContain("-1,100");
+  expect(html).toContain("+90,071,992,547,409.93");
+  expect(html).toContain("-11");
   expect(html.match(/Session score/g)).toHaveLength(6);
 });
 
@@ -109,6 +109,14 @@ test("split results show both hand deltas even when the net is zero", () => {
       ] },
     ] },
   });
-  expect(html).toContain("Loss -600");
-  expect(html).toContain("Win +600");
+  expect(html).toContain("Loss -6");
+  expect(html).toContain("Win +6");
+});
+
+test("natural Blackjack on a 100 chip bet displays 1.5 shared points",()=>{
+  const html=render({...playing(),phase:"settlement",activeTurn:null,settlement:{roundId:"round",entries:[
+    {seat:2,userId:"2",netPoints:"150",hands:[]},
+  ]},sessionScores:{"2":"150"}});
+  expect(html).toContain("+1.5");
+  expect(html).not.toContain("+150");
 });
