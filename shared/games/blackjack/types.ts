@@ -66,3 +66,29 @@ export type BlackjackSnapshot = {
   activeTurn: BlackjackTurn | null;
   settlement: BlackjackSettlement | null;
 };
+
+
+export const BLACKJACK_GAME_ID = "blackjack";
+export const BLACKJACK_ACTION = "v2:blackjack:action";
+export const blackjackDealMs = 700;
+export const blackjackDealerStepMs = 650;
+export const blackjackSettlementMs = 3_000;
+
+type BlackjackRequestTarget = { roomId: string; runtimeId: string; roundId: string };
+export type BlackjackRequest = BlackjackRequestTarget & (
+  | { kind: "bet"; action: BlackjackBetAction }
+  | { kind: "act"; turnId: number; action: BlackjackAction }
+);
+
+/** Room-facing projection; engine seat 0 corresponds to Room seatNumber 1. */
+export type BlackjackGameSnapshot = Omit<BlackjackSnapshot, "gameId"> & {
+  gameId: typeof BLACKJACK_GAME_ID;
+  runtimeId: string;
+  serverTime: number;
+  nextAt: number | null;
+  canChangeSeats: boolean;
+  canBet: boolean;
+  mySeat: BlackjackSeat | null;
+  // True while durable score registration or settlement is being retried.
+  settlementPending: boolean;
+};

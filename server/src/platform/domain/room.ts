@@ -97,6 +97,10 @@ export class Room<View = unknown> {
     return this.currentActiveGame;
   }
 
+  get activeSeatChangesAllowed(): boolean {
+    return this.currentActiveGame?.canChangeSeats?.() === true;
+  }
+
   get members(): readonly RoomMember[] {
     return this.memberRecords.map((member) => this.toMemberView(member));
   }
@@ -134,13 +138,16 @@ export class Room<View = unknown> {
     };
     this.memberRecords.push(member);
 
-    if (preference === "AUTO_SEAT" && this.status === "WAITING") this.assignAvailableSeat(member.memberId);
+    if (preference === "AUTO_SEAT" && (this.status === "WAITING" || this.activeSeatChangesAllowed)) {
+      const seat = this.assignAvailableSeat(member.memberId);
+      if (seat) this.currentActiveGame?.onSeatChange?.();
+    }
 
     return this.toMemberView(member);
   }
 
   moveToSpectator(memberId: string): void {
-    if (!this.currentActiveGame?.intermission) this.assertWaiting();
+    if (!this.activeSeatChangesAllowed && !this.currentActiveGame?.intermission) this.assertWaiting();
     this.requireMember(memberId);
     const seat = this.seatRecords.find((candidate) => candidate.memberId === memberId);
     if (!seat) throw new Error(`Member ${memberId} is already a spectator`);
@@ -156,7 +163,9 @@ export class Room<View = unknown> {
   }
 
   takeAvailableSeat(memberId: string, seatNumber?: number): number {
-    if (seatNumber !== undefined || !this.currentActiveGame?.intermission) this.assertWaiting();
+    if (!this.activeSeatChangesAllowed && (seatNumber !== undefined || !this.currentActiveGame?.intermission)) {
+      this.assertWaiting();
+    }
     this.requireMember(memberId);
     if (this.seatRecords.some((seat) => seat.memberId === memberId)) {
       throw new Error(`Member ${memberId} is already seated`);
@@ -169,7 +178,7 @@ export class Room<View = unknown> {
   }
 
   moveToAvailableSeat(memberId: string, seatNumber: number): void {
-    this.assertWaiting();
+    if (!this.activeSeatChangesAllowed) this.assertWaiting();
     this.requireMember(memberId);
     const source = this.seatRecords.find((seat) => seat.memberId === memberId);
     const target = this.seatRecords.find((seat) => seat.seatNumber === seatNumber && seat.memberId === null);
@@ -183,6 +192,7 @@ export class Room<View = unknown> {
     clearSeat(source);
     this.readyMemberIds.delete(memberId);
     this.countdownDeadline = null;
+    this.currentActiveGame?.onSeatChange?.();
   }
 
   transferHost(requestingHostId: string, newHostId: string): void {
