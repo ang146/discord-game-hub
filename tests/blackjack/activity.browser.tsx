@@ -95,8 +95,14 @@ function checkLayout(felt: Element) {
     check(Math.abs(icon.left + icon.right - tile.left - tile.right) < 2 && icon.bottom < tile.bottom - 10,
       "action icon alignment " + button.textContent);
   }
-  for (const chip of felt.querySelectorAll("[data-count]")) {
-    const ring = rect(chip.parentElement!.parentElement!);
+  const seats = Array.from(felt.querySelectorAll<HTMLElement>("[data-seat]")).sort((a,b) => rect(a).left - rect(b).left);
+  check(seats.map(seat => seat.dataset.seat).join(",") === "5,3,1,2,4,6", "seat order");
+  for (const chip of felt.querySelectorAll<HTMLElement>("[data-wager]")) {
+    const ring = rect(chip.parentElement!);
+    check(chip.parentElement!.querySelectorAll("[data-wager]").length === 1, "one wager chip");
+    const amount = Number(chip.dataset.wager);
+    const expected = [5000, 1000, 500, 200, 100].find(value => value <= amount);
+    check(Number(chip.dataset.value) === expected && chip.textContent === amount.toLocaleString("en-US"), "floored chip appearance and exact amount");
     for (const label of chip.children) {
       const b = rect(label);
       check(b.left >= ring.left && b.right <= ring.right && b.top >= ring.top && b.bottom <= ring.bottom,

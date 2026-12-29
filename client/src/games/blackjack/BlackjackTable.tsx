@@ -16,7 +16,7 @@ import {
   type BlackjackPublicHand,
 } from "../../../../shared/games/blackjack/types";
 import { formatAccountScore } from "../../../../shared/platform/scoreUnits";
-import { chipStacks } from "./chipStacks";
+import { chipDenomination } from "./chipDenomination";
 import styles from "./BlackjackTable.module.css";
 
 export type BlackjackTableSnapshot = BlackjackGameSnapshot;
@@ -35,12 +35,13 @@ type Props = {
 };
 
 type Denomination = (typeof betDenominations)[number];
+// Seat numbers start at the two centre positions, then alternate outward.
 const positions = [
-  [10, 28],
-  [26, 11],
   [42, 3],
   [58, 3],
+  [26, 11],
   [74, 11],
+  [10, 28],
   [90, 28],
 ] as const;
 const actionSeconds = decisionTimeMs / 1000;
@@ -100,15 +101,9 @@ function useSecondsLeft(deadline: number | null, serverTime?: number) {
 }
 
 function Chips({ amount }: { amount: number }) {
-  const stacks = chipStacks(amount);
   return (
-    <span className={styles.pile} data-groups={stacks.length} aria-hidden="true">
-      {stacks.map(({ value, count }) => (
-        <span className={styles.chip} data-value={value} data-count={count} key={value}>
-          <span>{value >= 1000 ? value / 1000 + "k" : value}</span>
-          {count > 1 && <b>×{count}</b>}
-        </span>
-      ))}
+    <span className={`${styles.chip} ${styles.wagerChip}`} data-value={chipDenomination(amount)} data-wager={amount}>
+      <span>{format(amount)}</span>
     </span>
   );
 }
@@ -341,7 +336,6 @@ export function BlackjackTable({
               ) : (
                 <div className={styles.betRing}>{chips}</div>
               )}
-              {total > 0 && <small className={styles.amount} data-wager={total}>{format(total)}</small>}
               {player?.hands.some(hand => hand.cards.length) ? (
                 <div className={styles.hands}>
                   {player.hands.map((hand, i) => (

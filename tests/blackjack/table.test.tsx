@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { chipStacks } from "../../client/src/games/blackjack/chipStacks";
+import { chipDenomination } from "../../client/src/games/blackjack/chipDenomination";
 import { BlackjackTable, type BlackjackTableSnapshot } from "../../client/src/games/blackjack/BlackjackTable";
 import { LocaleContext } from "../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../client/src/shared/i18n/messages";
@@ -141,22 +141,24 @@ test("natural Blackjack on a 100 chip bet displays 1.5 shared points",()=>{
   expect(html).not.toContain("+150");
 });
 
-test("chip groups are exact and bounded even for two doubled hands", () => {
-  expect(chipStacks(1200)).toEqual([{ value: 1000, count: 1 }, { value: 200, count: 1 }]);
-  expect(chipStacks(13500)).toEqual([
-    { value: 5000, count: 2 }, { value: 1000, count: 3 }, { value: 500, count: 1 },
-  ]);
-  for (let amount = 0; amount <= 200000; amount += 100) {
-    const stacks = chipStacks(amount);
-    expect(stacks.length).toBeLessThanOrEqual(5);
-    expect(stacks.reduce((sum, stack) => sum + stack.value * stack.count, 0)).toBe(amount);
+test("one chip uses the floored model and displays the full wager", () => {
+  expect(chipDenomination(0)).toBeUndefined();
+  expect(chipDenomination(100)).toBe(100);
+  expect(chipDenomination(300)).toBe(200);
+  expect(chipDenomination(1200)).toBe(1000);
+  expect(chipDenomination(13500)).toBe(5000);
+  for (let amount = 100; amount <= 200000; amount += 100) {
+    const model = chipDenomination(amount)!;
+    expect(model).toBeLessThanOrEqual(amount);
+    expect([100, 200, 500, 1000, 5000].some(value => value > model && value <= amount)).toBe(false);
   }
   const game = playing(true);
   game.players[2].hands[0].bet = 1200;
   for (const phase of ["playerTurns", "dealerTurn", "settlement"] as const) {
-    expect(render({ ...game, phase })).toContain('data-wager="1800">1,800');
+    expect(render({ ...game, phase })).toContain('data-value="1000" data-wager="1800"><span>1,800');
   }
-  expect(render({ ...betting(13500), phase: "dealing" })).toContain('data-value="5000" data-count="2"');
+  expect(render({ ...betting(13500), phase: "dealing" })).toContain('data-value="5000" data-wager="13500"><span>13,500');
+  expect(render(betting(300))).toContain('data-value="200" data-wager="300"><span>300');
 });
 
 test("stand is specific to stood hands and dealer total uses the upcard alone", () => {

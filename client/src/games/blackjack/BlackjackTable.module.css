@@ -156,7 +156,7 @@
 }
 .seat .badge {
   position: absolute;
-  top: calc(100% + 19px);
+  top: calc(100% + 7px);
   align-content: center;
 }
 .seat[data-active="true"] {
@@ -164,7 +164,7 @@
 }
 .betRing {
   box-sizing: border-box;
-  width: min(96%, 12cqw + 12px);
+  width: min(92%, clamp(46px, 7cqw, 92px));
   height: clamp(34px, 11cqh, 88px);
   display: grid;
   grid-template-columns: 100%;
@@ -198,41 +198,6 @@ button.betRing:enabled:hover {
 }
 @keyframes pulse {
   50% { transform: scale(.84); opacity: .65; }
-}
-.amount {
-  position: absolute;
-  top: calc(100% + 2px);
-  color: #fff2bd;
-  font: bold clamp(10px, 1vw, 14px)/1 Arial, sans-serif;
-  text-shadow: 0 1px 3px #000;
-}
-.pile {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 94%;
-  gap: 2%;
-}
-.pile .chip {
-  position: relative;
-  display: grid;
-  place-items: center;
-  grid-template-columns: 100%;
-  min-width: 0;
-  font: bold 10px/1 Arial, sans-serif;
-  box-shadow: 0 2px 0 #0008;
-}
-.pile .chip b {
-  position: absolute;
-  top: 75%;
-  background: #121e19;
-  border-radius: 5px;
-  padding: 1px;
-  font-size: max(8px, 1em);
-}
-.pile .chip:not([data-count="1"]) {
-  box-shadow: 0 2px 0 #251b17, 0 4px 0 var(--chip-color);
-  transform: translateY(-2px);
 }
 .hands {
   position: absolute;
@@ -454,7 +419,7 @@ button.betRing:enabled:hover {
   padding: 2px 4px;
   font-size: 18px;
 }
-.controls .chip, .pile .chip {
+.controls .chip, .wagerChip {
   --chip-color: #4879c1;
   box-sizing: border-box;
   width: clamp(32px, 4.8vw, 52px);
@@ -469,11 +434,16 @@ button.betRing:enabled:hover {
   text-shadow: 0 1px 2px #000;
 }
 .controls .chip { flex: none; }
-.pile .chip {
-  width: min(40%, 6.6cqh, 46px);
+.wagerChip {
+  width: min(90%, clamp(26px, 8.8cqh, 62px));
+  display: grid;
+  place-items: center;
   border-width: 1px;
   outline-width: 1px;
-  font-size: clamp(7px, min(.94cqw, 1.7cqh), 13px);
+  box-shadow: 0 2px 2px #0007;
+  font: bold clamp(7px, 1.1cqw, 14px)/1 Arial, sans-serif;
+  letter-spacing: -.025em;
+  white-space: nowrap;
 }
 .chip[data-value="200"] {
   --chip-color: #298d6a;
@@ -621,7 +591,7 @@ button.betRing:enabled:hover {
     --footer: 40px;
     bottom: calc(var(--footer) + var(--seat-y) * .32);
   }
-  .seat .badge { top: calc(100% + 14px); width: 100%; }
+  .seat .badge { top: calc(100% + 6px); width: 100%; }
   .seat .session { flex-basis: auto; max-width: 46%; }
   .betRing { height: clamp(29px, 11cqh, 40px); }
   .table[data-phase="waiting"] .seat { --footer: 61px; }
@@ -726,12 +696,8 @@ button.betRing:enabled:hover {
   }
 }
 
-@container (max-width:740px) {
-  .pile[data-groups="5"] .chip span { transform: scaleX(.81); }
-  .pile[data-groups="5"] .chip b { font-size: 7px; padding-inline: 0; }
-}
 @container (min-width:960px) {
-  .pile .chip { border-width: 2px; }
+  .wagerChip { border-width: 2px; }
 }
 @container (max-height:370px) {
   .table > .status { top: 52%; }
