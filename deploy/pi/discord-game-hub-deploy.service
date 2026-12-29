@@ -1,0 +1,10 @@
+[Unit]
+Description=Verify and pull Discord Game Hub production image
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/discord-game-hub-prod
+ExecStart=/bin/bash %h/discord-game-hub-prod/update.sh
+TimeoutStartSec=10min
+UMask=0077

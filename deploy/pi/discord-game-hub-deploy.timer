@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Discord Game Hub production image every five minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+Unit=discord-game-hub-deploy.service
+
+[Install]
+WantedBy=timers.target

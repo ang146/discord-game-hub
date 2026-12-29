@@ -23,7 +23,7 @@ The enhanced shared egg effect was accepted on the follow-up native test, except
 
 ## Deployment and verification
 
-Deployment after both games are accepted by the user: separate dev/prod apps, Docker, Pi4 ARM64 2GB resource test, Cloudflare, CI/CD, health/rollback/backup/reboot. For real Discord testing, run `npm run build` and serve the client with `npm run preview --workspace=client` alongside `npm run start --workspace=server`. Discord can cache development source modules for up to four hours; built hashed assets avoid stale source/CSS.
+Separate DEV / PROD Discord URL mappings and independent Cloudflare tunnels now point to Windows loopback 5173 and Pi loopback 18080. Both tunnel connectors and DNS routes are verified; the game origin is stopped. GitHub-hosted CI and five-minute signed-digest pull-based CD are implemented locally with smoke and rollback tests; first authorized publish/deployment and timer activation remain outstanding. No self-hosted runner is needed for the public repo. See [DEPLOYMENT.md](DEPLOYMENT.md). For real Discord testing, run `npm run build` and serve the client with `npm run preview --workspace=client` alongside `npm run start --workspace=server`. Discord can cache development source modules for up to four hours; built hashed assets avoid stale source/CSS.
 
 ## Further reading
 
