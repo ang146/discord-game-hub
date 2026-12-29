@@ -68,6 +68,7 @@ export interface V2SocketClient<View = BigTwoSnapshot> {
   becomeSpectator(roomId: string): Promise<V2RoomSnapshot<View>>;
   setReady(roomId: string, ready: boolean): Promise<V2RoomSnapshot<View>>;
   setSpectatorSharing(roomId: string, enabled: boolean): Promise<V2RoomSnapshot<View>>;
+  resetSpectatorSharing(): Promise<{ reset: true }>;
   transferHost(roomId: string, newHostUserId: string): Promise<V2RoomSnapshot<View>>;
   changeSelectedGame(roomId: string, gameId: string): Promise<V2RoomSnapshot<View>>;
   updatePreGameConfig(
@@ -206,6 +207,9 @@ export function createV2SocketClient<View = BigTwoSnapshot>(
     setSpectatorSharing: (roomId, enabled) =>
       request(socket, V2_SOCKET_EVENTS.SET_SPECTATOR_SHARING, { roomId, enabled },
         "Could not change spectator sharing"),
+    resetSpectatorSharing: () =>
+      request(socket, V2_SOCKET_EVENTS.RESET_SPECTATOR_SHARING, {},
+        "Could not delete spectator sharing preference"),
     transferHost: (roomId, newHostUserId) =>
       request(
         socket,

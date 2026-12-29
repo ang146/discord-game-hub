@@ -34,6 +34,14 @@ test('production serves the client, public runtime configuration and existing AP
     const auth = await fetch(url + '/api/token', { method: 'POST', headers: {'content-type':'application/json'}, body: '{}' });
     expect(auth.status).toBe(400);
     expect(await auth.json()).toEqual({ error: 'missing_code' });
+    expect(auth.headers.get('cache-control')).toBe('no-store');
+    const malformed = await fetch(url + '/api/token', {
+      method: 'POST',
+      headers: {'content-type':'application/json'},
+      body: '{"code":"synthetic-oauth-secret", invalid',
+    });
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toEqual({ error: 'invalid_request' });
     expect((await fetch(url + '/api/does-not-exist')).status).toBe(404);
     expect((await fetch(url + '/assets/missing.js')).status).toBe(404);
   } finally {

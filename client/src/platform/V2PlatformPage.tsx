@@ -102,6 +102,7 @@ export function V2PlatformPage({ userId, displayName, sdk }: Props) {
                 roomName={roomName}
                 onRoomNameChange={setRoomName}
                 onCreateRoom={createRoom}
+                onResetSpectatorSharing={platform.resetSpectatorSharing}
                 onJoin={(roomId) => platform.joinRoom(roomId, "AUTO_SEAT")}
                 onSpectate={(roomId) => platform.joinRoom(roomId, "SPECTATE")}
               />

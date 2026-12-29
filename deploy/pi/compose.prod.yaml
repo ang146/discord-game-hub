@@ -7,12 +7,18 @@ services:
       PORT: "3001"
       VITE_DISCORD_CLIENT_ID: ${VITE_DISCORD_CLIENT_ID:?Set the PROD Discord application ID in .env}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?Set the PROD Discord client secret in .env}
+      SPECTATOR_SHARING_KEY: ${SPECTATOR_SHARING_KEY:?Set a separate 32-byte hex key for this environment in .env}
       SPECTATOR_SHARING_PATH: /app/server/.local-data/spectator-sharing.json
     ports:
       - "127.0.0.1:18080:3001"
     volumes:
       - game-hub-data:/app/server/.local-data
     init: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
 
 volumes:

@@ -193,8 +193,8 @@ class MahjongGame implements GameRuntime {
       let action;
       try {
         action = resolveChoice(turn, this.bots.strategy(structuredClone(turn)));
-      } catch (error) {
-        console.error("Mahjong strategy failed", error);
+      } catch {
+        console.error("Mahjong strategy failed (details omitted to protect player data)");
         this.dispose();
         return;
       }

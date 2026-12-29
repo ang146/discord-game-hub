@@ -24,6 +24,7 @@ type Props = Readonly<{
   roomName: string;
   onRoomNameChange: (value: string) => void;
   onCreateRoom: () => void;
+  onResetSpectatorSharing?: () => Promise<boolean>;
   onJoin: (roomId: string) => Promise<void>;
   onSpectate: (roomId: string) => Promise<void>;
 }>;
@@ -38,12 +39,14 @@ export function V2LobbyView({
   roomName,
   onRoomNameChange,
   onCreateRoom,
+  onResetSpectatorSharing,
   onJoin,
   onSpectate,
 }: Props) {
   const t = useMessages();
   const [picking,setPicking] = useState(false);
   const [settings,setSettings] = useState(false);
+  const [sharingReset,setSharingReset] = useState(false);
   const selected = games?.find(game=>game.gameId===gameId);
   function submitCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +65,7 @@ export function V2LobbyView({
           <span className={styles.statusPill} role="status">
             {connectionState === "READY" ? t.live : connectionState === "CONNECTING" ? t.connecting : t.offline}
           </span>
-          <button type="button" className={styles.secondaryButton} onClick={()=>setSettings(true)}>{t.settings}</button>
+          <button type="button" className={styles.secondaryButton} onClick={()=>{setSharingReset(false);setSettings(true);}}>{t.settings}</button>
         </div>
       </div>
 
@@ -72,6 +75,16 @@ export function V2LobbyView({
           <h4>{t===zhHK?"通用":"General"}</h4>
           <label className={styles.fieldLabel}>{t.language}<LanguageSelect/></label>
           <AudioControls/>
+          {onResetSpectatorSharing && <div className={styles.fieldLabel}>
+            <button type="button" className={styles.secondaryButton}
+              disabled={isBusy || connectionState !== "READY"}
+              onClick={async () => setSharingReset(await onResetSpectatorSharing())}>
+              {t===zhHK?"刪除旁觀手牌分享設定":"Delete saved hand-sharing preference"}
+            </button>
+            {sharingReset && <span role="status">
+              {t===zhHK?"已刪除分享設定，手牌將保持私密。":"Preference deleted. Your concealed hand stays private."}
+            </span>}
+          </div>}
         </div>
       </Modal>}
       {people.length > 1 && (
