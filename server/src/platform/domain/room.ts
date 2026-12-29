@@ -168,6 +168,23 @@ export class Room<View = unknown> {
     return seat.seatNumber;
   }
 
+  moveToAvailableSeat(memberId: string, seatNumber: number): void {
+    this.assertWaiting();
+    this.requireMember(memberId);
+    const source = this.seatRecords.find((seat) => seat.memberId === memberId);
+    const target = this.seatRecords.find((seat) => seat.seatNumber === seatNumber && seat.memberId === null);
+    if (!source) throw new Error(`Member ${memberId} is not seated`);
+    if (!target) throw new Error(`Room ${this.roomId} has no available requested seat`);
+
+    // Validate both seats before changing either. The member remains seated
+    // throughout, keeping their existing occupancy order and host ownership.
+    target.memberId = memberId;
+    target.seatedOrder = source.seatedOrder;
+    clearSeat(source);
+    this.readyMemberIds.delete(memberId);
+    this.countdownDeadline = null;
+  }
+
   transferHost(requestingHostId: string, newHostId: string): void {
     if (this.currentHostMemberId !== requestingHostId) {
       throw new Error("Only the current host may transfer host ownership");

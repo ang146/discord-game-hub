@@ -282,7 +282,7 @@ function RoomContent({
                 room={room}
                 currentUserId={userId}
                 currentSeatActions={currentSeatActions}
-                onChooseSeat={room.status === "WAITING" && currentMember?.role === "SPECTATOR"
+                onChooseSeat={room.status === "WAITING" && currentMember
                   ? onTakeSeat : undefined}
                 isBusy={isBusy}
               />

@@ -16,7 +16,7 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 - **Documentation**: Produce comprehensive guides for deployment and recovery scenarios.
 
 ## Deferred Ideas (Not Approved)
-- **Room Management**: Sorting/filtering/history/invite shortcuts; optional invite-only rooms (cross-guild discovery is not planned); kick functionality; seat queue; manual seat switching; enhanced host controls; room capacity limit only if needed.
+- **Room Management**: Sorting/filtering/history/invite shortcuts; optional invite-only rooms (cross-guild discovery is not planned); kick functionality; seat queue; enhanced host controls; room capacity limit only if needed.
 - **Visual Enhancements**: Game selection and table preview for multiple registered games; oval tables, textures, background art, animated transitions and data-driven seat anchors.
 - **User Preferences**: Animation intensity toggles, visual theme preferences, persistent user settings.
 - **Data Persistence**: Persistent rooms/sessions/recovery/statistics/rankings/history/replay logs.

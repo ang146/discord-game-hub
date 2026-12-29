@@ -357,6 +357,31 @@ describe("Room application commands", () => {
     });
   });
 
+  test("takeSeat with a specific vacant seat directly moves a waiting seated member", () => {
+    const application = createV2Platform();
+    try {
+      createRoom(application);
+      const cmd = {guildId:"guild-a",roomId:"room-1",userId:"host"};
+      application.joinRoom({...cmd,userId:"second",displayName:"Second",preference:"AUTO_SEAT"});
+      application.setReady({...cmd,userId:"second",ready:true});
+      application.setReady({...cmd,ready:true});
+      const before = application.getRoom(cmd);
+      expect(before.startsAt).toBeTruthy();
+
+      expectApplicationError(() => application.takeSeat({...cmd,seatNumber:2}),"SEAT_UNAVAILABLE");
+      expectApplicationError(() => application.takeSeat({...cmd,seatNumber:5}),"SEAT_UNAVAILABLE");
+      expectApplicationError(() => application.takeSeat(cmd),"INVALID_OPERATION");
+      expect(application.getRoom(cmd).startsAt).toBe(before.startsAt);
+
+      const snapshot = application.takeSeat({...cmd,seatNumber:4});
+      expect(snapshot.seats.map(seat => seat.userId)).toEqual([null,"second",null,"host"]);
+      expect(snapshot.hostUserId).toBe("host");
+      expect(snapshot.readyUserIds).toEqual(["second"]);
+      expect(snapshot.startsAt).toBeNull();
+      expect(snapshot.members.find(member => member.userId === "host")).toMatchObject({role:"SEATED_PLAYER",seatNumber:4,ready:false});
+    } finally { application.dispose(); }
+  });
+
   test("becomeSpectator releases the user's seat and ready state", () => {
     const application = createV2Platform();
     createRoom(application);

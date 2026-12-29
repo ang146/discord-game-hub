@@ -304,7 +304,7 @@ export class PlatformApplication<View = unknown> {
     if (room.activeGame && (seatNumber !== undefined || !room.activeGame.intermission)) {
       throw new PlatformApplicationError("INVALID_OPERATION", "Seats are locked during play");
     }
-    if (member.role === "SEATED_PLAYER") {
+    if (member.role === "SEATED_PLAYER" && (seatNumber === undefined || room.status !== "WAITING")) {
       throw new PlatformApplicationError("INVALID_OPERATION", "User is already seated");
     }
     if (!room.seats.some(seat =>
@@ -313,7 +313,11 @@ export class PlatformApplication<View = unknown> {
       throw new PlatformApplicationError("SEAT_UNAVAILABLE", "Requested seat is unavailable");
     }
 
-    room.takeAvailableSeat(command.userId, seatNumber);
+    if (member.role === "SEATED_PLAYER" && seatNumber !== undefined) {
+      room.moveToAvailableSeat(command.userId, seatNumber);
+    } else {
+      room.takeAvailableSeat(command.userId, seatNumber);
+    }
     return this.changed(command.guildId, room, command.userId);
   }
 
