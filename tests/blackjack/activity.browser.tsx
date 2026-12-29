@@ -79,7 +79,7 @@ const settled = {
 function checkLayout(felt: Element) {
   const rect = (el: Element) => el.getBoundingClientRect();
   const boxes = Array.from(document.querySelectorAll(
-    "header > *, [data-seat] > *, [data-dealer-cards], [data-dealer-cards] + span, [aria-live=polite], [role=progressbar]",
+    "header > *, [data-seat] > *, [data-dealer-cards], [data-dealer-cards] + span, [aria-live=polite], [role=progressbar], [data-action], [role=status]",
   )).filter(el => rect(el).height && rect(el).width);
   for (const [i, el] of boxes.entries()) {
     const a = rect(el);
@@ -89,7 +89,23 @@ function checkLayout(felt: Element) {
         "collision " + el.className + "/" + other.className + JSON.stringify([a,b]));
     }
   }
+  for (const button of document.querySelectorAll("[data-action]")) {
+    const icon = rect(button.firstElementChild!);
+    const tile = rect(button);
+    check(Math.abs(icon.left + icon.right - tile.left - tile.right) < 2 && icon.bottom < tile.bottom - 10,
+      "action icon alignment " + button.textContent);
+  }
+  for (const chip of felt.querySelectorAll("[data-count]")) {
+    const ring = rect(chip.parentElement!.parentElement!);
+    for (const label of chip.children) {
+      const b = rect(label);
+      check(b.left >= ring.left && b.right <= ring.right && b.top >= ring.top && b.bottom <= ring.bottom,
+        "chip label outside zone " + label.textContent);
+    }
+  }
   for (const stack of felt.querySelectorAll("[data-stack]")) {
+    const parent = rect(stack.parentElement!);
+    check(rect(stack).left >= parent.left && rect(stack).right <= parent.right, "outside hand");
     const next = stack.parentElement!.nextElementSibling?.querySelector("[data-stack]");
     if (next) check(rect(stack).right < rect(next).left, "split collision");
     const cards = Array.from(stack.children);
@@ -97,12 +113,28 @@ function checkLayout(felt: Element) {
       const card = wrapper.firstElementChild!;
       const corner = card.lastElementChild!;
       const box = rect(card);
-      check(box.width >= (felt.clientWidth >= 1200 ? 65 : 32), "small card " + box.width);
+      check(box.width >= (felt.clientWidth >= 1200 ? 50 : 24), "small card " + box.width);
+      if (felt.clientWidth === 1280 && cards.length === 2 && parent.width > 150) {
+        check(Math.abs(box.width - felt.clientHeight * .14 * .8) < 1, "card scale");
+      }
       check(corner.children.length === 2 && rect(corner).left >= box.left && rect(corner).bottom <= box.bottom,
         "missing index");
+      for (const pip of [corner, card.firstElementChild!]) {
+        if (!rect(pip).width && pip !== corner && cards.length > 2) continue;
+        const [rank, suit] = Array.from(pip.children);
+        check(rank.textContent && suit.textContent && rect(rank).width && rect(suit).width &&
+          getComputedStyle(rank).color === getComputedStyle(suit).color, "rank and suit");
+        for (const part of [rank, suit]) {
+          const b = rect(part);
+          check(b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom,
+            "index outside card");
+          const above = cards[i + 1] && rect(cards[i + 1]);
+          check(!above || b.right <= above.left || b.top >= above.bottom, "covered " + part.textContent);
+        }
+      }
       if (cards[i + 1]) {
         const above = rect(cards[i + 1]);
-        check(above.top < box.top && above.bottom > box.top && above.bottom <= rect(corner).top,
+        check(above.left > box.left && above.top < box.top && above.bottom > box.top && above.bottom <= rect(corner).top,
           "covered index " + JSON.stringify([above, rect(corner)]));
       }
     }
@@ -139,13 +171,37 @@ async function verify() {
     if (amount === 400) push(live(betting(amount)));
     await reply(BLACKJACK_ACTION, live(betting(amount === 400 ? 200 : amount)),
       { ...target, kind: "bet", action: { kind: "add", amount: 200 } });
-    check(find('[data-seat="3"] button')?.textContent?.includes(String(amount)), "amount " + amount);
+    check(find('[data-seat="3"] [data-wager]')?.dataset.wager === String(amount), "amount " + amount);
   }
   check(find('[role="timer"]')?.textContent === "8", "bet timer");
   for (const [label, kind, amount] of [["Double bet","double",1200],["Undo","undo",600],["Clear","clear",0]] as const) {
     click(label);
     await reply(BLACKJACK_ACTION, live(betting(amount)), { ...target, kind: "bet", action: { kind } });
   }
+  const vacant = {
+    ...live(betting()), members: room.members.slice(0, 5),
+    seats: room.seats.map(s => s.seatNumber === 6 ? { ...s, userId: null } : s),
+  };
+  const seat = () => find('[data-seat="6"] button') as HTMLButtonElement;
+  push({ ...vacant, game: betting(600) });
+  check(seat().disabled && !seat().textContent, "must clear before moving");
+  const zoneTop = seat().getBoundingClientRect().top;
+  push({ ...live(betting(600)), members: room.members.map(m => ({ ...m, disconnected: m.userId === "5" })) });
+  check(find('[data-seat="6"]')!.getBoundingClientRect().top === zoneTop, "zone moved with badge");
+  push(vacant);
+  check(seat().ariaLabel?.includes("6") && seat().textContent === "+", "vacant plus");
+  seat().click();
+  await reply(events.TAKE_SEAT, {
+    ...vacant, game: { ...betting(), mySeat: 5 },
+    members: vacant.members.map(m => m.userId === "2" ? { ...m, seatNumber: 6 } : m),
+    seats: vacant.seats.map(s => s.seatNumber === 6 ? { ...s, userId: "2" } : s.userId === "2" ? { ...s, userId: null } : s),
+  }, { roomId: "room", seatNumber: 6 });
+  check(find('[data-seat="6"] [aria-label="Place bet 200"]'), "moved bettor");
+  for (const phase of ["dealing", "playerTurns", "dealerTurn", "settlement"]) {
+    push({ ...vacant, game: { ...betting(), phase } });
+    check(seat().disabled && !seat().textContent, "locked " + phase);
+  }
+  push(live(betting()));
   click("Spectate");
   const observer = { ...room.members[2], role: "SPECTATOR", seatNumber: null };
   function watching(game: BlackjackGameSnapshot) {
@@ -163,6 +219,7 @@ async function verify() {
   check(find('[data-phase="dealing"]'), "late ack");
   push(live(playing()));
   check(find('[aria-label="Hole card"]')?.textContent === "" && find('[role="timer"]')?.textContent === "15", "offer");
+  checkLayout(felt);
   click("Split");
   await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
   click("Hit");
@@ -181,8 +238,19 @@ async function verify() {
   push(live(longHands));
   check(felt.querySelectorAll("[data-stack]").length === 12, "six split pairs");
   checkLayout(felt);
+  const pairs = split.players.map(player => ({
+    ...player, hands: [0,1].map(() => ({
+      ...six, cards: [{ rank: "10" as const, suit: "♦" as const }, six.cards[1]],
+    })),
+  }));
+  push(live({ ...split, players: pairs }));
+  checkLayout(felt);
+  push(live(betting(49800)));
+  checkLayout(felt);
   const stage = location.hash.slice(1);
-  push(stage === "waiting" ? waiting : live(stage === "betting" ? betting(600) : stage === "split" ? split : settled));
+  push(stage === "vacant" ? { ...vacant, game: betting() } :
+    stage === "long" ? live(longHands) : stage === "actions" ? live(playing()) :
+    stage === "chips" ? live(betting(13800)) : stage === "waiting" ? waiting : live(stage === "betting" ? betting(600) : stage === "split" ? split : settled));
   check(felt.querySelectorAll("[data-seat]").length === 6 && felt.isConnected, "remount");
   for (const el of document.querySelectorAll("button,[data-seat]")) {
     const b = el.getBoundingClientRect();

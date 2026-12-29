@@ -133,9 +133,8 @@
 }
 .seat {
   position: absolute;
-  top: 50px;
-  bottom: 0;
-  justify-content: flex-end;
+  bottom: calc(var(--footer) + var(--seat-y) * .72);
+  --footer: clamp(59px, 11cqh, 86px);
   pointer-events: none;
   left: var(--seat-x);
   width: 15.5%;
@@ -152,13 +151,12 @@
   flex: none;
   pointer-events: auto;
 }
-/* Yield the space below long hands before they reach the room header. */
-.seat::after {
-  content: "";
-  flex: 0 1 var(--seat-y);
+.table[data-phase="waiting"] .seat {
+  --footer: clamp(72px, 15cqh, 100px);
 }
-.table[data-phase="waiting"] .badge {
-  min-height: clamp(56px, 6vw, 84px);
+.seat .badge {
+  position: absolute;
+  top: calc(100% + 19px);
   align-content: center;
 }
 .seat[data-active="true"] {
@@ -166,10 +164,10 @@
 }
 .betRing {
   box-sizing: border-box;
-  width: clamp(58px, 8cqw, 115px);
-  height: clamp(45px, 12cqh, 90px);
+  width: min(96%, 12cqw + 12px);
+  height: clamp(34px, 11cqh, 88px);
   display: grid;
-  place-content: center;
+  grid-template-columns: 100%;
   place-items: center;
   gap: 0;
   border: 2px solid #cdbb7d;
@@ -192,12 +190,53 @@ button.betRing:enabled {
 button.betRing:enabled:hover {
   background: #367a50;
 }
-.betRing small {
-  font-size: clamp(8px, 0.75vw, 10px);
-  font-weight: 500;
-  white-space: nowrap;
+.plus {
+  font: 500 clamp(30px, 9cqh, 60px)/.9 Arial, sans-serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plus { animation: pulse 1.6s ease-in-out infinite; }
+}
+@keyframes pulse {
+  50% { transform: scale(.84); opacity: .65; }
+}
+.amount {
+  position: absolute;
+  top: calc(100% + 2px);
+  color: #fff2bd;
+  font: bold clamp(10px, 1vw, 14px)/1 Arial, sans-serif;
+  text-shadow: 0 1px 3px #000;
+}
+.pile {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 94%;
+  gap: 2%;
+}
+.pile .chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-template-columns: 100%;
+  min-width: 0;
+  font: bold 10px/1 Arial, sans-serif;
+  box-shadow: 0 2px 0 #0008;
+}
+.pile .chip b {
+  position: absolute;
+  top: 75%;
+  background: #121e19;
+  border-radius: 5px;
+  padding: 1px;
+  font-size: max(8px, 1em);
+}
+.pile .chip:not([data-count="1"]) {
+  box-shadow: 0 2px 0 #251b17, 0 4px 0 var(--chip-color);
+  transform: translateY(-2px);
 }
 .hands {
+  position: absolute;
+  bottom: calc(100% + 4px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -217,34 +256,45 @@ button.betRing:enabled:hover {
   box-shadow: 0 0 0 1px #f3d176, 0 0 7px #e3b75c99;
 }
 .cardFan {
-  /* The hand supplies cqw and the table supplies cqh. */
-  --width: min(96cqw, clamp(40px, min(14cqh, 22cqh - var(--steps) * 1.6cqh), 102px));
-  --pip-size: clamp(11px, calc(var(--width) * .24), 22px);
-  --rise: calc(var(--pip-size) + 5px);
-  width: var(--width);
-  display: flex;
-  flex-direction: column-reverse;
+  /* The hand supplies cqw and the table supplies cqh. Budget horizontal
+     travel across the entire stack, including the second split hand. */
+  --width: min(74cqw, clamp(26px, min(11.2cqh, 17.6cqh - var(--steps) * 1.28cqh), 82px));
+  --pip-size: clamp(10px, calc(var(--width) * .25), 19px);
+  --rise: calc(var(--pip-size) + var(--width) * .03 + 2px);
+  --run: min(var(--pip-size) * 1.25 + 4px, (98cqw - var(--width)) / max(1, var(--steps)));
+  width: calc(var(--width) + var(--steps) * var(--run));
+  height: calc(var(--width) / .71 + var(--steps) * var(--rise));
+  position: relative;
   margin: 0 auto 3px;
 }
 .cardFan > span {
-  display: block;
-}
-.cardFan > span + span {
-  margin-bottom: calc(var(--rise) - var(--width) / .71);
+  position: absolute;
+  bottom: calc(var(--index) * var(--rise));
+  left: calc(var(--index) * var(--run));
+  width: var(--width);
 }
 .handValue {
   width: fit-content;
-  max-width: 100%;
   margin: auto;
-  min-width: min(100%, 52px);
-  font: 600 clamp(10px, 1.1vw, 14px)/1.12 sans-serif;
-  background: #123329;
-  padding: 2px;
-  border-radius: 4px;
+  min-width: 1.65em;
+  font: bold clamp(10px, 1.1vw, 14px)/1.65 Arial, sans-serif;
+  background: #102a24;
+  padding-inline: 3px;
+  border-radius: 1em;
 }
-.handValue span {
+.stood, .actionPanel [data-action="stand"] span {
+  border: .15em solid #ff716e;
+  border-radius: 50%;
+  width: 1em;
+  height: 1em;
+  background: linear-gradient(45deg, transparent 42%, #ff716e 43% 57%, transparent 58%);
+}
+.stood { display: inline-block; vertical-align: middle; margin-left: 2px; }
+.outcome {
   display: block;
-  color: #f1d28c;
+  color: #ffe79f;
+  font: bold clamp(9px, 1vw, 13px)/1.1 Arial, sans-serif;
+  overflow-wrap: anywhere;
 }
 .handValue[data-bust="true"] {
   color: #ffadad;
@@ -316,33 +366,6 @@ button.betRing:enabled:hover {
 .seat[data-self="true"] .badge,
 .seat[data-active="true"] .badge {
   border-color: #eacb7c;
-}
-.emptySeat {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 2px;
-  border: 1px dashed #c5b88a99;
-  border-radius: 12px;
-  color: #ecd6aa;
-  background: #152d2280;
-  padding: 8px 4px;
-  width: 100%;
-  min-height: 44px;
-  cursor: pointer;
-}
-.emptySeat span {
-  font-size: 21px;
-  line-height: 1;
-}
-.emptySeat small {
-  font-size: 10px;
-  white-space: nowrap;
-}
-.emptySeat:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .result {
   font-size: clamp(10px, 1.2vw, 16px);
@@ -431,12 +454,11 @@ button.betRing:enabled:hover {
   padding: 2px 4px;
   font-size: 18px;
 }
-.controls .chip {
+.controls .chip, .pile .chip {
   --chip-color: #4879c1;
   box-sizing: border-box;
   width: clamp(32px, 4.8vw, 52px);
-  height: clamp(32px, 4.8vw, 52px);
-  flex: none;
+  aspect-ratio: 1;
   border-radius: 50%;
   border: 3px dashed #f4f0de;
   background: var(--chip-color);
@@ -445,6 +467,13 @@ button.betRing:enabled:hover {
   font-size: clamp(8px, 1vw, 12px);
   padding: 0;
   text-shadow: 0 1px 2px #000;
+}
+.controls .chip { flex: none; }
+.pile .chip {
+  width: min(40%, 6.6cqh, 46px);
+  border-width: 1px;
+  outline-width: 1px;
+  font-size: clamp(7px, min(.94cqw, 1.7cqh), 13px);
 }
 .chip[data-value="200"] {
   --chip-color: #298d6a;
@@ -463,18 +492,16 @@ button.betRing:enabled:hover {
   box-shadow: 0 0 9px #ffdb63;
 }
 .actionPanel {
-  border: 1px solid #bea771;
-  background: #172d26;
+
   border-radius: 8px;
   overflow: hidden;
-  min-width: min(300px, 95%);
+  min-width: 0;
 }
 .actionPanel > div:last-child {
   display: flex;
   justify-content: center;
   gap: 6px;
-  padding: 4px;
-  flex-wrap: wrap;
+  padding: 2px;
 }
 .progressTrack {
   height: 4px;
@@ -518,9 +545,6 @@ button.betRing:enabled:hover {
   .avatar {
     width: 17px;
     height: 17px;
-  }
-  .emptySeat small {
-    font-size: 9px;
   }
 }
 @container (max-height:460px) {
@@ -590,28 +614,17 @@ button.betRing:enabled:hover {
   .dealerName {
     font-size: 10px;
   }
-  .cardFan {
-    --width: min(96cqw, clamp(32px, calc(20cqh - var(--steps) * 6px), 54px));
-    --pip-size: 11px;
-    --rise: 15px;
-  }
 }
-@container (max-height:320px) {
-  .table > .status {
-    top: 50%;
-    font-size: 11px;
-    padding: 1px 6px;
+@container (max-height:370px) {
+  .table > .status { top: 40%; font-size: 11px; padding: 1px 6px; }
+  .seat {
+    --footer: 40px;
+    bottom: calc(var(--footer) + var(--seat-y) * .32);
   }
-  .seat:has(.hands) .badge {
-    width: 100%;
-  }
-  .seat:has(.hands) .session {
-    flex-basis: auto;
-    max-width: 46%;
-  }
-  .seat:is([data-seat="3"], [data-seat="4"])::after {
-    flex-basis: 1cqh;
-  }
+  .seat .badge { top: calc(100% + 14px); width: 100%; }
+  .seat .session { flex-basis: auto; max-width: 46%; }
+  .betRing { height: clamp(29px, 11cqh, 40px); }
+  .table[data-phase="waiting"] .seat { --footer: 61px; }
   .dealerTotal {
     left: 102%;
   }
@@ -622,13 +635,6 @@ button.betRing:enabled:hover {
     position: absolute;
     right: 105%;
     top: 5px;
-  }
-  .seat::after {
-    flex-basis: calc(var(--seat-y) * .85);
-  }
-  .cardFan {
-    --rise: 14px;
-    margin-bottom: 1px;
   }
 }
 @container (max-width:559px) {
@@ -652,5 +658,84 @@ button.betRing:enabled:hover {
   }
   .chips {
     scrollbar-width: none;
+  }
+}
+
+.banner {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  font-weight: bold;
+}
+.banner strong { color: #ffdf90; font-size: 1.25em; }
+.controls:has(.actionPanel) { position: relative; }
+.controls:has(.actionPanel) .status { position: absolute; right: 73%; }
+.controls .actionPanel button {
+  padding: 2px;
+  min-width: clamp(55px, 7vw, 100px);
+  background: #213f36;
+  border-color: #547566;
+  font-size: clamp(11px, 1.2vw, 16px);
+}
+.actionPanel button span {
+  display: grid;
+  place-items: center;
+  margin: 2px auto 5px;
+  font: bold clamp(19px, 4cqh, 35px)/1 Arial, sans-serif;
+  width: 1em;
+  height: 1em;
+}
+.actionPanel [data-action="hit"] span::before { content: "+"; color: #62eb97; font-size: 1.36em; line-height: .7; }
+.actionPanel [data-action="split"] span::before { content: "↖↗"; color: #93ceff; font-size: .72em; letter-spacing: -.16em; padding-right: .16em; }
+.actionPanel [data-action="double"] span { transform: rotate(45deg) scale(.86); background: #ffce58; border-radius: 12%; }
+.actionPanel [data-action="double"] span::before { content: "×2"; transform: rotate(-45deg); color: #332812; font-size: .65em; }
+@container (max-width:559px) {
+  .controls:has(.actionPanel) .status { position: static; }
+}
+@container (max-height:460px) {
+  .controls:has(.actionPanel) { height: 62px; }
+}
+
+@container (max-height:280px) {
+  .seat { bottom: calc(var(--footer) + var(--seat-y) * .07); }
+  .dealer .dealerCards > div, .dealer .dealerCards > span > div { width: 27px; --pip-size: 9px; }
+  .cardFan:has(> :nth-child(5)) {
+    --width: 24px;
+    --pip-size: 9px;
+    --rise: 11px;
+    margin-bottom: 1px;
+  }
+  .hands { bottom: calc(100% + 2px); }
+  .handValue { line-height: 1.4; }
+}
+
+.cardFan > span:not(:last-child) {
+  --stack-center-display: none;
+  --stack-index-direction: column;
+  --stack-index-left: 1px;
+}
+/* With several cards the left edge narrows. Use the complete lower
+   index instead of leaving fragments of the upper index visible. */
+.cardFan:has(> :nth-child(3)) > span:not(:last-child) {
+  --stack-index-display: none;
+}
+@container (max-width:65px) {
+  .cardFan:has(> :nth-child(2):last-child) {
+    --width: min(98cqw - 12.5px, max(24px, 11.2cqh));
+    --pip-size: 9px;
+  }
+}
+
+@container (max-width:740px) {
+  .pile[data-groups="5"] .chip span { transform: scaleX(.81); }
+  .pile[data-groups="5"] .chip b { font-size: 7px; padding-inline: 0; }
+}
+@container (min-width:960px) {
+  .pile .chip { border-width: 2px; }
+}
+@container (max-height:370px) {
+  .table > .status { top: 52%; }
+  .table:is([data-phase="waiting"], [data-phase="betting"]) .feltRules {
+    width: min(75cqw, 114cqh);
   }
 }

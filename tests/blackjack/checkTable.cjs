@@ -24,7 +24,7 @@ fs.writeFileSync(
     "</style><link rel=stylesheet href=ui.css><div id=root></div><script src=ui.js></script>",
 );
 for (const [w, h, stage] of [
-  ...(activity ? [[640,320,"split"], [500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
+  ...(activity ? [[568,320,"actions"], [1024,576,"split"], [640,320,"long"], [500,500,"chips"], [1280,720,"actions"], [844,390,"vacant"], [640,320,"split"], [500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
   [640, 320, "betting"],
   [844, 390, "split"],
   [500, 500, "betting"],
