@@ -3,7 +3,7 @@ set -euo pipefail
 
 image="${1:?image required}"
 platform="${2:?platform required}"
-name="game-hub-ci-smoke"
+name="game-hub-ci-smoke-$$"
 base="http://127.0.0.1:18081"
 cleanup() {
   docker rm -f "$name" >/dev/null 2>&1 || true
@@ -11,7 +11,18 @@ cleanup() {
 trap cleanup EXIT
 
 if [[ "$image" == *@sha256:* ]]; then
-  docker pull --platform "$platform" "$image"
+  # A just-pushed digest may not be readable immediately on every registry replica.
+  for ((pull_attempt=1; pull_attempt<=6; pull_attempt++)); do
+    if docker pull --platform "$platform" "$image"; then
+      break
+    fi
+    if ((pull_attempt == 6)); then
+      echo "Image pull failed after six attempts ($platform)" >&2
+      exit 1
+    fi
+    echo "Image not readable yet; retrying ($pull_attempt/6)."
+    sleep 10
+  done
 fi
 docker run -d --name "$name" --platform "$platform" --pull never \
   -p 127.0.0.1:18081:3001 \

@@ -28,6 +28,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: bash tests/deployment/pull-deploy.test.sh
+      - run: bash tests/deployment/ci-smoke-retry.test.sh
       - name: Build and smoke-test production container
         run: |
           docker build -t discord-game-hub:ci .
@@ -89,7 +90,25 @@ jobs:
             exit 0
           fi
           cosign sign --yes "$IMAGE@$DIGEST"
-          cosign verify --certificate-identity "https://github.com/ang146/discord-game-hub/.github/workflows/ci.yml@refs/heads/$GITHUB_REF_NAME" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$IMAGE@$DIGEST" >/dev/null
+          # Registry signature and tag changes can take a few seconds to propagate.
+          verified=false
+          for attempt in {1..6}; do
+            if cosign verify --certificate-identity "https://github.com/ang146/discord-game-hub/.github/workflows/ci.yml@refs/heads/$GITHUB_REF_NAME" --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$IMAGE@$DIGEST" >/dev/null; then
+              verified=true
+              break
+            fi
+            sleep 10
+          done
+          [[ "$verified" == true ]]
+          # Recheck the branch after waiting for signature verification.
+          [[ "$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)" == "$GITHUB_SHA" ]] || exit 0
           docker buildx imagetools create --tag "$IMAGE:$GITHUB_REF_NAME" "$IMAGE@$DIGEST"
-          [[ "$(docker buildx imagetools inspect "$IMAGE:$GITHUB_REF_NAME" --format '{{.Manifest.Digest}}')" == "$DIGEST" ]]
-          echo "Released $IMAGE@$DIGEST"
+          for attempt in {1..6}; do
+            if [[ "$(docker buildx imagetools inspect "$IMAGE:$GITHUB_REF_NAME" --format '{{.Manifest.Digest}}')" == "$DIGEST" ]]; then
+              echo "Released $IMAGE@$DIGEST"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Published tag could not be verified" >&2
+          exit 1
