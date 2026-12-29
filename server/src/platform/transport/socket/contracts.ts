@@ -1,4 +1,4 @@
-import { MAHJONG_ACTION, type MahjongSnapshot } from "../../../../../shared/games/mahjong/v2Mahjong";
+import { MAHJONG_ACTION } from "../../../../../shared/games/mahjong/v2Mahjong";
 import type {
   JsonObject,
   LeaveRoomResult as PlatformLeaveResult,
@@ -7,11 +7,11 @@ import type {
   RoomSnapshot as PlatformRoomSnapshot,
 } from "../../application";
 import { V2_SOCKET_EVENTS } from "../../../../../shared/platform/v2SocketEvents";
-import type { BigTwoSnapshot } from "../../../../../shared/games/big-two/v2BigTwo";
+import type { V2GameView } from "../../../../../shared/platform/v2GameView";
+import { BLACKJACK_ACTION } from "../../../../../shared/games/blackjack/types";
 
-// Only the test composition enables Mahjong.
-type RoomSnapshot = PlatformRoomSnapshot<BigTwoSnapshot | MahjongSnapshot>;
-type LeaveRoomResult = PlatformLeaveResult<BigTwoSnapshot | MahjongSnapshot>;
+type RoomSnapshot = PlatformRoomSnapshot<V2GameView>;
+type LeaveRoomResult = PlatformLeaveResult<V2GameView>;
 
 export { V2_SOCKET_EVENTS };
 export type { V2SocketEventName } from "../../../../../shared/platform/v2SocketEvents";
@@ -78,6 +78,7 @@ export type TransportResponse<T> = TransportSuccess<T> | TransportFailure;
 
 export type V2EventResponseData = Readonly<{
   [V2_SOCKET_EVENTS.SYNC]: { lobby: LobbySnapshot; room: RoomSnapshot | null };
+  [BLACKJACK_ACTION]: RoomSnapshot;
   [MAHJONG_ACTION]: RoomSnapshot;
   [V2_SOCKET_EVENTS.BIG_TWO]: RoomSnapshot;
   [V2_SOCKET_EVENTS.LIST_ROOMS]: LobbySnapshot;

@@ -84,6 +84,8 @@ export type BlackjackRequest = BlackjackRequestTarget & (
 export type BlackjackGameSnapshot = Omit<BlackjackSnapshot, "gameId"> & {
   gameId: typeof BLACKJACK_GAME_ID;
   runtimeId: string;
+  /** Committed net points in this runtime, keyed by participant user ID. */
+  sessionScores: Readonly<Record<string, string>>;
   serverTime: number;
   nextAt: number | null;
   canChangeSeats: boolean;

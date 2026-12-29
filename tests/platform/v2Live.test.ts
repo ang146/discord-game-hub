@@ -12,16 +12,18 @@ import { io, type Socket } from "socket.io-client";
 import { expect, test } from "vitest";
 import { V2SessionStore } from "../../server/src/auth/session";
 import { attachV2Platform } from "../../server/src/platform/attachV2Platform";
-import { createMahjongSocketClient, createV2SocketClient, type V2Snapshot } from "../../client/src/platform/v2SocketClient";
+import { BLACKJACK_ACTION, type BlackjackCard, type BlackjackGameSnapshot } from "../../shared/games/blackjack/types";
+import { SUITS } from "../../shared/games/big-two/types";
+import { createBlackjackSocketClient, createMahjongSocketClient, createV2SocketClient, type V2Snapshot } from "../../client/src/platform/v2SocketClient";
 import type { BigTwoSnapshot } from "../../shared/games/big-two/v2BigTwo";
 import { sortCards } from "../../shared/games/big-two/cardLogic";
 import { V2_EGG, V2_LOBBY_PEOPLE, V2_SOCKET_EVENTS, type EggThrow, type LobbyPerson } from "../../shared/platform/v2SocketEvents";
 
-async function livePlatform(sharingStore?: SpectatorSharingStore, scoreStore?: ScoreStore) {
+async function livePlatform(sharingStore?: SpectatorSharingStore, scoreStore?: ScoreStore, blackjackShoeFactory?: () => BlackjackCard[]) {
   const http = createServer();
   const server = new Server(http);
   const sessions = new V2SessionStore();
-  const dispose = attachV2Platform(server, sessions, { sharingStore, scoreStore });
+  const dispose = attachV2Platform(server, sessions, { sharingStore, scoreStore, blackjackShoeFactory });
   const sockets: Socket[] = [];
   http.listen(0, "127.0.0.1");
   await once(http, "listening");
@@ -250,7 +252,7 @@ test("the authenticated Activity composition advertises and creates Mahjong by d
   const {connect,close} = await livePlatform();
   try {
     const {client} = await connect("player");
-    expect((await client.sync()).games?.map(game => game.gameId)).toEqual(["big-two","mahjong"]);
+    expect((await client.sync()).games?.map(game => game.gameId)).toEqual(["big-two","mahjong","blackjack"]);
     const room = await client.createRoom({roomId:"mahjong",roomName:"Mahjong",gameId:"mahjong"});
     expect(room.selectedGame.gameId).toBe("mahjong");
     expect(room.preGameConfiguration).toMatchObject({circles:1});
@@ -277,7 +279,7 @@ test("authenticated Activity defaults new rooms to Big Two while offering Mahjon
   const {connect,close} = await livePlatform();
   try {
     const {client}=await connect("player");
-    expect((await client.sync()).games?.map(game=>game.gameId)).toEqual(["big-two","mahjong"]);
+    expect((await client.sync()).games?.map(game=>game.gameId)).toEqual(["big-two","mahjong","blackjack"]);
     const room = await client.createRoom({roomId:"default",roomName:"Table"});
     expect(room.selectedGame.gameId).toBe("big-two");
     expect((await client.changeSelectedGame(room.roomId,"mahjong")).selectedGame.gameId).toBe("mahjong");
@@ -418,3 +420,96 @@ test("private shared score survives serving-process restart and reset is scoped 
     rmdirSync(dir);
   }
 });
+
+test("authenticated Blackjack locks bets, settles two rounds by account and persists only permanent scores", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "blackjack-live-"));
+  const path = join(dir, "score.json.enc");
+  const key = "22".repeat(32);
+  const store = new FileScoreStore(path, key);
+  const seed = new ScoreService(store);
+  seed.begin("prior", 1, ["alice"]);
+  seed.settle("prior", 1, new Map([["alice", 900n]]));
+  // Repeated short shoe gives 18 against 17. Stand wins, hit busts.
+  const ranks = ["10", "10", "8", "7", "K"] as const;
+  let live = await livePlatform(undefined, store, () =>
+    ranks.map((rank, index) => ({ rank, suit: SUITS[index % 4] })));
+  const roomId = "twenty-one";
+  try {
+    const [a, b, c] = await Promise.all(["alice", "bob", "carol"].map(id => live.connect(id)));
+    const alice = createBlackjackSocketClient(a.socket);
+    const bob = createBlackjackSocketClient(b.socket);
+    const carol = createBlackjackSocketClient(c.socket);
+    const updates: BlackjackGameSnapshot[] = [];
+    alice.subscribe(({ room }) => { if (room?.game) updates.push(room.game); });
+    const waitFor = async (phase: BlackjackGameSnapshot["phase"], roundNumber: number) => {
+      await expect.poll(() => updates.at(-1), { timeout: 12000 }).toMatchObject({ phase, roundNumber });
+      return updates.at(-1)!;
+    };
+    const room = await alice.createRoom({ roomId, roomName: "21", gameId: "blackjack" });
+    expect(room.seats).toHaveLength(6);
+    await alice.setReady(roomId, true);
+    const first = await waitFor("betting", 1);
+    const { runtimeId, roundId } = first;
+    expect(first).toMatchObject({ gameId: "blackjack", roundId: runtimeId + ":1", sessionScores: { alice: "0" } });
+    const bet = { roomId, runtimeId, roundId, kind: "bet", action: { kind: "add", amount: 100 } } as const;
+    await expect(bob.blackjack(bet)).rejects.toMatchObject({ code: "NOT_ROOM_MEMBER" });
+    expect((await bob.joinRoom(roomId, "AUTO_SEAT")).game?.mySeat).toBe(1);
+    await bob.blackjack(bet);
+    expect((await bob.takeSeat(roomId, 6)).game).toMatchObject({ mySeat: 5, bets: [] });
+    for (const spoof of [{ userId: "bob" }, { seat: 5 }, { netPoints: "500" }, { action: { kind: "add", amount: 1 } }]) {
+      await expect(a.socket.emitWithAck(BLACKJACK_ACTION, { ...bet, ...spoof }))
+        .resolves.toMatchObject({ ok: false, error: { code: "INVALID_REQUEST" } });
+    }
+    await expect(alice.blackjack({ ...bet, runtimeId: "stale" })).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    const before = Date.now();
+    const wager = (await alice.blackjack(bet)).game!;
+    expect(wager.bettingDeadline).toBeGreaterThanOrEqual(before + 8000);
+    expect(wager.bettingDeadline).toBeLessThanOrEqual(wager.serverTime + 8000);
+    expect(wager.bets).toEqual([{ seat: 0, userId: "alice", amount: 100, canUndo: true }]);
+    expect((await alice.getScore()).score).toBe("900");
+    const play = await waitFor("playerTurns", 1);
+    expect(updates.find(view => view.phase === "dealing")?.serverTime).toBeGreaterThanOrEqual(wager.bettingDeadline!);
+    expect(play.players.map(p => p.userId)).toEqual(["alice"]);
+    const observer = (await carol.joinRoom(roomId, "AUTO_SEAT")).game!;
+    expect(observer.mySeat).toBeNull();
+    expect(observer.activeTurn?.actions).toEqual([]);
+    expect(observer.dealer).toEqual({ cards: [{ rank: "10", suit: SUITS[1] }], hiddenCards: 1, value: null });
+    expect(observer).not.toHaveProperty("shoe");
+    await expect(carol.takeSeat(roomId, 3)).rejects.toThrow();
+    await expect(bob.takeSeat(roomId, 3)).rejects.toThrow();
+    await expect(alice.blackjack(bet)).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    const stand = { roomId, runtimeId, roundId, kind: "act", action: "stand", turnId: play.activeTurn!.turnId } as const;
+    for (const peer of [bob, carol]) {
+      await expect(peer.blackjack(stand)).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    }
+    await expect(alice.blackjack({ ...stand, turnId: stand.turnId + 1 })).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    await alice.blackjack(stand);
+    expect((await waitFor("settlement", 1)).sessionScores).toEqual({ alice: "100", bob: "0" });
+    expect((await alice.getScore()).score).toBe("1000");
+    const second = await waitFor("betting", 2);
+    expect(second.roundId).toBe(runtimeId + ":2");
+    await alice.leaveRoom(roomId);
+    expect((await bob.sync()).room?.game?.sessionScores).toEqual({ bob: "0" });
+    await bob.takeSeat(roomId, 1);
+    expect((await alice.joinRoom(roomId, "AUTO_SEAT")).game).toMatchObject({
+      mySeat: 1, sessionScores: { alice: "100", bob: "0" },
+    });
+    await expect(alice.blackjack(bet)).rejects.toMatchObject({ code: "INVALID_OPERATION" });
+    await alice.blackjack({ ...bet, roundId: second.roundId, action: { kind: "add", amount: 200 } });
+    const next = await waitFor("playerTurns", 2);
+    await alice.blackjack({ ...stand, roundId: second.roundId, turnId: next.activeTurn!.turnId, action: "hit" });
+    expect(await waitFor("settlement", 2)).toMatchObject({
+      sessionScores: { alice: "-100", bob: "0" },
+      settlement: { entries: [{ userId: "alice", netPoints: "-200", hands: [{ outcome: "bust" }] }] },
+    });
+    expect((await alice.getScore()).score).toBe("800");
+    await live.close();
+    live = await livePlatform(undefined, new FileScoreStore(path, key));
+    expect(await (await live.connect("alice")).client.getScore()).toEqual({ score: "800", canReset: true });
+    expect((await (await live.connect("bob")).client.getScore()).score).toBe("0");
+  } finally {
+    await live.close();
+    unlinkSync(path);
+    rmdirSync(dir);
+  }
+}, 45_000);

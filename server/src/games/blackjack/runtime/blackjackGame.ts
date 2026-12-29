@@ -43,6 +43,7 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
   readonly gameId = BLACKJACK_GAME_ID;
   readonly runtimeId = randomUUID();
   private readonly engine: BlackjackEngine;
+  private readonly sessionScores = new Map<string, bigint>();
   private readonly knownSeats = new Map<BlackjackSeat, string>();
   private pendingDepartures: { seat: BlackjackSeat; userId: string }[] = [];
   private nextAt: number | null = null;
@@ -147,6 +148,11 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
             if (!view.settlement) throw new Error("Missing Blackjack settlement");
             const deltas = new Map(view.settlement.entries.map(entry => [entry.userId, BigInt(entry.netPoints)]));
             this.options.scoreRounds?.settle(this.runtimeId, view.roundNumber, deltas);
+            // The service may already have committed via its own retry timer.
+            // roundCommitted gates the local credit in either case.
+            for (const [id, delta] of deltas) {
+              this.sessionScores.set(id, (this.sessionScores.get(id) ?? 0n) + delta);
+            }
             this.roundCommitted = true;
             if (this.scoreBlocked) this.clearSchedule();
             this.scoreBlocked = false;
@@ -241,8 +247,15 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
     const connected = mySeat !== null && !this.room.isDisconnected(viewerId);
     const canChangeSeats = this.canChangeSeats();
     const turn = view.activeTurn;
+    const participants = new Set(this.knownSeats.values());
+    for (const player of view.players) participants.add(player.userId);
+    for (const id of this.sessionScores.keys()) {
+      if (this.room.getMember(id)) participants.add(id);
+    }
     return {
       ...view, gameId: this.gameId, runtimeId: this.runtimeId,
+      sessionScores: Object.fromEntries(Array.from(participants, id =>
+        [id, (this.sessionScores.get(id) ?? 0n).toString()])),
       serverTime: Date.now(), nextAt: this.nextAt,
       canChangeSeats, canBet: connected && canChangeSeats, mySeat,
       activeTurn: turn ? { ...turn, actions: connected && turn.userId === viewerId ? turn.actions : [] } : null,

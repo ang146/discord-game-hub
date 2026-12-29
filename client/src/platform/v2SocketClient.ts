@@ -1,3 +1,4 @@
+import { BLACKJACK_ACTION, type BlackjackRequest, type BlackjackGameSnapshot } from "../../../shared/games/blackjack/types";
 import { MAHJONG_ACTION, type MahjongRequest, type MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
 import type { BigTwoSnapshot } from "../../../shared/games/big-two/v2BigTwo";
 import type { BigTwoRequest } from "../../../shared/games/big-two/v2BigTwo";
@@ -95,6 +96,14 @@ const TRANSPORT_ERROR_CODES = new Set<V2TransportErrorCode>([
   "AUTHENTICATION_REQUIRED",
   "INTERNAL_ERROR",
 ]);
+
+export function createBlackjackSocketClient(socket: V2SocketLike<BlackjackGameSnapshot>) {
+  return {
+    ...createV2SocketClient<BlackjackGameSnapshot>(socket),
+    blackjack: (payload: BlackjackRequest) =>
+      request<V2RoomSnapshot<BlackjackGameSnapshot>>(socket, BLACKJACK_ACTION, payload, "Could not play Blackjack"),
+  };
+}
 
 export function createMahjongSocketClient(socket: V2SocketLike<MahjongSnapshot>) {
   return {
