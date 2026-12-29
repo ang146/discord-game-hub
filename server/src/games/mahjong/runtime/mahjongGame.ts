@@ -139,6 +139,7 @@ class MahjongGame implements GameRuntime {
     if (!this.scores || !this.settlement) return;
     const deltas = new Map<string, bigint>();
     this.scoreOwners.forEach((owner, index) => {
+      // One raw Mahjong point = one shared point (100 stored hundredths).
       if (owner !== null) deltas.set(owner, this.settlement!.deltas[index] * 100n);
     });
     try {

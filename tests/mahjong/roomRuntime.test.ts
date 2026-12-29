@@ -117,7 +117,7 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   expect(result.result).not.toHaveProperty("fixed");
   expect(result.progress.totals).toEqual(result.result?.deltas);
   expect(people.slice(0,4).map(({userId}) => app.getScore({userId}).score))
-    .toEqual(["-12800","25600","-6400","-6400"]);
+    .toEqual(["-128","256","-64","-64"]);
   expect(app.getScore(viewer).score).toBe("0");
   expect(() => app.resetScore(host)).toThrow("Score can only be reset");
   expect(app.sync(viewer).room?.game?.result).toEqual(result.result);
@@ -132,7 +132,7 @@ test("simultaneous responders keep their revision and reveal no partial reply or
   expect(result.hand.concealed).toEqual([]);
   vi.advanceTimersByTime(200);
   expect(view(4).result).toBeNull();
-  expect(people.slice(0,4).map(({userId}) => app.getScore({userId}).score)).toEqual(["-12800","25600","-6400","-6400"]);
+  expect(people.slice(0,4).map(({userId}) => app.getScore({userId}).score)).toEqual(["-128","256","-64","-64"]);
   expect(JSON.stringify(result)).not.toContain("shape");
   app.dispose();
   expect(vi.getTimerCount()).toBe(0);

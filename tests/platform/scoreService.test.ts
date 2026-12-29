@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import { ScoreService, type ScoreState, type ScoreStore } from "../../server/src/platform/application/scoreService";
+import { formatAccountScore, ScoreService, type ScoreState, type ScoreStore } from "../../server/src/platform/application/scoreService";
 import { FileScoreStore } from "../../server/src/platform/storage/fileScoreStore";
 import { bigTwoPermanentDeltas } from "../../server/src/games/big-two/rules/permanentScore";
 import { createV2Platform } from "../../server/src/platform/attachV2Platform";
@@ -88,7 +88,7 @@ test("canceled uncompleted round releases pending; unresolved owner in lobby sti
   scores.begin("r2",1,[id.userId]);
   scores.settle("r2",1,new Map([[id.userId,50n]]));
   app.createRoom({ guildId:"other", roomId:"table", roomName:"Table", displayName:"Alice", ...id });
-  expect(app.getScore(id)).toEqual({score:"50",canReset:false, scorePublic: true});
+  expect(app.getScore(id)).toEqual({score:"0.5",canReset:false, scorePublic: true});
   expect(() => app.resetScore(id)).toThrow();
   app.leaveRoom({guildId:"other",roomId:"table",...id});
   expect(app.resetScore(id)).toEqual({score:"0",canReset:true, scorePublic: true});
@@ -168,12 +168,12 @@ test("waiting projection scopes permanent totals to actual room members, own pri
   scores.begin("prior",1,["a","b","c"]);
   scores.settle("prior",1,new Map([["a",123n],["b",-456n],["c",777n]]));
   try {
-    expect(app.sync(a).accountScore).toEqual({score:"123",canReset:true,scorePublic:true});
+    expect(app.sync(a).accountScore).toEqual({score:"1.23",canReset:true,scorePublic:true});
     app.createRoom({...a,roomName:"Room"});
     app.joinRoom({...b,preference:"AUTO_SEAT"});
     app.joinRoom({...spectator,preference:"SPECTATE"});
-    expect(app.getRoom(a).members.map(member=>member.permanentScore)).toEqual(["123","-456","777"]);
-    expect(app.getRoom(a).spectators[0].permanentScore).toBe("777");
+    expect(app.getRoom(a).members.map(member=>member.permanentScore)).toEqual(["1.23","-4.56","7.77"]);
+    expect(app.getRoom(a).spectators[0].permanentScore).toBe("7.77");
     expect(app.getRoom({...a,userId:undefined}).members.every(m=>!("permanentScore" in m))).toBe(true);
     expect(()=>app.getRoom(outside)).toThrow();
     expect(app.sync(outside).room).toBeNull();
@@ -183,7 +183,7 @@ test("waiting projection scopes permanent totals to actual room members, own pri
     expect(app.setScoreVisibility({...b,scorePublic:false})).toEqual({scorePublic:false});
     expect(changed).toEqual(["g"]);
     expect(app.getRoom(a).members.find(m=>m.userId==="b")).not.toHaveProperty("permanentScore");
-    expect(app.getRoom(b).members.find(m=>m.userId==="b")?.permanentScore).toBe("-456");
+    expect(app.getRoom(b).members.find(m=>m.userId==="b")?.permanentScore).toBe("-4.56");
     expect(app.getRoom(b).scorePublic).toBe(false);
     expect(app.getRoom(a).scorePublic).toBe(true);
     expect(app.getRoom(b).spectatorSharing).toBe(false);
@@ -204,4 +204,19 @@ test("waiting projection scopes permanent totals to actual room members, own pri
     expect(app.getRoom(a).members.every(m=>!("permanentScore" in m))).toBe(true);
     stop();
   } finally { app.dispose();vi.useRealTimers(); }
+});
+
+test.each([[0n,"0"],[1n,"0.01"],[-1n,"-0.01"],[20n,"0.2"],[150n,"1.5"],[-150n,"-1.5"],[100n,"1"],[123456789012345678901n,"1234567890123456789.01"]] as const)("hundredth-unit score %s displays exactly as %s",(units,expected)=>{
+  expect(formatAccountScore(units)).toBe(expected);
+});
+test("mixed game settlements use identical hundredth units without rounding",()=>{
+  const scores=new ScoreService();const app=createV2Platform(scores);
+  const owner="a";
+  const settle=(runtime:string,delta:bigint)=>{scores.begin(runtime,1,[owner]);scores.settle(runtime,1,new Map([[owner,delta]]));};
+  // Easy bot with one card, Mahjong +4, Blackjack natural on 100 chips +150.
+  settle("big-two",20n);settle("mahjong",400n);settle("blackjack",150n);
+  expect(app.getScore({userId:owner}).score).toBe("5.7");
+  settle("blackjack-loss",-600n);
+  expect(app.getScore({userId:owner}).score).toBe("-0.3");
+  expect(scores.score(owner)).toBe(-30n);app.dispose();
 });

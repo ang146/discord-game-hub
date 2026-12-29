@@ -574,13 +574,13 @@ test("account score commands authenticate identity, reject target/amount fields,
     expectFailure(socket.request(event,{userId:"other"}),"INVALID_REQUEST");
     expectFailure(socket.request(event,{score:"100000"}),"INVALID_REQUEST");
   }
-  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"120",canReset:true, scorePublic: true});
-  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-400",canReset:true, scorePublic: true});
+  expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"1.2",canReset:true, scorePublic: true});
+  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-4",canReset:true, scorePublic: true});
   app.createRoom({...HOST_CONTEXT,guildId:"another-guild",roomId:"r",roomName:"Room"});
   expectFailure(socket.request(V2_SOCKET_EVENTS.RESET_SCORE,{}),"INVALID_OPERATION");
   app.leaveRoom({...HOST_CONTEXT,guildId:"another-guild",roomId:"r"});
   expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.RESET_SCORE,{}))).toEqual({score:"0",canReset:true, scorePublic: true});
-  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-400",canReset:true, scorePublic: true});
+  expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toEqual({score:"-4",canReset:true, scorePublic: true});
   app.dispose();
 });
 

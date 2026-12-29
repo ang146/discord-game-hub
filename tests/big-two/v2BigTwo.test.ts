@@ -75,7 +75,7 @@ function playUntilWin() {
 }
 
 function finishRound() {
-  const beforeScore = BigInt(app.getScore(host).score);
+  const beforeScore = Number(app.getScore(host).score);
   const win = playUntilWin();
   vi.advanceTimersByTime(2_999);
   expect(app.getRoom(host).game).toEqual(win);
@@ -88,7 +88,7 @@ function finishRound() {
     const points = {easy:20,normal:40,hard:70,professional:100};
     const bot = end.players.find(p=>p.type==="bot");
     const factor = bot?.type === "bot" ? points[bot.level] : 100;
-    expect(app.getScore(host).score).toBe(String(beforeScore + BigInt(row.points > 0 ? row.points * factor : row.points * 100)));
+    expect(Number(app.getScore(host).score)).toBeCloseTo(beforeScore + (row.points > 0 ? row.points * factor / 100 : row.points), 8);
   }
   return end;
 }
@@ -570,7 +570,7 @@ test("a departed human's score remains protected until their Bot-controlled hand
   expect(() => app.resetScore(guest)).toThrow();
   const win = playUntilWin();
   const inherited = win.playerCardCounts[1].count;
-  expect(app.getScore(guest)).toEqual({ score: String(-100 * inherited), canReset: true, scorePublic: true });
+  expect(app.getScore(guest)).toEqual({ score: String(-inherited), canReset: true, scorePublic: true });
   expect(app.getScore({userId:"bot-1"}).score).toBe("0");
   expect(app.resetScore(guest)).toEqual({score:"0",canReset:true, scorePublic: true});
 });

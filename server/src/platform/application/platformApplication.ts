@@ -9,7 +9,7 @@ import {
   type RoomMember,
 } from "../domain";
 import { PlatformApplicationError } from "./errors";
-import { ScoreService } from "./scoreService";
+import { formatAccountScore, ScoreService } from "./scoreService";
 import type { SpectatorSharingStore } from "./spectatorSharingStore";
 import {
   cloneJsonObject,
@@ -126,7 +126,7 @@ export class PlatformApplication<View = unknown> {
 
   // Private account-specific reply; public waiting-room totals are projected separately.
   getScore({ userId }: { userId: string }) {
-    return { score: String(this.scores.score(userId)), canReset: this.canResetScore(userId), scorePublic: this.scores.isPublic(userId) };
+    return { score: formatAccountScore(this.scores.score(userId)), canReset: this.canResetScore(userId), scorePublic: this.scores.isPublic(userId) };
   }
 
   setScoreVisibility({ userId, guildId, scorePublic }: { userId: string; guildId: string; scorePublic: boolean }) {
