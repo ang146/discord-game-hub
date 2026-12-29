@@ -188,7 +188,7 @@ function DiscardRiver({direction,river,latest,shape,fit,pulseLatest}: {direction
     if (!scroll.current || !overflow) return;
     const element = scroll.current;
     element.scrollTop = element.scrollHeight;
-  }, [direction, river.length, overflow, shape, perLine]);
+  }, [direction, river.length, overflow, shape, perLine, baseLines, fit?.size]);
   return <div ref={scroll} className={styles.river} data-river={direction} data-river-overflow={overflow} data-river-shape={shape} data-river-fitted={!!fit}
     style={fit ? {fontSize: fit.size} : undefined}>
     <div className={styles.riverGrid} style={{
