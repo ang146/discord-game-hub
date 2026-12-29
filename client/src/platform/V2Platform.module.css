@@ -1198,9 +1198,19 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .modal h2 {font-size:20px}
 .modal h3 {font-size:16px; margin:12px 0;}
 .modal p {line-height:1.5;margin:10px 0}
-.gameOptions {display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
-.gameOption {border:1px solid #b1c39a; background:#2c4130;color:inherit;border-radius:12px;padding:14px;font:inherit;opacity:.5;cursor:pointer}
-.gameOption[aria-pressed=true] {opacity:1}
+/* The selector scrolls independently; its close button stays in view. */
+.gameSelectorModal { box-sizing:border-box; width:min(560px,94vw); max-height:86vh; overflow:hidden; }
+.gameSelectorModal[open] { display:flex; flex-direction:column; }
+.gameSelectorModal > header { flex:none; margin-bottom:0; }
+.gameSelectorScroll { overflow:auto; min-height:0; padding:2px 4px 8px; overscroll-behavior:contain; scrollbar-color:#657d63 #172017; scrollbar-width:thin; }
+.gameCategory + .gameCategory { margin-top:18px; border-top:1px solid #85946f44; padding-top:4px; }
+.gameOptions { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:12px; }
+.gameOption { box-sizing:border-box; flex:0 0 144px; width:144px; height:112px; border:1px solid #637e64; background:#263b2d; color:inherit; border-radius:12px; padding:8px; font:inherit; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; }
+.gameOptionArtwork { display:grid; place-items:center; width:100%; height:60px; flex:none; border-radius:7px; background:#15291e; color:#e9dcc4; font-size:30px; line-height:1; }
+.gameOptionLabel { font-weight:600; font-size:14px; text-align:center; line-height:1.2; }
+.gameOption[aria-pressed=true] { border-color:#d6bc79; box-shadow:inset 0 0 0 1px #d6bc79; background:#354b36; }
+.gameOption:hover, .gameOption:focus-visible { border-color:#d6bc79; }
+@media (max-width:260px) { .gameOption { flex-basis:min(144px,100%); width:min(144px,100%); } }
 .radioGroup {border:0; padding:6px 0 10px; min-width:0; margin:0}
 .radioGroup legend {font-size:13px;font-weight:600}
 .radioGroup > div {display:flex; flex-wrap:wrap; gap:8px}
