@@ -8,7 +8,7 @@ Local development, 2026-12-29 (HKT): Mahjong opponent action bubbles and latest-
 
 ## Local account score feature
 
-The cross-game virtual account score has encrypted persistence in the existing volume with exact signed bigint arithmetic. Existing per-room scores remain unchanged; Big Two and Mahjong submit their approved persistent multipliers. Lobby Settings has a private score read and red two-step reset guarded against any room membership or unresolved round. This local feature still requires native Activity acceptance; it is not published or deployed.
+The cross-game virtual account score has encrypted persistence in the existing volume with exact signed bigint arithmetic. Existing per-room scores remain unchanged; Big Two and Mahjong submit their approved persistent multipliers. Lobby and waiting rooms show the permanent total; the independent encrypted score visibility preference defaults public for same-waiting-room members only. The player always sees their own total, and active games expose no permanent totals. Lobby Settings retains the red two-step reset guarded against any room membership or unresolved round. This local feature still requires native Activity acceptance; it is not published or deployed.
 
 ## Implemented
 

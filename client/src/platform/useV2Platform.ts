@@ -28,6 +28,7 @@ import {
 export type V2PlatformState = Readonly<{
   games: readonly V2GameDefinitionSnapshot[];
   lobby: V2LobbySnapshot | null;
+  accountScore: AccountScore | null;
   room: V2RoomSnapshot<V2GameView> | null;
   connectionState: V2ConnectionState;
   isBusy: boolean;
@@ -45,6 +46,7 @@ export type V2PlatformState = Readonly<{
   setSpectatorSharing: (enabled: boolean) => Promise<void>;
   resetSpectatorSharing: () => Promise<boolean>;
   getScore: () => Promise<AccountScore>;
+  setScoreVisibility: (scorePublic: boolean) => Promise<{scorePublic:boolean}>;
   resetScore: () => Promise<AccountScore>;
   transferHost: (newHostUserId: string) => Promise<void>;
   changeSelectedGame: (gameId: string) => Promise<void>;
@@ -65,6 +67,7 @@ export function useV2Platform(
     () => activeClient.getConnectionState(),
   );
   const [pending, setPending] = useState(0);
+  const [accountScore,setAccountScore] = useState<AccountScore | null>(null);
   const [games,setGames] = useState<readonly V2GameDefinitionSnapshot[]>([]);
   const connectionEpoch = useRef(0);
   const lobbyRefreshInFlight = useRef<Promise<void> | null>(null);
@@ -109,6 +112,7 @@ export function useV2Platform(
         synced.current = true;
         if(snapshot.games) setGames(snapshot.games);
         currentRoomRef.current = snapshot.room;
+        setAccountScore(snapshot.room ? null : snapshot.accountScore ?? null);
         dispatch({ type: "sync", ...snapshot });
       }
     });
@@ -124,6 +128,7 @@ export function useV2Platform(
   const loadRoom = useCallback((snapshot: V2RoomSnapshot<V2GameView> | undefined) => {
     if (!snapshot) return;
     currentRoomRef.current = snapshot;
+    setAccountScore(null);
     dispatch({ type: "room-loaded", snapshot });
   }, []);
 
@@ -197,6 +202,7 @@ export function useV2Platform(
       if(snapshot.games) setGames(snapshot.games);
       const previous = currentRoomRef.current;
       currentRoomRef.current = snapshot.room;
+      setAccountScore(snapshot.room ? null : snapshot.accountScore ?? null);
       dispatch({ type: "sync", ...snapshot });
       if (synced.current) onLiveUpdate?.(previous, snapshot.room);
       synced.current = true;
@@ -211,6 +217,7 @@ export function useV2Platform(
             setConnectionState(state);
             if (state !== "READY") {
               synced.current = false;
+              setAccountScore(null);
               dispatch({ type: "connection-lost" });
               connectionEpoch.current++;
               setPending(0);
@@ -243,12 +250,26 @@ export function useV2Platform(
     void refreshLobby();
   }, [activeClient, refreshLobby]);
 
-  const getScore = useCallback(() => activeClient.getScore(), [activeClient]);
-  const resetScore = useCallback(() => activeClient.resetScore(), [activeClient]);
+  const getScore = useCallback(async () => {
+    const result = await activeClient.getScore();
+    if (!currentRoomRef.current) setAccountScore(result);
+    return result;
+  }, [activeClient]);
+  const resetScore = useCallback(async () => {
+    const result = await activeClient.resetScore();
+    if (!currentRoomRef.current) setAccountScore(result);
+    return result;
+  }, [activeClient]);
+  const setScoreVisibility = useCallback(async (scorePublic: boolean) => {
+    const result = await activeClient.setScoreVisibility(scorePublic);
+    if (!currentRoomRef.current) setAccountScore(before => before && {...before, ...result});
+    return result;
+  }, [activeClient]);
 
   return {
     games,
     lobby: state.lobby,
+    accountScore: state.room ? null : accountScore,
     room: state.room,
     connectionState,
     isBusy: pending > 0,
@@ -266,6 +287,7 @@ export function useV2Platform(
     setSpectatorSharing: enabled => updateRoom(roomId => activeClient.setSpectatorSharing(roomId, enabled)),
     resetSpectatorSharing: async () => (await perform(() => activeClient.resetSpectatorSharing()))?.reset === true,
     getScore,
+    setScoreVisibility,
     resetScore,
     transferHost,
     changeSelectedGame,

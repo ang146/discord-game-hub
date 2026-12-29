@@ -1,3 +1,4 @@
+import { createCipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -78,7 +79,7 @@ test("canceled uncompleted round releases pending; unresolved owner in lobby sti
   const app = createV2Platform(scores);
   const id = {userId: "alice"};
   scores.begin("r", 1, [id.userId]);
-  expect(app.getScore(id)).toEqual({score:"0",canReset:false});
+  expect(app.getScore(id)).toEqual({score:"0",canReset:false, scorePublic: true});
   expect(() => app.resetScore(id)).toThrow();
   expect(() => scores.settle("r",1,new Map([["stranger",1n]]))).toThrow("Invalid score settlement");
   scores.cancel("r",1);
@@ -87,10 +88,10 @@ test("canceled uncompleted round releases pending; unresolved owner in lobby sti
   scores.begin("r2",1,[id.userId]);
   scores.settle("r2",1,new Map([[id.userId,50n]]));
   app.createRoom({ guildId:"other", roomId:"table", roomName:"Table", displayName:"Alice", ...id });
-  expect(app.getScore(id)).toEqual({score:"50",canReset:false});
+  expect(app.getScore(id)).toEqual({score:"50",canReset:false, scorePublic: true});
   expect(() => app.resetScore(id)).toThrow();
   app.leaveRoom({guildId:"other",roomId:"table",...id});
-  expect(app.resetScore(id)).toEqual({score:"0",canReset:true});
+  expect(app.resetScore(id)).toEqual({score:"0",canReset:true, scorePublic: true});
   app.dispose();
 });
 
@@ -112,4 +113,95 @@ test("bot win never creates a bot balance; abandoned losing hand remains attribu
     .toEqual(new Map([["a",-300n],["b",3n*20n+4n*70n+2n*40n]]));
   expect(bigTwoPermanentDeltas(["a","b",null,null],bots,[0,3,4,2],0))
     .toEqual(new Map([["b",-300n]]));
+});
+
+test("legacy encrypted score data defaults to public; opting out or back in survives restart and preserves reset/settlement", () => {
+  const dir = mkdtempSync(join(tmpdir(), "score-visibility-"));
+  const path = join(dir, "account-score.json.enc");
+  const key = "11".repeat(32);
+  // Construct the original authenticated version-one format without privateAccounts.
+  const aad = Buffer.from("discord-game-hub:account-score:v1");
+  const derived = Buffer.from(hkdfSync("sha256", Buffer.from(key,"hex"),Buffer.alloc(0),aad,32));
+  function writeLegacy(raw: unknown) {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm",derived,nonce,{authTagLength:16});
+    cipher.setAAD(aad);
+    const ciphertext = Buffer.concat([cipher.update(JSON.stringify(raw),"utf8"),cipher.final()]);
+    writeFileSync(path,JSON.stringify({version:1,nonce:nonce.toString("base64"),tag:cipher.getAuthTag().toString("base64"),ciphertext:ciphertext.toString("base64")}));
+  }
+  try {
+    const raw = {balances:[["alice","123"]],settledThrough:[]};
+    writeLegacy(raw);
+    let scores = new ScoreService(new FileScoreStore(path,key));
+    expect(scores.isPublic("alice")).toBe(true);
+    expect(scores.isPublic("bob")).toBe(true);
+    scores.setPublic("alice",false);
+    scores.setPublic("bob",false); // Accounts with zero score can opt out, too.
+    expect(readFileSync(path,"utf8")).not.toContain("alice");
+    scores = new ScoreService(new FileScoreStore(path,key));
+    expect(scores.score("alice")).toBe(123n);
+    expect(scores.isPublic("alice")).toBe(false);
+    expect(scores.isPublic("bob")).toBe(false);
+    scores.reset("alice");
+    scores.begin("r",1,["alice"]);
+    scores.settle("r",1,new Map([["alice",-50n]]));
+    scores = new ScoreService(new FileScoreStore(path,key));
+    expect(scores.score("alice")).toBe(-50n);
+    expect(scores.isPublic("alice")).toBe(false);
+    scores.setPublic("alice",true);
+    scores = new ScoreService(new FileScoreStore(path,key));
+    expect(scores.isPublic("alice")).toBe(true);
+    expect(scores.isPublic("bob")).toBe(false);
+    writeLegacy({...raw,privateAccounts:[7]});
+    expect(() => new ScoreService(new FileScoreStore(path,key))).toThrow("Unable to authenticate encrypted scores");
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test("waiting projection scopes permanent totals to actual room members, own private score, and excludes active games", () => {
+  vi.useFakeTimers();
+  const scores = new ScoreService();
+  const app = createV2Platform(scores);
+  const a={guildId:"g",roomId:"table",userId:"a",displayName:"A"};
+  const b={...a,userId:"b",displayName:"B"};
+  const spectator={...a,userId:"c",displayName:"C"};
+  const outside={...a,userId:"outsider",displayName:"Outsider"};
+  scores.begin("prior",1,["a","b","c"]);
+  scores.settle("prior",1,new Map([["a",123n],["b",-456n],["c",777n]]));
+  try {
+    expect(app.sync(a).accountScore).toEqual({score:"123",canReset:true,scorePublic:true});
+    app.createRoom({...a,roomName:"Room"});
+    app.joinRoom({...b,preference:"AUTO_SEAT"});
+    app.joinRoom({...spectator,preference:"SPECTATE"});
+    expect(app.getRoom(a).members.map(member=>member.permanentScore)).toEqual(["123","-456","777"]);
+    expect(app.getRoom(a).spectators[0].permanentScore).toBe("777");
+    expect(app.getRoom({...a,userId:undefined}).members.every(m=>!("permanentScore" in m))).toBe(true);
+    expect(()=>app.getRoom(outside)).toThrow();
+    expect(app.sync(outside).room).toBeNull();
+    expect(JSON.stringify(app.listRooms(a))).not.toContain("permanentScore");
+    const changed: string[] = [];
+    const stop = app.subscribe(guildId=>changed.push(guildId));
+    expect(app.setScoreVisibility({...b,scorePublic:false})).toEqual({scorePublic:false});
+    expect(changed).toEqual(["g"]);
+    expect(app.getRoom(a).members.find(m=>m.userId==="b")).not.toHaveProperty("permanentScore");
+    expect(app.getRoom(b).members.find(m=>m.userId==="b")?.permanentScore).toBe("-456");
+    expect(app.getRoom(b).scorePublic).toBe(false);
+    expect(app.getRoom(a).scorePublic).toBe(true);
+    expect(app.getRoom(b).spectatorSharing).toBe(false);
+    app.setSpectatorSharing({...b,enabled:true});
+    expect(app.getRoom(b).scorePublic).toBe(false);
+    expect(app.getRoom(b).spectatorSharing).toBe(true);
+    app.setReady({...a,ready:true});
+    app.setReady({...b,ready:true});
+    vi.advanceTimersByTime(5000);
+    for(const user of [a,b,spectator]) {
+      const state = app.sync(user);
+      expect(state).not.toHaveProperty("accountScore");
+      expect(state.room?.status).toBe("IN_PLAY");
+      expect(state.room?.members.every(m=>!("permanentScore" in m))).toBe(true);
+      expect(state.room?.spectators.every(m=>!("permanentScore" in m))).toBe(true);
+    }
+    expect(app.setScoreVisibility({...b,scorePublic:true})).toEqual({scorePublic:true});
+    expect(app.getRoom(a).members.every(m=>!("permanentScore" in m))).toBe(true);
+    stop();
+  } finally { app.dispose();vi.useRealTimers(); }
 });

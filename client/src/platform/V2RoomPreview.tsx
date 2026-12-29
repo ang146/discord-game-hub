@@ -1,3 +1,4 @@
+import { WaitingTotalScore } from "./WaitingTotalScore";
 import { V2Avatar } from "./V2Avatar";
 import { useEffect, useState, type ReactNode } from "react";
 import type { V2RoomSnapshot } from "./types";
@@ -56,6 +57,7 @@ export function V2RoomPreview({ title, room, currentUserId, currentSeatActions, 
                 <span className={styles.memberName}>
                   {member.displayName}{member.userId === currentUserId ? ` · ${t.you}` : ""}
                 </span>
+                {room.status === "WAITING" && <WaitingTotalScore score={member.permanentScore}/>}
                 <small>{member.disconnected ? t.reconnecting : member.ready ? t.readyStatus : t.notReady}</small>
                 {member.userId === currentUserId && currentSeatActions && (
                   <div className={styles.seatActions}>{currentSeatActions}</div>

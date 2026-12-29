@@ -1,6 +1,7 @@
 export type ScoreState = Readonly<{
   balances: ReadonlyMap<string, bigint>;
   settledThrough: ReadonlyMap<string, number>;
+  privateAccounts?: ReadonlySet<string>;
 }>;
 
 export interface ScoreStore {
@@ -28,6 +29,18 @@ export class ScoreService implements ScoreRounds {
 
   score(accountId: string): bigint {
     return this.state.balances.get(accountId) ?? 0n;
+  }
+
+  isPublic(accountId: string): boolean {
+    return !this.state.privateAccounts?.has(accountId);
+  }
+
+  setPublic(accountId: string, scorePublic: boolean): void {
+    if (this.isPublic(accountId) === scorePublic) return;
+    const privateAccounts = new Set(this.state.privateAccounts);
+    if (scorePublic) privateAccounts.delete(accountId);
+    else privateAccounts.add(accountId);
+    this.write({ ...this.state, privateAccounts });
   }
 
   hasPending(accountId: string): boolean {
@@ -71,7 +84,7 @@ export class ScoreService implements ScoreRounds {
     const settledThrough = new Map(this.state.settledThrough);
     settledThrough.set(runtimeId, round);
     try {
-      this.write({ balances, settledThrough });
+      this.write({ ...this.state, balances, settledThrough });
     } catch (error) {
       this.scheduleRetry();
       throw error;
@@ -106,7 +119,7 @@ export class ScoreService implements ScoreRounds {
     if (!this.state.balances.has(accountId)) return;
     const balances = new Map(this.state.balances);
     balances.delete(accountId);
-    this.write({ balances, settledThrough: this.state.settledThrough });
+    this.write({ ...this.state, balances });
   }
 
   private write(state: ScoreState): void {
