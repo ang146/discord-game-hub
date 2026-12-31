@@ -153,6 +153,15 @@ function checkLayout(felt: Element) {
   }
 }
 
+function checkSettingsSections(expected: string[]) {
+  const dialog = find('dialog[open]')!;
+  const sections = Array.from(dialog.querySelectorAll<HTMLElement>("[data-settings-section]"));
+  check(sections.map(section=>section.dataset.settingsSection).join(",")===expected.join(","), "settings section order");
+  check(sections.slice(1).every(section=>getComputedStyle(section).borderTopStyle==="solid"), "settings section separators");
+  const footer=sections.at(-1)!;
+  check(footer.tagName==="FOOTER" && footer.parentElement!.lastElementChild===footer && footer.querySelectorAll("a").length===2 &&
+    footer.querySelector("button")?.textContent==="Credits" && dialog.querySelectorAll("nav a").length===2, "terms, privacy and credits only in bottom footer");
+}
 async function verify() {
   localStorage.setItem("v2.audio.2", JSON.stringify({ musicMuted: true, effectsMuted: true }));
   // Anchor the fixed room to the requested size during Chrome's initial resize.
@@ -171,7 +180,7 @@ async function verify() {
     const selectors = [
       '[class*=lobbyIntro]', '[class*=createCard]', '#v2-room-name', '[class*=createCard] > button',
       '[class*=lobbyControls] > button', 'dialog[open]', 'dialog[open] > header',
-      '[class*=personalSettings] > h3', '[class*=personalSettings] > h4', 'dialog select',
+      '[class*=personalSettings] > h3', '[data-settings-section=general] > h4', 'dialog select',
       '[class*=audioControls] input[type="range"]', '[class*=helpTooltipButton]'
     ];
     const measure = () => selectors.map(selector=>{
@@ -195,11 +204,28 @@ async function verify() {
     document.body.dataset.check="passed";
     return;
   }
+  if (location.hash === "#settings-sections") {
+    await reply(events.SYNC, { games, lobby, room:bigTwo });
+    click("Settings");
+    checkSettingsSections(["general","room","links"]);
+    click("Close");
+    push({...bigTwo, selectedGame:games[1]});
+    click("Settings");
+    checkSettingsSections(["general","game","room","links"]);
+    check(find('[data-settings-section="game"]')?.textContent.includes("Draw automatically"), "Mahjong preferences remain in game section");
+    const dialog=find('dialog[open]')!;
+    dialog.scrollTop=dialog.scrollHeight;
+    await tick();
+    check(find('[data-settings-section="links"]')!.getBoundingClientRect().bottom<=dialog.getBoundingClientRect().bottom, "footer accessible at end of settings scroll");
+    document.body.dataset.check="passed";
+    return;
+  }
   if (location.hash === "#score-tooltips") {
     const accountScore = {score:"150",canReset:true,scorePublic:true};
     await reply(events.SYNC, { games, lobby, room:null, accountScore });
     click("Settings");
     await reply(events.GET_SCORE, accountScore, {});
+    checkSettingsSections(["general","score","links"]);
     const shared = find('[aria-label="About shared score"]')!;
     const visibility = find('[aria-label="About score visibility"]')!;
     const tooltipFor = (button: HTMLElement) => document.getElementById(button.getAttribute("aria-describedby")!)!;
@@ -275,6 +301,7 @@ async function verify() {
   checkLayout(felt);
   click("Settings");
   const settings = find('dialog[open]')!;
+  checkSettingsSections(["general","room","links"]);
   const scoreHelp = settings.querySelector<HTMLElement>('[aria-label="About score visibility"]');
   check(scoreHelp && getComputedStyle(document.getElementById(scoreHelp.getAttribute("aria-describedby")!)!).visibility==="hidden", "room settings use compact score visibility tooltip");
   check(settings.querySelector('button:last-child') && settings.textContent.includes("Credits"), "credits entry in personal settings");

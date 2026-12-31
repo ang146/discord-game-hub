@@ -1323,9 +1323,16 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 @media (orientation:landscape) and (max-height:580px) {.roomMode{gap:5px;padding:4px}.roomMode button{min-height:25px;padding:0 6px}.modal{padding:10px}}
 
 
-.personalSettings { display:grid; gap:12px; }
+/* Keep the footer at the end of the native dialog scroll, or at its bottom if content is short. */
+.personalSettings { display:flex; flex-direction:column; gap:12px; min-height:calc(100% - 50px); }
 .personalSettings h3,.personalSettings h4 { margin:0; font-size:15px; line-height:1.4; }
-.personalSettings > label { margin:0; }
+.settingsSection { display:grid; gap:12px; min-width:0; flex:none; }
+.settingsSection + .settingsSection, .settingsFooter { border-top:1px solid #85946f44; padding-top:12px; }
+.settingsSection > label { margin:0; }
+.settingsSection > .scoreSettings { margin-top:0; }
+.settingsFooter { display:grid; gap:6px; justify-items:center; margin-top:auto; flex:none; }
+.settingsFooter nav { margin-block:0; }
+
 
 
 .modeRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }

@@ -89,6 +89,7 @@ export function V2LobbyView({
       {settings && <Modal title={t.settings} variant="personal-settings" close={()=>setSettings(false)}>
         <div className={styles.personalSettings}>
           <h3>{t===zhHK?"個人設定":"Personal preferences"}</h3>
+          <section className={styles.settingsSection} data-settings-section="general">
           <h4>{t===zhHK?"通用":"General"}</h4>
           <label className={styles.fieldLabel}>{t.language}<LanguageSelect/></label>
           <AudioControls/>
@@ -102,11 +103,14 @@ export function V2LobbyView({
               {t===zhHK?"已刪除分享設定，手牌將保持私密。":"Preference deleted. Your concealed hand stays private."}
             </span>}
           </div>}
-          {getScore && onResetScore && <LobbyScoreSettings getScore={getScore} resetScore={onResetScore}
+          </section>
+          {getScore && onResetScore && <section className={styles.settingsSection} data-settings-section="score"><LobbyScoreSettings getScore={getScore} resetScore={onResetScore}
             liveAccount={accountScore} setScoreVisibility={onSetScoreVisibility}
-            disabled={isBusy || connectionState !== "READY"}/>}
-          <LegalLinks openExternalLink={openExternalLink} />
-          <CreditsLink open={()=>{setSettings(false);setCredits(true);}}/>
+            disabled={isBusy || connectionState !== "READY"}/></section>}
+          <footer className={styles.settingsFooter} data-settings-section="links">
+            <LegalLinks openExternalLink={openExternalLink}/>
+            <CreditsLink open={()=>{setSettings(false);setCredits(true);}}/>
+          </footer>
         </div>
       </Modal>}
       {credits && <CreditsDialog openExternalLink={openExternalLink} close={()=>{setCredits(false);setSettings(true);}}/>}
