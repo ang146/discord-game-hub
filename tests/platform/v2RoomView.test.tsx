@@ -164,6 +164,20 @@ describe("V2 Room shell", () => {
     expect(ownSeatMarkup).toContain(">Spectate</button>");
   });
 
+  test("waiting seat uses compact inline score, status, and no self-label", () => {
+    const room = createRoom("viewer");
+    const scored = {...room, members: room.members.map(m => m.userId === "host" ? {...m, permanentScore: "123"} : m)};
+    for (const t of [en, zhHK]) {
+      const html = renderRoom(scored, "host", t);
+      const own = html.slice(html.indexOf('data-waiting-seat="1"'), html.indexOf('data-waiting-seat="2"'));
+      expect(own).toContain('data-self="true"');
+      expect(own).toContain(">(123)</small>");
+      expect(own).toContain(t.notReady);
+      expect(own).not.toContain(" · " + t.you);
+      expect(own).toContain('data-avatar="host"');
+    }
+  });
+
   test("waiting spectators and seated players can choose empty seats in either game", () => {
     for (const gameId of ["big-two","mahjong"]) {
       const fixture = createRoom("viewer");

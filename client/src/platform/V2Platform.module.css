@@ -1278,3 +1278,156 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 
 .waitingTotalScore { font-size: .75rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: inherit; }
 .waitingTotalScore strong { color: inherit; }
+
+
+/* Waiting-table geometry must depend on available space, never seat contents.
+   Every position reserves the same compact two-row identity plus action lane. */
+.tableArea { position: relative; }
+.roomMode + .previewSection {
+  --waiting-seat-height: clamp(76px, 12vh, 102px);
+  --waiting-seat-width: 190px;
+  --waiting-avatar: clamp(30px, 5vh, 42px);
+  --waiting-button-height: 29px;
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  padding: 4px 8px 8px;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr);
+  grid-template-rows: var(--waiting-seat-height) minmax(0, 1fr) var(--waiting-seat-height);
+  box-sizing: border-box;
+}
+.previewSection .tableSurface { box-sizing: border-box; min-height: 0; min-width: 0; }
+.previewSection .seatAnchor {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--waiting-seat-width);
+  height: var(--waiting-seat-height);
+}
+.previewSection :is(.memberTile, .emptySeatTile) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 0;
+  padding: 6px;
+  gap: 3px;
+}
+.previewSection .memberTile {
+  display: grid;
+  grid-template-columns: var(--waiting-avatar) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) var(--waiting-button-height);
+  column-gap: 6px;
+  align-items: center;
+}
+.previewSection .memberTile[data-self="true"] { border-color: #a98550; }
+.previewSection .memberTile[data-self="false"] { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.previewSection .memberTile .avatarCircle {
+  grid-area: 1 / 1 / 3 / 2;
+  width: var(--waiting-avatar);
+  height: var(--waiting-avatar);
+  min-height: 0;
+}
+.previewSection .memberName {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  align-self: end;
+}
+.previewSection .memberDisplayName {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+}
+.previewSection .memberName .waitingTotalScore {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 60%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #e2c998;
+  font-size: inherit;
+}
+.previewSection .memberStatus {
+  grid-area: 2 / 2;
+  align-self: start;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.previewSection .memberReady .memberStatus { color: #9fd398; }
+.previewSection .seatActions {
+  grid-area: 3 / 1 / 4 / 3;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  height: var(--waiting-button-height);
+  margin: 0;
+}
+.roomView .previewSection .seatActions button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(9px, 1.3vh, 12px);
+}
+.roomView .previewSection .emptySeatTile {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+  padding: 6px;
+}
+/* On roomy desktop screens the mode controls can share the top lane instead
+   of reserving an otherwise empty toolbar above the whole table. */
+@media (min-width: 1156px) and (min-height: 581px) {
+  .tableArea > .roomMode { position: absolute; top: 0; left: 0; z-index: 3; }
+  .roomMode + .previewSection { padding-top: 8px; padding-bottom: 10px; }
+}
+@media (max-width: 760px) {
+  .roomMode + .previewSection {
+    --waiting-seat-width: 166px;
+    --waiting-seat-height: 74px;
+    --waiting-avatar: 30px;
+    --waiting-button-height: 25px;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.4fr) minmax(0, .85fr);
+  }
+}
+@media (orientation: landscape) and (max-height: 580px) {
+  .roomMode + .previewSection {
+    --waiting-seat-height: 64px;
+    --waiting-seat-width: 150px;
+    --waiting-avatar: 25px;
+    --waiting-button-height: 22px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+    padding: 2px 4px 4px;
+    gap: 4px;
+  }
+  .previewSection :is(.memberTile, .emptySeatTile) { padding: 4px; gap: 2px; }
+  .previewSection .memberTile { column-gap: 4px; }
+  .previewSection .memberName { font-size: 10px; }
+  .previewSection .memberStatus { font-size: 9px; }
+}
+
+/* Keep the mode controls on one row in smaller waiting rooms, freeing felt
+   without tying the table to whose seat has action buttons. */
+@media (max-width: 760px), (orientation: landscape) and (max-height: 580px) {
+  .tableArea > .roomMode { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px; padding: 5px; }
+  .previewSection .memberTile { column-gap: 4px; }
+  .previewSection .memberName { font-size: 10px; gap: 3px; }
+}
+@media (max-width: 760px) {
+  .roomMode + .previewSection { --waiting-avatar: 25px; }
+}

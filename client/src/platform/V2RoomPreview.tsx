@@ -32,9 +32,9 @@ function RoomStartCountdown({ deadline, serverTime }: { deadline: number; server
 export function V2RoomPreview({ title, room, currentUserId, currentSeatActions, onChooseSeat, isBusy }: Props) {
   const t = useMessages();
   return (
-    <section className={styles.previewSection} aria-label={t.tableSeats}>
+    <section className={styles.previewSection} data-waiting-preview aria-label={t.tableSeats}>
       <div className={styles.tableGlow} />
-      <div className={styles.tableSurface}>
+      <div className={styles.tableSurface} data-waiting-table>
         <div className={styles.tableIconAnchor}>
           {room.startsAt != null && <RoomStartCountdown key={room.startsAt} deadline={room.startsAt} serverTime={room.serverTime} />}
           <span className={styles.tableSuit} aria-hidden="true">{room.selectedGame.gameId === "mahjong" ? "🀄" : "♠"}</span>
@@ -46,19 +46,20 @@ export function V2RoomPreview({ title, room, currentUserId, currentSeatActions, 
         const member = room.members.find((candidate) => candidate.userId === seat.userId);
         const position = SEAT_POSITIONS[index] ?? "seatSouth";
         return (
-          <div className={`${styles.seatAnchor} ${styles[position]}`} key={seat.seatNumber}>
+          <div className={`${styles.seatAnchor} ${styles[position]}`} key={seat.seatNumber} data-waiting-seat={seat.seatNumber}>
             {member ? (
               <div
                 className={`${styles.memberTile} ${member.ready ? styles.memberReady : ""}`}
                 role="group"
+                data-self={member.userId === currentUserId}
                 aria-label={t.playerSeat(member.displayName)}
               >
                 <V2Avatar userId={member.userId} className={styles.avatarCircle} displayName={member.displayName} src={member.avatarUrl} />
-                <span className={styles.memberName}>
-                  {member.displayName}{member.userId === currentUserId ? ` · ${t.you}` : ""}
+                <span className={styles.memberName} title={member.displayName}>
+                  <span className={styles.memberDisplayName}>{member.displayName}</span>
+                  {room.status === "WAITING" && <WaitingTotalScore score={member.permanentScore} compact/>}
                 </span>
-                {room.status === "WAITING" && <WaitingTotalScore score={member.permanentScore}/>}
-                <small>{member.disconnected ? t.reconnecting : member.ready ? t.readyStatus : t.notReady}</small>
+                <small className={styles.memberStatus}>{member.disconnected ? t.reconnecting : member.ready ? t.readyStatus : t.notReady}</small>
                 {member.userId === currentUserId && currentSeatActions && (
                   <div className={styles.seatActions}>{currentSeatActions}</div>
                 )}
