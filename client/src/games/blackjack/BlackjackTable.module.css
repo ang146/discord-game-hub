@@ -944,8 +944,7 @@ button.betRing:enabled:hover {
   padding:0 2px; cursor:pointer; font:700 11px/1.05 Arial,sans-serif; min-width:0;
 }
 .seatTools button { display:grid; justify-items:center; align-content:center; flex:1; }
-.seatTools button span { font-size:14px; }
-.seatTools button small { font-size:8px; line-height:1; }
+.seatTools button span { font-size:17px; line-height:1; }
 .seatTools button:disabled, .leaveSeat:disabled { opacity:.4; cursor:default; }
 .seatTools button[data-bet-action="rebet"]:not(:disabled) { background:#67511f; border-color:#f7ce79; }
 .leaveSeat { position:absolute; bottom:calc(100% + 3px); left:50%; transform:translateX(-50%); width:25px; height:21px; font-size:18px; color:#ffc3b9; }
@@ -967,9 +966,8 @@ button.betRing:enabled:hover {
 .insuranceSummary { position:absolute; bottom:calc(100% + 3px); left:50%; transform:translateX(-50%); pointer-events:none; z-index:2; max-width:100%; }
 .table[data-phase="insurance"] > .status { top:45%; }
 @container (max-width:740px) {
-  .seatTools button small { display:none; }
   .seatTools { height:20px; gap:1px; }
-  .seatTools button span { font-size:12px; }
+  .seatTools button span { font-size:13px; }
   .leaveSeat { width:21px; height:18px; font-size:15px; }
   .seat:has(.seatTools) .leaveSeat { top:-20px; }
   .insurancePanel button small { display:none; }
