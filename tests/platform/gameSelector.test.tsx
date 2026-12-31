@@ -35,10 +35,17 @@ describe("categorised game selection", () => {
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(html.slice(other)).toContain("New game");
   });
+  test("shows the licensed photographs, not placeholders, for the three existing games",()=>{
+    const html=render([bigTwo, mahjong, blackjack, poker]);
+    for (const game of [bigTwo, mahjong, blackjack]) expect(html).toContain('data-game-artwork="'+game.gameId+'"');
+    expect(html.match(/<img /g)).toHaveLength(3);
+    expect(html).not.toContain('data-game-artwork="poker"');
+  });
   test("localises category labels and keeps the Blackjack name",()=>{
     const html=render([bigTwo, mahjong, blackjack],zhHK);
     expect(html).toContain("牌類遊戲");
     expect(html).toContain("賭場類遊戲");
     expect(html).toContain("Blackjack");
+    expect(html).toContain("鋤大Dee");
   });
 });

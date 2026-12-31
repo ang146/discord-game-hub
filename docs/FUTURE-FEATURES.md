@@ -4,7 +4,6 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 
 ## Mahjong closeout
 - Native Discord acceptance of packet dealing, round-robin opening flower replacement, and competing claim priority remains optional after automated coverage; the physical deal is implemented.
-- Choose the replacement victory sound (deferred).
 - During deployment, validate the bundled pinned Mahjong Bot on Pi, retain its MIT notice, and record any model-author clarification.
 - Both Big Two and Mahjong are accepted; complete the deployment and release checks below before publication.
 ## Deployment & Infrastructure Strategy
@@ -17,7 +16,7 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 
 ## Deferred Ideas (Not Approved)
 - **Room Management**: Sorting/filtering/history/invite shortcuts; optional invite-only rooms (cross-guild discovery is not planned); kick functionality; seat queue; enhanced host controls; room capacity limit only if needed.
-- **Visual Enhancements**: Game selection artwork, additional table themes, textures and background art.
+- **Visual Enhancements**: Additional table themes, textures and background art.
 - **User Preferences**: Animation intensity toggles, visual theme preferences, persistent user settings.
 - **Data Persistence**: Persistent rooms/sessions/recovery/statistics/rankings/history/replay logs.
 - **Testing Expansion**: Further deterministic tests, regression suites, and real mobile/device checklists.

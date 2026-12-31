@@ -318,6 +318,43 @@ button.betRing:enabled:hover {
   white-space: nowrap;
   font-weight: 700;
 }
+/* Match the shared waiting-room identity: avatar beside two compact rows. */
+.waitingBadge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, auto));
+  gap: 2px 5px;
+  width: 100%;
+  align-items: center;
+}
+.waitingBadge .avatar { grid-area: 1 / 1 / span 2; }
+.waitingIdentity {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.waitingIdentity .name { flex: 0 1 auto; }
+.waitingIdentity small {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #e2c998;
+  font-size: inherit;
+}
+.waitingBadge .waitingStatus {
+  grid-area: 2 / 2;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .seat[data-self="true"] .badge,
 .seat[data-active="true"] .badge {
   border-color: #eacb7c;

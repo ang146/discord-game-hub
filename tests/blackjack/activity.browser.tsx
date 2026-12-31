@@ -7,8 +7,13 @@ import { betting, playing, room } from "./tableFixture";
 
 const games = [
   { ...room.selectedGame, gameId: "big-two", displayName: "Big Two", maxPlayers: 4 },
+  { ...room.selectedGame, gameId: "mahjong", displayName: "Hong Kong Mahjong", maxPlayers: 4 },
   room.selectedGame,
 ];
+// Extra registrations exist only in the selector scrolling test, never in the app.
+if (location.hash === "#selector-scroll") {
+  for (let i=0;i<17;i++) games.push({...room.selectedGame,gameId:"fake-"+i,displayName:"Test game "+(i+1)});
+}
 const lobby = { guildId: "offline", rooms: [] };
 const waiting = {
   ...room, hostUserId: "2",
@@ -158,10 +163,47 @@ async function verify() {
   const bigTwo = { ...waiting, selectedGame: games[0], seats: room.seats.slice(0,4), members: room.members.slice(0,4) };
   await reply(events.SYNC, { games, lobby, room: bigTwo });
   click("Big Two");
+  const art = Array.from(document.querySelectorAll<HTMLImageElement>('[data-game-artwork]'));
+  check(art.length===3, "registered artwork only");
+  await tick();
+  check(art.every(img=>img.complete && img.naturalWidth>0), "all three photographs load");
+  const options = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-category] button'));
+  check(options.every(b=>b.offsetWidth===144 && b.offsetHeight===112), "fixed game card geometry");
+  check(options.filter(b=>b.getAttribute("aria-pressed")==="false").every(b=>getComputedStyle(b).opacity==="0.8"), "unselected alpha");
+
   find('[data-category="casino"] button')!.click();
   await reply(events.CHANGE_SELECTED_GAME, waiting, { roomId: "room", gameId: "blackjack" });
   const felt = find("[data-phase]");
   check(felt && felt.textContent.includes("123456") && document.body.textContent?.includes("Room settings"), "waiting");
+  const waitingBanners = Array.from(felt.querySelectorAll<HTMLElement>("[data-waiting-banner]"));
+  check(waitingBanners.length === 6, "waiting banners");
+  for (const banner of waitingBanners) {
+    const avatar = banner.querySelector("[data-avatar]")!;
+    const identity = banner.querySelector("[data-waiting-identity]")!;
+    const status = banner.querySelector("[data-waiting-status]")!;
+    if (getComputedStyle(banner).display === "none") continue;
+    const a = avatar.getBoundingClientRect(), n = identity.getBoundingClientRect(), r = status.getBoundingClientRect();
+    check(a.right <= n.left && a.right <= r.left && n.bottom <= r.top, "waiting identity grid");
+    check(Math.abs(n.left-r.left) <= 1 && a.top < r.bottom && a.bottom > n.top, "waiting avatar spans rows");
+    const score = identity.querySelector("small");
+    if (score) check(score.textContent === "(123456)" && score.getBoundingClientRect().right <= banner.getBoundingClientRect().right, "compact score inline");
+  }
+
+  const infoPanel = find('[data-blackjack-room-info="waiting"]')!;
+  check(infoPanel.firstElementChild?.textContent === waiting.name, "room name first");
+  check(Array.from(infoPanel.querySelectorAll("button")).some(b=>b.textContent==="Room settings"), "room settings in left panel");
+  check(!Array.from(document.querySelectorAll("header > div:last-child button")).some(b=>b.textContent==="Room settings"), "room settings removed from right actions");
+  check(infoPanel.getBoundingClientRect().left < width/2 && infoPanel.getBoundingClientRect().right < width/2, "left panel clear of dealer centre");
+  checkLayout(felt);
+  click("Settings");
+  const settings = find('dialog[open]')!;
+  check(settings.querySelector('button:last-child') && settings.textContent.includes("Credits"), "credits entry in personal settings");
+  click("Credits");
+  const credits = find('dialog[open]')!;
+  check(credits.getAttribute("aria-label")==="Credits" && credits.textContent.includes("Gaspar Zaldo") && credits.textContent.includes("Kenney Vleugels"), "credits dialog");
+  click("Close");
+  check(find('dialog[open]')?.getAttribute("aria-label")==="Settings", "credits close returns to personal settings");
+  click("Close");
   click("Room settings");
   const deckOptions=Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]'));
   check(deckOptions.length===4 && deckOptions[2].checked, "default six decks");
@@ -345,6 +387,25 @@ async function verify() {
     check(b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height, "overflow " + el.textContent + JSON.stringify(b));
   }
   checkLayout(felt);
+  if (stage === "selector" || stage === "selector-scroll" || stage === "credits") {
+    push(waiting);
+    if (stage === "selector" || stage === "selector-scroll") {
+      click("Blackjack");
+      check(find('dialog[open]')?.getAttribute("aria-label")==="Choose game", "selector screenshot");
+      if(stage==="selector-scroll"){
+        const modal=find('dialog[open]')!,header=modal.querySelector('header')!,inner=modal.querySelector('[class*=gameSelectorScroll]')!;
+        check(modal.scrollHeight>modal.clientHeight && inner.scrollHeight===inner.clientHeight,"one native scroller");
+        const top=header.getBoundingClientRect().top, height=modal.getBoundingClientRect().height;
+        modal.scrollTop=modal.scrollHeight;
+        await tick();
+        check(modal.scrollTop>0 && Math.abs(top-header.getBoundingClientRect().top)<1 && Math.abs(height-modal.getBoundingClientRect().height)<1,"sticky header and fixed dialog height");
+      }
+
+    } else {
+      click("Settings"); click("Credits");
+      check(find('dialog[open]')?.getAttribute("aria-label")==="Credits", "credits screenshot");
+    }
+  }
   document.body.dataset.check = "passed";
 }
 verify().catch(error => { document.body.dataset.check = String(error); });

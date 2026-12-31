@@ -11,7 +11,7 @@ require("esbuild").buildSync({
   entryPoints: [activity ? "tests/blackjack/activity.browser.tsx" : "tests/blackjack/table.browser.tsx"],
   alias: activity ? { "socket.io-client": "./tests/blackjack/activity.browser.tsx" } : {},
   bundle: true,
-  loader: { ".png": "dataurl" },
+  loader: { ".png": "dataurl", ".jpg": "dataurl" },
   jsx: "automatic",
   outfile: path.join(dir, "ui.js"),
   define: { "process.env.NODE_ENV": '"production"' },
@@ -19,12 +19,12 @@ require("esbuild").buildSync({
 const reset = fs.readFileSync("client/src/shared/styles/global.css", "utf8").replace(/@import url.*;/, "");
 fs.writeFileSync(
   path.join(dir, "ui.html"),
-  "<!doctype html><meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'\"><style>" +
+  "<!doctype html><meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'\"><style>" +
     reset +
     "</style><link rel=stylesheet href=ui.css><div id=root></div><script src=ui.js></script>",
 );
 for (const [w, h, stage] of [
-  ...(activity ? [[1280,720,"insurance"],[500,500,"insurance"],[640,320,"insurance"],[844,390,"multi"],[568,320,"actions"], [1024,576,"split"], [640,320,"long"], [500,500,"chips"], [1280,720,"actions"], [844,390,"vacant"], [640,320,"split"], [500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
+  ...(activity ? [[1411,949,"selector-scroll"],[500,500,"selector-scroll"],[900,700,"selector"],[500,500,"selector"],[900,700,"credits"],[1280,720,"insurance"],[500,500,"insurance"],[640,320,"insurance"],[844,390,"multi"],[568,320,"actions"], [1024,576,"split"], [640,320,"long"], [500,500,"chips"], [1280,720,"actions"], [844,390,"vacant"], [640,320,"split"], [500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
   [640, 320, "betting"],
   [844, 390, "split"],
   [500, 500, "betting"],

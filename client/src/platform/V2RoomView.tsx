@@ -19,6 +19,7 @@ import { ScoreVisibilityPreference } from "./ScoreVisibilityPreference";
 import { WaitingTotalScore } from "./WaitingTotalScore";
 import { V2RoomPreview } from "./V2RoomPreview";
 import { GameSelector, Modal, RadioGroup, RulesDialog } from "./GameDialogs";
+import { CreditsDialog, CreditsLink } from "./CreditsDialog";
 import { gameName } from "./gameName";
 import { zhHK } from "../shared/i18n/messages";
 import type { V2GameDefinitionSnapshot } from "./types";
@@ -109,7 +110,7 @@ function RoomContent({
   const t = useMessages();
   const title = gameName(room.selectedGame,t);
   const hk = t === zhHK;
-  const [dialog,setDialog] = useState<"game"|"settings"|"rules"|"personal"|null>(null);
+  const [dialog,setDialog] = useState<"game"|"settings"|"rules"|"personal"|"credits"|null>(null);
   const [botLevel,setBotLevelDraft] = useState<BotLevel>("easy");
   const [deckCount,setDeckCountDraft] = useState<BlackjackDeckCount>(defaultBlackjackDeckCount);
   const [sideBets,setSideBetsDraft] = useState(true);
@@ -191,12 +192,21 @@ function RoomContent({
     <section className={blackjack || room.game ? styles.liveRoom : styles.roomView} aria-label={t.room(room.name)}>
       <header className={styles.roomHeading}>
         {blackjack ? (
-          <div className={styles.blackjackHeading}>
-            {room.game ? <strong>{title} · {t.round(room.game.roundNumber)}</strong> :
-              <button type="button" className={styles.secondaryButton}
-                disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
-                onClick={() => setDialog("game")}>{title} ▾</button>}
-            <span>{room.name}</span>
+          <div className={styles.blackjackHeading + (!room.game ? " " + styles.blackjackWaitingHeading : "")} data-blackjack-room-info={room.game ? "playing" : "waiting"}>
+            {room.game ? <>
+              <strong>{title} · {t.round(room.game.roundNumber)}</strong>
+              <span>{room.name}</span>
+            </> : <>
+              <strong className={styles.blackjackRoomName} title={room.name}>{room.name}</strong>
+              <div className={styles.blackjackRoomControls}>
+                <button type="button" className={styles.secondaryButton}
+                  disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
+                  onClick={() => setDialog("game")}>{title} ▾</button>
+                {room.status === "WAITING" && <button type="button" className={styles.secondaryButton}
+                  onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setSideBetsDraft(room.preGameConfiguration.sideBets!==false);setDialog("settings");}}>
+                  {hk?"房間設定":"Room settings"}</button>}
+              </div>
+            </>}
           </div>
         ) : room.game ? (
           <div className={styles.gameHeading} data-mahjong={mahjong}>
@@ -217,9 +227,6 @@ function RoomContent({
           >
             {t.leave}
           </button>
-          {blackjack && room.status === "WAITING" && <button type="button" className={styles.secondaryButton}
-            onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setSideBetsDraft(room.preGameConfiguration.sideBets!==false);setDialog("settings");}}>
-            {hk?"房間設定":"Room settings"}</button>}
           <button type="button" className={styles.secondaryButton + " " + styles.settingsTrigger} onClick={()=>setDialog("personal")}>{t.settings}</button>
         </div>
       </header>
@@ -282,8 +289,10 @@ function RoomContent({
               {isHost && otherMembers.length === 0 && (
                 <p className={styles.menuNote}>{t.hostNote}</p>
               )}
+          <CreditsLink open={()=>setDialog("credits")}/>
         </div>
       </Modal>}
+      {dialog === "credits" && <CreditsDialog openExternalLink={openExternalLink} close={()=>setDialog("personal")}/>}
       {room.status === "WAITING" && dialog === "game" && <GameSelector games={games ?? [room.selectedGame]} selected={room.selectedGame.gameId}
         choose={id=>{if(id!==room.selectedGame.gameId) void onChangeGame?.(id);}} close={()=>setDialog(null)}/>}
       {dialog === "rules" && <RulesDialog mahjong={!!mahjong} close={()=>setDialog(null)}/>}
