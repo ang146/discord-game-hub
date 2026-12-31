@@ -226,8 +226,15 @@ function showSettlement(natural=false){
   setTimeout(()=>{if(g===generation&&state?.phase==="settlement")void collect();},4000);
 }
 async function collect(){
-  if(!state)return;
-  const g=generation;
+  if(!state || state.phase==="collecting")return;
+  // The lab can manually collect from a static scenario or a mid-round
+  // snapshot. Mirror the real settlement -> collecting transition first.
+  const g=++generation;
+  if(state.phase!=="settlement"){
+    set({...state,phase:"settlement",activeTurn:null});
+    await pause(80);
+    if(g!==generation || !state)return;
+  }
   set({...state,phase:"collecting",activeTurn:null});
   await pause(500);
   if(g===generation)enterBetting(initialBet);

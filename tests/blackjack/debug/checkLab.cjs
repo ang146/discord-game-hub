@@ -76,6 +76,12 @@ let socket;
     await wait(100);
     await screen("long-"+size);
   }
+  const count=await evalJs('document.querySelectorAll("[data-card-target]").length');
+  if(count!==55)throw Error("Expected 55 cards in long scenario, got "+count);
+  await click('[data-mode="collect"]');
+  await evalCheck('document.querySelector("[data-phase=collecting]") !== null && document.querySelectorAll("[data-animation=collect]").length===55');
+  await screen("long-collect");
+  await evalCheck('document.querySelector("[data-phase=betting]") !== null && document.querySelectorAll("[data-card-target], [data-animation=collect]").length===0');
   console.log("Local UI lab checks passed:",dir);
   await call("Browser.close").catch(()=>{});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{if(socket)socket.close();browser.kill();});
