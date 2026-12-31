@@ -69,6 +69,7 @@ export interface V2SocketClient<View = BigTwoSnapshot> {
   joinRoom(roomId: string, preference: V2JoinPreference): Promise<V2RoomSnapshot<View>>;
   leaveRoom(roomId: string): Promise<V2LeaveRoomResult<View>>;
   takeSeat(roomId: string, seatNumber?: number): Promise<V2RoomSnapshot<View>>;
+  leaveSeat(roomId: string, seatNumber: number): Promise<V2RoomSnapshot<View>>;
   becomeSpectator(roomId: string): Promise<V2RoomSnapshot<View>>;
   setReady(roomId: string, ready: boolean): Promise<V2RoomSnapshot<View>>;
   setSpectatorSharing(roomId: string, enabled: boolean): Promise<V2RoomSnapshot<View>>;
@@ -202,6 +203,8 @@ export function createV2SocketClient<View = BigTwoSnapshot>(
     takeSeat: (roomId, seatNumber) =>
       request(socket, V2_SOCKET_EVENTS.TAKE_SEAT,
         seatNumber === undefined ? { roomId } : { roomId, seatNumber }, "Could not take a seat"),
+    leaveSeat: (roomId, seatNumber) =>
+      request(socket, V2_SOCKET_EVENTS.LEAVE_SEAT, { roomId, seatNumber }, "Could not leave seat"),
     becomeSpectator: (roomId) =>
       request(
         socket,

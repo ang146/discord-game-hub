@@ -1,9 +1,9 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { RANKS, SUITS } from "../../../../../shared/games/big-two/types";
 import {
-  blackjackSeats, blackjackPlayOrder, betDenominations, maximumBet, bettingTimeMs, decisionTimeMs,
+  blackjackSeats, blackjackPlayOrder, betDenominations, maximumBet, bettingTimeMs, decisionTimeMs, blackjackInsuranceMs,
   defaultBlackjackDeckCount, blackjackPileLevel, type BlackjackDeckCount,
-  type BlackjackCard, type BlackjackSeat, type BlackjackAction, type BlackjackBetAction,
+  type BlackjackCard, type BlackjackSeat, type BlackjackAction, type BlackjackBetAction, type BlackjackInsuranceChoice, type BlackjackInsurance,
   type BlackjackPhase, type BlackjackHandValue, type BlackjackHandStatus, type BlackjackTurn,
   type BlackjackSnapshot, type BlackjackDealEvent, type BlackjackSettlement, type BlackjackSettlementEntry, type BlackjackOutcome,
 } from "../../../../../shared/games/blackjack/types";
@@ -112,6 +112,9 @@ export class BlackjackEngine {
   #players: Player[] = [];
   #dealer: BlackjackCard[] = [];
   #bettingDeadline: number | null = null;
+  #insuranceDeadline: number | null = null;
+  #insurance = new Map<BlackjackSeat, BlackjackInsurance>();
+  #insuranceOffered = false;
   #turn: BlackjackTurn | null = null;
   #turnSequence = 0;
   #settlement: BlackjackSettlement | null = null;
@@ -130,7 +133,8 @@ export class BlackjackEngine {
   }
 
   get nextDeadline(): number | null {
-    return this.#phase === "betting" ? this.#bettingDeadline : this.#turn?.deadline ?? null;
+    return this.#phase === "betting" ? this.#bettingDeadline :
+      this.#phase === "insurance" ? this.#insuranceDeadline : this.#turn?.deadline ?? null;
   }
 
   get roundId(): string { return `${this.gameId}:${this.#roundNumber}`; }
@@ -153,7 +157,6 @@ export class BlackjackEngine {
     if (!isSeat(seat) || !userId) return false;
     const previous = this.#wagers.get(seat);
     if (previous && previous.userId !== userId) return false;
-    if ([...this.#wagers.values()].some(wager => wager.userId === userId && wager.seat !== seat)) return false;
     const amount = previous?.amount ?? 0;
     const history = previous ? [...previous.history] : [];
     let next: number;
@@ -199,6 +202,10 @@ export class BlackjackEngine {
     const now = this.#now();
     if (this.#phase === "betting" && this.#bettingDeadline !== null && now >= this.#bettingDeadline) {
       this.#lockBets();
+      return true;
+    }
+    if (this.#phase === "insurance" && this.#insuranceDeadline !== null && now >= this.#insuranceDeadline) {
+      this.#finishInsurance();
       return true;
     }
     if (this.#phase === "playerTurns" && this.#turn && now >= this.#turn.deadline) {
@@ -283,10 +290,57 @@ export class BlackjackEngine {
 
   checkDealer(): boolean {
     if (this.#phase !== "dealerCheck") return false;
+    // The first check is paced after the final card arrives; an Ace upcard
+    // opens simultaneous seat-specific insurance BEFORE any hole-card check.
+    if (!this.#insuranceOffered && this.#dealer[0]?.rank === "A") {
+      this.#openInsurance();
+      return true;
+    }
     // US-style hole card: natural reveals and settles before Double/Split.
     // Other dealer hands stay private until the players finish.
     if (isNatural(this.#dealer)) this.#phase = "dealerTurn";
     else this.#advanceTurn();
+    return true;
+  }
+
+  #openInsurance(): void {
+    this.#insuranceOffered = true;
+    this.#insurance = new Map(this.#players.map(player => [player.seat, {
+      seat: player.seat, userId: player.userId,
+      choice: player.departed ? "decline" : null,
+      amount: 0, canEvenMoney: isNatural(player.hands[0].cards),
+    }]));
+    if ([...this.#insurance.values()].every(entry => entry.choice !== null)) {
+      this.#finishInsurance();
+      return;
+    }
+    this.#phase = "insurance";
+    this.#insuranceDeadline = this.#now() + blackjackInsuranceMs;
+  }
+
+  #finishInsurance(): void {
+    for (const entry of this.#insurance.values()) {
+      if (entry.choice === null) entry.choice = "decline";
+    }
+    this.#insuranceDeadline = null;
+    this.#phase = "dealerCheck";
+  }
+
+  insure(seat: number, userId: string, choice: BlackjackInsuranceChoice): boolean {
+    if (this.#phase !== "insurance" || !isSeat(seat)) return false;
+    if (this.#insuranceDeadline === null || this.#now() >= this.#insuranceDeadline) {
+      this.tick();
+      return false;
+    }
+    const entry = this.#insurance.get(seat);
+    const player = this.#players.find(candidate => candidate.seat === seat && candidate.userId === userId);
+    if (!entry || entry.userId !== userId || entry.choice !== null || !player || player.departed) return false;
+    if (choice !== "insurance" && choice !== "decline" && choice !== "evenMoney") return false;
+    if (choice === "evenMoney" && !entry.canEvenMoney) return false;
+    entry.choice = choice;
+    // Locked wagers are multiples of 100, so the half stake is integral.
+    entry.amount = choice === "insurance" ? player.hands[0].bet / 2 : 0;
+    if ([...this.#insurance.values()].every(candidate => candidate.choice !== null)) this.#finishInsurance();
     return true;
   }
 
@@ -407,6 +461,7 @@ export class BlackjackEngine {
     const dealerNatural = isNatural(this.#dealer);
     const entries: BlackjackSettlementEntry[] = this.#players.map(player => {
       let total = 0n;
+      const insurance = this.#insurance.get(player.seat);
       const hands = player.hands.map((hand, handIndex) => {
         const playerValue = handValue(hand.cards);
         const bet = BigInt(hand.bet);
@@ -414,8 +469,8 @@ export class BlackjackEngine {
         let outcome: BlackjackOutcome;
         if (hand.status === "bust") { outcome = "bust"; net = -bet; }
         else if (hand.status === "blackjack") {
-          outcome = dealerNatural ? "push" : "blackjack";
-          net = dealerNatural ? 0n : bet * 3n / 2n;
+          outcome = insurance?.choice === "evenMoney" ? "blackjack" : dealerNatural ? "push" : "blackjack";
+          net = insurance?.choice === "evenMoney" ? bet : dealerNatural ? 0n : bet * 3n / 2n;
         } else if (dealerNatural) { outcome = "loss"; net = -bet; }
         else if (dealer.bust || playerValue.total > dealer.total) { outcome = "win"; net = bet; }
         else if (playerValue.total === dealer.total) { outcome = "push"; net = 0n; }
@@ -425,7 +480,14 @@ export class BlackjackEngine {
         if (!isFinished(hand)) hand.status = "stood";
         return { handIndex, outcome, bet: hand.bet, netPoints: net.toString() };
       });
-      return { seat: player.seat, userId: player.userId, netPoints: total.toString(), hands };
+      const insuranceNet = insurance?.choice === "insurance"
+        ? BigInt(insurance.amount) * (dealerNatural ? 2n : -1n) : 0n;
+      total += insuranceNet;
+      return { seat: player.seat, userId: player.userId, netPoints: total.toString(), hands,
+        ...(insurance?.choice ? { insurance: {
+          choice: insurance.choice, amount: insurance.amount, netPoints: insuranceNet.toString(),
+        } } : {}),
+      };
     });
     this.#settlement = { roundId: this.roundId, entries };
     this.#phase = "settlement";
@@ -439,7 +501,8 @@ export class BlackjackEngine {
    */
   depart(seat: number, userId: string): boolean {
     if (!isSeat(seat)) return false;
-    if (this.#phase === "betting" && !this.canChangeSeats()) this.tick();
+    if ((this.#phase === "betting" && !this.canChangeSeats()) ||
+        (this.#phase === "insurance" && this.#insuranceDeadline !== null && this.#now() >= this.#insuranceDeadline)) this.tick();
     const ownedRebet = this.#rebet.get(seat)?.userId === userId;
     if (ownedRebet) this.#rebet.delete(seat);
     if (this.#phase === "betting") {
@@ -452,6 +515,12 @@ export class BlackjackEngine {
     const player = this.#players.find(candidate => candidate.seat === seat && candidate.userId === userId);
     if (!player || player.departed) return false;
     player.departed = true;
+    if (this.#phase === "insurance") {
+      const entry = this.#insurance.get(seat);
+      // An already locked side wager remains liable after departure.
+      if (entry && entry.choice === null) entry.choice = "decline";
+      if ([...this.#insurance.values()].every(candidate => candidate.choice !== null)) this.#finishInsurance();
+    }
     if (this.#turn?.seat === seat) {
       const { hand } = this.#currentHand();
       hand.status = "stood";
@@ -461,7 +530,10 @@ export class BlackjackEngine {
       // No live player remains to watch animations. Drain the same steps
       // synchronously so score submission survives the last occupant leaving.
       while (this.#phase === "dealing") this.deal();
-      if ((this.#phase as BlackjackPhase) === "dealerCheck") this.checkDealer();
+      while ((this.#phase as BlackjackPhase) === "dealerCheck" || (this.#phase as BlackjackPhase) === "insurance") {
+        if ((this.#phase as BlackjackPhase) === "insurance") this.#finishInsurance();
+        else this.checkDealer();
+      }
       while ((this.#phase as BlackjackPhase) === "playerTurns" && this.#awaitingCardArrival) this.stepPlayer();
       while ((this.#phase as BlackjackPhase) === "dealerTurn") this.stepDealer();
     }
@@ -486,6 +558,9 @@ export class BlackjackEngine {
     this.#wagers.clear();
     this.#players = [];
     this.#dealer = [];
+    this.#insurance.clear();
+    this.#insuranceDeadline = null;
+    this.#insuranceOffered = false;
     this.#settlement = null;
     this.#lastDeal = null;
     return true;
@@ -498,6 +573,8 @@ export class BlackjackEngine {
     return {
       gameId: this.gameId, roundId: this.roundId, roundNumber: this.#roundNumber, phase: this.#phase,
       bettingDeadline: this.#bettingDeadline,
+      insuranceDeadline: this.#insuranceDeadline,
+      insurance: [...this.#insurance.values()].map(entry => ({ ...entry })),
       bets: [...this.#wagers.values()].sort((a, b) => a.seat - b.seat).map(wager =>
         ({ seat: wager.seat, userId: wager.userId, amount: wager.amount,
           canUndo: this.#phase === "betting" && wager.history.length > 0 })),
@@ -523,7 +600,9 @@ export class BlackjackEngine {
       },
       settlement: this.#settlement ? {
         roundId: this.#settlement.roundId,
-        entries: this.#settlement.entries.map(entry => ({ ...entry, hands: entry.hands.map(hand => ({ ...hand })) })),
+        entries: this.#settlement.entries.map(entry => ({ ...entry, hands: entry.hands.map(hand => ({ ...hand })),
+          ...(entry.insurance ? { insurance: { ...entry.insurance } } : {}),
+        })),
       } : null,
     };
   }

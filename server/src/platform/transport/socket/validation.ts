@@ -10,6 +10,7 @@ import type {
   RoomRequest,
   SetReadyRequest,
   TakeSeatRequest,
+  LeaveSeatRequest,
   TransferHostRequest,
   UpdatePreGameConfigRequest,
 } from "./contracts";
@@ -55,6 +56,12 @@ export function parseTakeSeatRequest(payload: unknown): TakeSeatRequest {
     throw new TransportPayloadValidationError("seatNumber must be a positive integer");
   }
   return { roomId, seatNumber };
+}
+
+export function parseLeaveSeatRequest(payload: unknown): LeaveSeatRequest {
+  const request = parseTakeSeatRequest(payload);
+  if (request.seatNumber === undefined) throw new TransportPayloadValidationError("seatNumber is required");
+  return { roomId: request.roomId, seatNumber: request.seatNumber };
 }
 
 export function parseJoinRoomRequest(payload: unknown): JoinRoomRequest {

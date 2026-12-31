@@ -149,16 +149,29 @@ export class Room<View = unknown> {
   moveToSpectator(memberId: string): void {
     if (!this.activeSeatChangesAllowed && !this.currentActiveGame?.intermission) this.assertWaiting();
     this.requireMember(memberId);
-    const seat = this.seatRecords.find((candidate) => candidate.memberId === memberId);
-    if (!seat) throw new Error(`Member ${memberId} is already a spectator`);
-
-    this.releaseSeat(seat);
+    const seats = this.seatRecords.filter((candidate) => candidate.memberId === memberId);
+    if (!seats.length) throw new Error(`Member ${memberId} is already a spectator`);
+    this.releaseSeats(memberId, seats);
   }
 
-  private releaseSeat(seat: StoredSeat): void {
-    clearSeat(seat);
+  /** Explicitly release just one owned seat in a multi-seat game. */
+  leaveSeat(memberId: string, seatNumber: number): void {
+    if (!this.currentSelectedGame.allowMultipleSeats) throw new Error("Individual seat release is not supported");
+    if (!this.activeSeatChangesAllowed) this.assertWaiting();
+    this.requireMember(memberId);
+    const seat = this.seatRecords.find(candidate => candidate.seatNumber === seatNumber && candidate.memberId === memberId);
+    if (!seat) throw new Error("Requested seat is not owned by member");
+    this.releaseSeats(memberId, [seat]);
+  }
+
+  private releaseSeats(memberId: string, seats: readonly StoredSeat[]): void {
+    for (const seat of seats) clearSeat(seat);
     this.countdownDeadline = null;
-    if (this.currentStatus === "WAITING") this.readyMemberIds.clear();
+    if (this.currentStatus === "WAITING") {
+      if (this.currentSelectedGame.allowMultipleSeats) this.readyMemberIds.delete(memberId);
+      else this.readyMemberIds.clear();
+    }
+    // Notify once after all released seats are cleared, including full-room departure.
     this.currentActiveGame?.onSeatChange?.();
   }
 
@@ -167,12 +180,14 @@ export class Room<View = unknown> {
       this.assertWaiting();
     }
     this.requireMember(memberId);
-    if (this.seatRecords.some((seat) => seat.memberId === memberId)) {
+    if (this.seatRecords.some((seat) => seat.memberId === memberId) &&
+        (!this.currentSelectedGame.allowMultipleSeats || seatNumber === undefined)) {
       throw new Error(`Member ${memberId} is already seated`);
     }
 
     const seat = this.assignAvailableSeat(memberId, seatNumber);
     if (!seat) throw new Error(`Room ${this.roomId} has no available seat`);
+    if (this.currentSelectedGame.allowMultipleSeats) this.readyMemberIds.delete(memberId);
     this.currentActiveGame?.onSeatChange?.();
     return seat.seatNumber;
   }
@@ -180,6 +195,7 @@ export class Room<View = unknown> {
   moveToAvailableSeat(memberId: string, seatNumber: number): void {
     if (!this.activeSeatChangesAllowed) this.assertWaiting();
     this.requireMember(memberId);
+    if (this.currentSelectedGame.allowMultipleSeats) throw new Error("Use takeAvailableSeat and leaveSeat in multi-seat games");
     const source = this.seatRecords.find((seat) => seat.memberId === memberId);
     const target = this.seatRecords.find((seat) => seat.seatNumber === seatNumber && seat.memberId === null);
     if (!source) throw new Error(`Member ${memberId} is not seated`);
@@ -205,9 +221,9 @@ export class Room<View = unknown> {
 
   leave(memberId: string): void {
     const member = this.requireMember(memberId);
-    const occupiedSeat = this.seatRecords.find((seat) => seat.memberId === memberId);
+    const occupiedSeats = this.seatRecords.filter((seat) => seat.memberId === memberId);
 
-    if (occupiedSeat) this.releaseSeat(occupiedSeat);
+    if (occupiedSeats.length) this.releaseSeats(memberId, occupiedSeats);
     this.disconnected.delete(memberId);
     this.memberRecords = this.memberRecords.filter((candidate) => candidate !== member);
 
@@ -225,6 +241,16 @@ export class Room<View = unknown> {
     this.currentPreGameConfiguration = {};
     this.countdownDeadline = null;
     this.readyMemberIds.clear();
+    // Keep each member's earliest occupied seat before ordinary game resizing.
+    // The existing resize policy then retains the earliest distinct occupants.
+    if (!game.allowMultipleSeats) {
+      const seen = new Set<string>();
+      for (const seat of [...this.seatRecords].sort((a,b) => (a.seatedOrder ?? 0) - (b.seatedOrder ?? 0))) {
+        if (seat.memberId === null) continue;
+        if (seen.has(seat.memberId)) clearSeat(seat);
+        else seen.add(seat.memberId);
+      }
+    }
     this.resizeSeats(game.maxPlayers);
   }
 
@@ -307,7 +333,8 @@ export class Room<View = unknown> {
   }
 
   private toMemberView(member: StoredMember): RoomMember {
-    const seat = this.seatRecords.find((candidate) => candidate.memberId === member.memberId);
+    const seat = this.seatRecords.filter(candidate => candidate.memberId === member.memberId)
+      .sort((a,b) => (a.seatedOrder ?? 0) - (b.seatedOrder ?? 0))[0];
     return {
       ...member,
       role: seat ? "SEATED_PLAYER" : "SPECTATOR",

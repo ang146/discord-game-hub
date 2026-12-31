@@ -1,3 +1,5 @@
+import { blackjackRegistration } from "../../server/src/games/blackjack/runtime/blackjackGame";
+import { PlatformApplication } from "../../server/src/platform/application";
 import { ScoreService } from "../../server/src/platform/application/scoreService";
 import { createV2Platform } from "../../server/src/platform/attachV2Platform";
 import { readFileSync } from "node:fs";
@@ -79,7 +81,7 @@ function createOptions(
 }
 
 function registerSocket(
-  application: ReturnType<typeof createV2Platform>,
+  application: Parameters<typeof registerV2SocketHandlers>[1],
   context: TrustedSocketContext | null = HOST_CONTEXT,
 ): Readonly<{
   socket: FakeSocket;
@@ -118,6 +120,7 @@ describe("V2 Socket.IO event contract", () => {
       JOIN_ROOM: "v2:room:join",
       LEAVE_ROOM: "v2:room:leave",
       TAKE_SEAT: "v2:room:take-seat",
+      LEAVE_SEAT: "v2:room:leave-seat",
       BECOME_SPECTATOR: "v2:room:spectate",
       SET_READY: "v2:room:set-ready",
       SET_SPECTATOR_SHARING: "v2:preferences:spectator-sharing",
@@ -598,4 +601,28 @@ test("score visibility toggle permits only exact authenticated boolean and never
   expect(requireSuccess(socket.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toMatchObject({scorePublic:false});
   expect(requireSuccess(stranger.request(V2_SOCKET_EVENTS.GET_SCORE,{}))).toMatchObject({scorePublic:true});
   app.dispose();
+});
+
+
+describe("Blackjack individual seat socket commands", () => {
+  test("authenticated owner may add and release specified seat only, while other users are preserved", () => {
+    const app = new PlatformApplication([blackjackRegistration()]);
+    const host = registerSocket(app).socket;
+    const other = registerSocket(app, {...HOST_CONTEXT, userId:"guest",displayName:"Guest"}).socket;
+    const roomId = "multi";
+    requireSuccess(host.request(V2_SOCKET_EVENTS.CREATE_ROOM,{roomId,roomName:"Multi",gameId:"blackjack"}));
+    requireSuccess(other.request(V2_SOCKET_EVENTS.JOIN_ROOM,{roomId,preference:"AUTO_SEAT"}));
+    const added=requireSuccess(host.request<RoomSnapshot>(V2_SOCKET_EVENTS.TAKE_SEAT,{roomId,seatNumber:6}));
+    expect(added.seats.filter(seat=>seat.userId===HOST_CONTEXT.userId).map(s=>s.seatNumber)).toEqual([1,6]);
+    const lobby=requireSuccess(host.request<LobbySnapshot>(V2_SOCKET_EVENTS.LIST_ROOMS,{}));
+    expect(lobby.rooms[0]).toMatchObject({occupiedSeatCount:3,seatedHumanCount:2,seatCapacity:6});
+    expectFailure(other.request(V2_SOCKET_EVENTS.LEAVE_SEAT,{roomId,seatNumber:6}),"INVALID_OPERATION");
+    expectFailure(host.request(V2_SOCKET_EVENTS.LEAVE_SEAT,{roomId}),"INVALID_REQUEST");
+    expectFailure(host.request(V2_SOCKET_EVENTS.LEAVE_SEAT,{roomId,seatNumber:6,userId:"guest"}),"INVALID_REQUEST");
+    expectFailure(registerSocket(app,null).socket.request(V2_SOCKET_EVENTS.LEAVE_SEAT,{roomId,seatNumber:6}),"AUTHENTICATION_REQUIRED");
+    const released=requireSuccess(host.request<RoomSnapshot>(V2_SOCKET_EVENTS.LEAVE_SEAT,{roomId,seatNumber:6}));
+    expect(released.seats[5].userId).toBeNull();
+    expect(released.seats[0].userId).toBe(HOST_CONTEXT.userId);
+    expect(released.seats[1].userId).toBe("guest");
+  });
 });

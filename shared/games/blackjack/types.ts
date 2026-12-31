@@ -27,9 +27,18 @@ export function blackjackPileLevel(count: number, capacity: number): BlackjackPi
 }
 export const bettingTimeMs = 8_000;
 export const decisionTimeMs = 15_000;
+export const blackjackInsuranceMs = 6_000;
 
-export type BlackjackPhase = "betting" | "dealing" | "dealerCheck" | "playerTurns" | "dealerTurn" | "settlement" | "collecting";
+export type BlackjackPhase = "betting" | "dealing" | "insurance" | "dealerCheck" | "playerTurns" | "dealerTurn" | "settlement" | "collecting";
 export type BlackjackBetAction = { kind: "add"; amount: number } | { kind: "undo" | "clear" | "double" | "rebet" };
+export type BlackjackInsuranceChoice = "insurance" | "decline" | "evenMoney";
+export type BlackjackInsurance = {
+  seat: BlackjackSeat;
+  userId: string;
+  choice: BlackjackInsuranceChoice | null;
+  amount: number;
+  canEvenMoney: boolean;
+};
 export type BlackjackAction = "hit" | "stand" | "double" | "split";
 export type BlackjackHandStatus = "pending" | "playing" | "stood" | "bust" | "blackjack";
 export type BlackjackOutcome = "blackjack" | "win" | "push" | "loss" | "bust";
@@ -70,6 +79,7 @@ export type BlackjackSettlementEntry = {
   userId: string;
   netPoints: string;
   hands: BlackjackSettlementHand[];
+  insurance?: { choice: BlackjackInsuranceChoice; amount: number; netPoints: string };
 };
 export type BlackjackSettlement = {
   roundId: string;
@@ -89,6 +99,8 @@ export type BlackjackSnapshot = {
   roundNumber: number;
   phase: BlackjackPhase;
   bettingDeadline: number | null;
+  insuranceDeadline?: number | null;
+  insurance?: BlackjackInsurance[];
   bets: BlackjackBet[];
   players: BlackjackPublicPlayer[];
   dealer: { cards: BlackjackCard[]; hiddenCards: number; value: BlackjackHandValue | null };
@@ -111,8 +123,9 @@ export const blackjackSettlementMs = 4_000;
 type BlackjackRequestTarget = { roomId: string; runtimeId: string; roundId: string };
 export type BlackjackRequest = BlackjackRequestTarget & BlackjackCommand;
 export type BlackjackCommand = (
-  | { kind: "bet"; action: BlackjackBetAction }
-  | { kind: "act"; turnId: number; action: BlackjackAction }
+  | { kind: "bet"; seat?: BlackjackSeat; action: BlackjackBetAction }
+  | { kind: "act"; seat?: BlackjackSeat; turnId: number; action: BlackjackAction }
+  | { kind: "insurance"; seat: BlackjackSeat; action: BlackjackInsuranceChoice }
 );
 
 /** Room-facing projection; engine seat 0 corresponds to Room seatNumber 1. */
@@ -126,6 +139,8 @@ export type BlackjackGameSnapshot = Omit<BlackjackSnapshot, "gameId"> & {
   canChangeSeats: boolean;
   canBet: boolean;
   mySeat: BlackjackSeat | null;
+  mySeats?: BlackjackSeat[];
+  rebetAmounts?: Partial<Record<BlackjackSeat, number>>;
   /** Previous completed round initial stake, only for this viewer at their unchanged seat. */
   rebetAmount?: number;
   // True while durable score registration or settlement is being retried.

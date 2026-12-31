@@ -21,6 +21,8 @@ function render(game?: BlackjackTableSnapshot, userId = "2", t = en, snapshot = 
         onReady={noop}
         onSpectate={noop}
         onTakeSeat={noop}
+        onLeaveSeat={noop}
+        onInsurance={noop}
       />
     </LocaleContext.Provider>,
   );
@@ -30,7 +32,7 @@ test("waiting and betting share six avatars and only the local bettor has a targ
     expect(html.match(/data-seat=/g)).toHaveLength(6);
     expect(html.match(/data-avatar=/g)).toHaveLength(6);
   }
-  expect(render().match(/<button/g)).toHaveLength(2);
+  expect(render().match(/<button/g)).toHaveLength(3);
   expect(render(betting()).match(/Place bet/g)).toHaveLength(1);
   expect(render(betting(), "viewer")).not.toContain("Place bet");
   expect(render(betting(600))).toContain('role="timer">8');
@@ -57,9 +59,9 @@ test("maximum initial wager, permissions and expired offers disable edits", () =
   for (const game of [betting(50000), { ...betting(600), canBet: false }, { ...betting(600), serverTime: 9000 }]) {
     const html = render(game);
     expect(html).toMatch(/aria-label="Place bet 100" disabled/);
-    expect(html).toMatch(/disabled="" aria-label="Double bet"/);
+    expect(html).toMatch(/data-bet-action="double"[^>]*disabled/);
   }
-  expect(render(betting(50000))).not.toMatch(/disabled="">Clear/);
+  expect(render(betting(50000))).not.toMatch(/data-bet-action="clear"[^>]*disabled/);
 });
 test("public cards, exact turn ownership, hidden dealer and no re-split", () => {
   const game = playing();

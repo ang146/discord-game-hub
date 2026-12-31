@@ -94,10 +94,50 @@ let socket;
   await click('[data-mode="natural"]');
   await evalCheck('document.querySelector("[data-cut-card]")!==null && document.querySelector("[data-phase=dealing]")!==null');
   await screen("cut-card");
-  await evalCheck('document.querySelector("[data-phase=settlement]")!==null && document.querySelector("[data-cut-card]")!==null');
+  await evalCheck('document.querySelector("[data-phase=insurance]")!==null && document.querySelector("[data-insurance-action=insurance]")!==null');
+  // Dealer Ace is visible, its Blackjack hole card must remain concealed.
+  await evalCheck('document.querySelector("[data-dealer-cards] [aria-label=\\"Hole card\\"]")!==null');
+  await click('[data-insurance-action=insurance]');
+  await evalCheck('document.querySelector("[data-phase=settlement]")!==null && document.querySelector("[data-cut-card]")!==null && document.querySelector("[data-insurance-result=insurance]")!==null');
   await click('[data-mode="collect"]');
   await evalCheck('document.querySelector("[data-phase=betting]")!==null && document.querySelector("[data-blackjack-shoe]").dataset.pileLevel==="100" && document.querySelector("[data-blackjack-discard]").dataset.pileLevel==="0" && document.querySelector("[data-cut-card]")===null');
+  await click('[data-mode="multi"]');
+  await evalCheck('document.querySelectorAll("[data-seat-tools]").length===3');
+  await click('[data-seat="3"] [data-bet-action="rebet"]');
+  await evalCheck(`document.querySelector('[data-seat="3"] [data-wager="600"]')!==null`);
+  await click('[data-seat="6"] [data-bet-action="rebet"]');
+  await evalCheck(`document.querySelector('[data-seat="6"] [data-wager="200"]')!==null`);
+  await click('[data-leave-seat="6"]');
+  await evalCheck(`document.querySelector('[data-seat="6"] [data-seat-tools]')===null`);
+  // Reproduce the owner's manual multi-seat wager order; capture actual
+  // card arrivals in the DOM, not just the static seat arrangement.
+  await click('[data-mode="multi"]');
+  for (const seat of [2,4]) {
+    await click('[data-seat="'+seat+'"] button');
+    await evalCheck('document.querySelector("[data-seat-tools=\\"'+seat+'\\"]")!==null');
+  }
+  await evalJs('window.dealArrivals=[]; window.dealSeen=new Set(); window.dealWatch=setInterval(()=>{for(const el of document.querySelectorAll("[data-card-target]")){const key=el.dataset.cardTarget;if(!window.dealSeen.has(key)){window.dealSeen.add(key);window.dealArrivals.push(key);}}},25); true');
+  for (const seat of [2,4,6,3,5]) {
+    await click('[data-seat="'+seat+'"] button[aria-label^="Place bet"]');
+    await evalCheck('document.querySelector("[data-seat=\\"'+seat+'\\"] [data-wager]")!==null');
+  }
+  await until(()=>evalJs('window.dealArrivals.length===12'),"five-seat initial deal",16000);
+  const arrivals=await evalJs('clearInterval(window.dealWatch);window.dealArrivals');
+  const expected=[0,1].flatMap(pass=>[5,3,1,2,4].map(seat=>seat+":0:"+pass).concat("dealer:"+pass));
+  if(JSON.stringify(arrivals)!==JSON.stringify(expected))throw Error("Wrong multi-seat deal order: "+JSON.stringify(arrivals));
+  await click('[data-mode="insurance"]');
+  await evalCheck('document.querySelectorAll("[data-insurance-action]").length===7');
+  await screen("insurance-multi");
+  await click('[data-seat="3"] [data-insurance-action="insurance"]');
+  await click('[data-seat="5"] [data-insurance-action="evenMoney"]');
+  await click('[data-seat="6"] [data-insurance-action="decline"]');
+  await evalCheck('document.querySelector("[data-phase=playerTurns]")!==null');
+  await click('[data-action="stand"]');
+  await evalCheck(`document.querySelector('[data-seat="3"][data-active=true]')!==null`);
+  await click('[data-action="stand"]');
+  await evalCheck('document.querySelector("[data-phase=settlement]")!==null && document.querySelector("[data-insurance-result=evenMoney]")!==null && document.querySelector("[data-insurance-result=insurance]")!==null');
+  await screen("insurance-settlement");
   console.log("Local UI lab checks passed:",dir);
   await call("Browser.close").catch(()=>{});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{if(socket)socket.close();browser.kill();});
-setTimeout(()=>{browser.kill();if(socket)socket.close();process.exit(2);},60000).unref();
+setTimeout(()=>{browser.kill();if(socket)socket.close();process.exit(2);},85000).unref();

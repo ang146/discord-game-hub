@@ -13,6 +13,10 @@ function fixture(...ranks: Rank[]) {
   const drainDeal = () => {
     while (engine.snapshot().phase === "dealing") expect(engine.deal()).toBe(true);
     expect(engine.checkDealer()).toBe(true);
+    if (engine.snapshot().phase === "insurance") {
+      for (const entry of engine.snapshot().insurance!) expect(engine.insure(entry.seat, entry.userId, "decline")).toBe(true);
+      expect(engine.checkDealer()).toBe(true);
+    }
     if (engine.snapshot().phase === "dealerTurn" && isNatural(engine.snapshot().dealer.cards)) expect(engine.stepDealer()).toBe(true);
   };
   const deal = () => { lock(); drainDeal(); };
@@ -142,7 +146,7 @@ describe("six-deck Blackjack rules", () => {
     expect(engine.snapshot().bets[1].amount).toBe(200);
   });
 
-  test("only legal denominations and total <=50,000; ownership and one-seat-per-user are enforced", () => {
+  test("only legal denominations and total <=50,000; ownership and per-seat limit are enforced", () => {
     const { engine, add } = fixture();
     expect(add(-1, "a")).toBe(false);
     expect(add(6, "a")).toBe(false);
@@ -150,7 +154,8 @@ describe("six-deck Blackjack rules", () => {
     for (const amount of [0, -100, 50, 50_000, 1.5, NaN, Infinity]) expect(add(0, "a", amount)).toBe(false);
     for (const amount of betDenominations) expect(add(0, "a", amount)).toBe(true);
     expect(add(0, "b", 100)).toBe(false);
-    expect(add(2, "a", 100)).toBe(false);
+    expect(add(2, "a", 100)).toBe(true);
+    expect(engine.depart(2, "a")).toBe(true);
     expect(engine.bet(0, "b", { kind: "undo" })).toBe(false);
     expect(engine.bet(0, "a", { kind: "clear" })).toBe(true);
     for (let i = 0; i < 10; i++) expect(add(0, "a", 5000)).toBe(true);
@@ -190,6 +195,26 @@ describe("six-deck Blackjack rules", () => {
     expect(view.dealer.value).toBeNull();
     expect(view.activeTurn?.seat).toBe(5);
     expect(engine.canChangeSeats()).toBe(false);
+  });
+
+  test("five seats owned by one player deal right-to-left regardless of bet insertion order", () => {
+    const { engine, add, lock, act } = fixture("2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K");
+    // Visual seats 2, 4, 6, 3, 5, requested in this exact wager order.
+    for (const seat of [1, 3, 5, 2, 4]) expect(add(seat, "a")).toBe(true);
+    lock();
+    const dealt = [];
+    while (engine.snapshot().phase === "dealing") {
+      expect(engine.deal()).toBe(true);
+      dealt.push(engine.snapshot().lastDeal!.seat);
+    }
+    expect(dealt).toEqual([5, 3, 1, 2, 4, null, 5, 3, 1, 2, 4, null]);
+    expect(engine.checkDealer()).toBe(true);
+    const actions = [];
+    while (engine.snapshot().activeTurn) {
+      actions.push(engine.snapshot().activeTurn!.seat);
+      expect(act("stand")).toBe(true);
+    }
+    expect(actions).toEqual([5, 3, 1, 2, 4]);
   });
 
   test("public snapshots hide dealer hole card and shoe, and cannot mutate internal state", () => {
@@ -457,6 +482,9 @@ describe("six-deck Blackjack rules", () => {
     });
     expect(JSON.stringify(engine.snapshot())).not.toContain('"rank":"K"');
     expect(engine.checkDealer()).toBe(true);
+    expect(engine.snapshot().phase).toBe("insurance");
+    expect(engine.insure(0,"a","decline")).toBe(true);
+    expect(engine.checkDealer()).toBe(true);
     expect(engine.snapshot()).toMatchObject({
       phase: "dealerTurn", activeTurn: null, settlement: null,
       dealer: {hiddenCards: 0, value: {total: 21}}
@@ -515,6 +543,100 @@ describe("six-deck Blackjack rules", () => {
     expect(engine.depart(1, "b")).toBe(true);
     expect(engine.rebetAmount(1, "b")).toBe(0);
     expect(engine.rebetAmount(2, "b")).toBe(0);
+  });
+
+  function startInsurance(ranks: Rank[], seats: Array<[number, string, number]> = [[0,"a",100]]) {
+    const f = fixture(...ranks);
+    for (const [seat, userId, amount] of seats) expect(f.add(seat,userId,amount)).toBe(true);
+    f.lock();
+    while (f.engine.snapshot().phase === "dealing") expect(f.engine.deal()).toBe(true);
+    expect(f.engine.snapshot().phase).toBe("dealerCheck");
+    expect(f.engine.checkDealer()).toBe(true);
+    expect(f.engine.snapshot().phase).toBe("insurance");
+    return f;
+  }
+
+  test("Ace offers six seconds of simultaneous insurance; hole stays private, late choices decline", () => {
+    const {engine,elapse} = startInsurance(["8","9","A","9","8","K"],[[0,"a",100],[1,"b",100]]);
+    expect(engine.nextDeadline).toBe(15_000);
+    expect(engine.snapshot()).toMatchObject({insuranceDeadline:15_000,activeTurn:null,
+      dealer:{cards:[{rank:"A"}],hiddenCards:1,value:null}});
+    expect(JSON.stringify(engine.snapshot())).not.toContain('"rank":"K"');
+    expect(engine.insure(1,"a","insurance")).toBe(false);
+    expect(engine.insure(0,"a","evenMoney")).toBe(false);
+    expect(engine.insure(0,"a","insurance")).toBe(true);
+    expect(engine.insure(0,"a","decline")).toBe(false);
+    expect(engine.snapshot().insurance?.find(entry => entry.seat===0)).toMatchObject({choice:"insurance",amount:50});
+    elapse(5_999);
+    expect(engine.tick()).toBe(false);
+    elapse(1);
+    expect(engine.insure(1,"b","insurance")).toBe(false);
+    expect(engine.snapshot()).toMatchObject({phase:"dealerCheck", insuranceDeadline:null, dealer:{hiddenCards:1}});
+    expect(engine.snapshot().insurance?.find(entry=>entry.seat===1)?.choice).toBe("decline");
+    expect(engine.checkDealer()).toBe(true);
+    expect(engine.stepDealer()).toBe(true);
+    expect(engine.snapshot().settlement!.entries.find(entry=>entry.userId==="a")).toMatchObject({
+      netPoints:"0",hands:[{netPoints:"-100"}],insurance:{choice:"insurance",amount:50,netPoints:"100"}});
+    expect(engine.snapshot().settlement!.entries.find(entry=>entry.userId==="b")).toMatchObject({
+      netPoints:"-100",insurance:{choice:"decline",amount:0,netPoints:"0"}});
+  });
+
+  test("insurance against non-natural loses half initial stake, main result stays independent, early decisions close immediately", () => {
+    const {engine,act,finish} = startInsurance(["10","A","9","7"],[[0,"a",200]]);
+    expect(engine.insure(0,"a","insurance")).toBe(true);
+    expect(engine.snapshot()).toMatchObject({phase:"dealerCheck",insuranceDeadline:null,activeTurn:null});
+    expect(engine.checkDealer()).toBe(true);
+    expect(engine.snapshot().dealer.hiddenCards).toBe(1);
+    act("stand");
+    expect(finish().entries[0]).toMatchObject({netPoints:"100",hands:[{outcome:"win",netPoints:"200"}],
+      insurance:{choice:"insurance",amount:100,netPoints:"-100"}});
+  });
+
+  test.each(["K","7"] as const)("even money pays exactly 1:1 against dealer hole %s and no additional side wager", hole => {
+    const {engine,finish} = startInsurance(["A","A","K",hole],[[0,"a",200]]);
+    expect(engine.snapshot().insurance![0].canEvenMoney).toBe(true);
+    expect(engine.insure(0,"a","evenMoney")).toBe(true);
+    expect(engine.insure(0,"a","insurance")).toBe(false);
+    expect(engine.checkDealer()).toBe(true);
+    expect(engine.snapshot().activeTurn).toBeNull();
+    expect(finish().entries[0]).toMatchObject({
+      netPoints:"200",hands:[{outcome:"blackjack",netPoints:"200"}],
+      insurance:{choice:"evenMoney",amount:0,netPoints:"0"}});
+  });
+
+  test("multiple seats under one user settle independently and locked insurance remains liable on departure", () => {
+    const {engine} = startInsurance(["A","8","A","K","9","K"],[[0,"a",100],[1,"a",200]]);
+    expect(engine.insure(1,"a","evenMoney")).toBe(true);
+    expect(engine.insure(0,"a","insurance")).toBe(true);
+    expect(engine.depart(0,"a")).toBe(true);
+    expect(engine.depart(1,"a")).toBe(true);
+    expect(engine.snapshot().settlement!.entries).toMatchObject([
+      {seat:1,userId:"a",netPoints:"200",insurance:{choice:"evenMoney",amount:0,netPoints:"0"}},
+      {seat:0,userId:"a",netPoints:"0",insurance:{choice:"insurance",amount:50,netPoints:"100"}}
+    ]);
+  });
+
+  test("departure declines unchosen insurance but doesn't undo another seat's accepted choice", () => {
+    const {engine} = startInsurance(["8","9","A","9","8","K"],[[0,"a",100],[1,"a",100]]);
+    expect(engine.insure(0,"a","insurance")).toBe(true);
+    expect(engine.depart(1,"a")).toBe(true);
+    expect(engine.snapshot().phase).toBe("dealerCheck");
+    expect(engine.snapshot().insurance).toMatchObject([
+      {seat:1,choice:"decline",amount:0},{seat:0,choice:"insurance",amount:50}]);
+    expect(engine.checkDealer()).toBe(true);
+    expect(engine.stepDealer()).toBe(true);
+    expect(engine.snapshot().settlement!.entries.map(entry=>entry.netPoints)).toEqual(["-100","0"]);
+  });
+
+  test("all locked bettor departures before an Ace offer synchronously decline and settle", () => {
+    const {engine,add,lock} = fixture("8","9","A","9","8","K");
+    add(0,"a"); add(1,"a"); lock();
+    expect(engine.depart(0,"a")).toBe(true);
+    expect(engine.depart(1,"a")).toBe(true);
+    expect(engine.snapshot()).toMatchObject({phase:"settlement",insuranceDeadline:null,
+      insurance:[{seat:1,choice:"decline"},{seat:0,choice:"decline"}],
+      settlement:{entries:[{seat:1,netPoints:"-100"},{seat:0,netPoints:"-100"}]}});
+    expect(engine.nextDeadline).toBeNull();
   });
 
 });

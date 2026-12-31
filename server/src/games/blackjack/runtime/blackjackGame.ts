@@ -27,6 +27,7 @@ export const BLACKJACK_GAME_DEFINITION: GameDefinition = Object.freeze({
   displayName: "Blackjack",
   minHumanPlayers: 1,
   maxPlayers: 6,
+  allowMultipleSeats: true,
 });
 
 export function blackjackRegistration(options: BlackjackRegistrationOptions = {}): GameRegistration<BlackjackGameSnapshot> {
@@ -91,10 +92,9 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
     return roster;
   }
 
-  private seatOf(userId: string): BlackjackSeat | null {
-    const member = this.room.getMember(userId);
-    if (member?.role !== "SEATED_PLAYER" || member.seatNumber === null) return null;
-    return blackjackSeats[member.seatNumber - 1] ?? null;
+  private seatsOf(userId: string): BlackjackSeat[] {
+    return Array.from(this.seatRoster(), ([seat, occupant]) => occupant === userId ? seat : null)
+      .filter((seat): seat is BlackjackSeat => seat !== null);
   }
 
   private schedule(phase: BlackjackPhase, delay: number) {
@@ -118,7 +118,7 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
     let view = this.engine.snapshot();
     if (view.phase !== "betting" && !this.roundStarted) {
       try {
-        this.options.scoreRounds?.begin(this.runtimeId, view.roundNumber, view.players.map(player => player.userId));
+        this.options.scoreRounds?.begin(this.runtimeId, view.roundNumber, [...new Set(view.players.map(player => player.userId))]);
         this.roundStarted = true;
         if (this.scoreBlocked) this.clearSchedule();
         this.scoreBlocked = false;
@@ -137,6 +137,7 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
 
     switch (view.phase) {
       case "betting":
+      case "insurance":
         this.clearSchedule();
         return;
       case "playerTurns":
@@ -159,7 +160,10 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
         if (!this.roundCommitted) {
           try {
             if (!view.settlement) throw new Error("Missing Blackjack settlement");
-            const deltas = new Map(view.settlement.entries.map(entry => [entry.userId, BigInt(entry.netPoints)]));
+            const deltas = new Map<string, bigint>();
+            for (const entry of view.settlement.entries) {
+              deltas.set(entry.userId, (deltas.get(entry.userId) ?? 0n) + BigInt(entry.netPoints));
+            }
             this.options.scoreRounds?.settle(this.runtimeId, view.roundNumber, deltas);
             // The service may already have committed via its own retry timer.
             // roundCommitted gates the local credit in either case.
@@ -186,6 +190,7 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
     this.clearSchedule();
     switch (view.phase) {
       case "betting":
+      case "insurance":
         this.engine.tick();
         break;
       case "playerTurns":
@@ -218,14 +223,19 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
 
   act(userId: string, payload: unknown): boolean {
     const request = readBlackjackRequest(payload);
-    const seat = this.seatOf(userId);
+    const ownedSeats = this.seatsOf(userId);
     if (this.disposed || !request || request.roomId !== this.room.roomId ||
         request.runtimeId !== this.runtimeId || request.roundId !== this.engine.roundId ||
-        seat === null || this.room.isDisconnected(userId)) return false;
+        ownedSeats.length === 0 || this.room.isDisconnected(userId)) return false;
+    // An omitted seat is backwards compatible only for a single-seat owner.
+    const seat = request.seat ?? (ownedSeats.length === 1 ? ownedSeats[0] : null);
+    if (seat === null || !ownedSeats.includes(seat)) return false;
     const before = this.engine.snapshot();
     const accepted = request.kind === "bet"
       ? this.engine.bet(seat, userId, request.action)
-      : this.engine.act(seat, userId, request.turnId, request.action);
+      : request.kind === "insurance"
+        ? this.engine.insure(seat, userId, request.action)
+        : this.engine.act(seat, userId, request.turnId, request.action);
     const after = this.engine.snapshot();
     // A late request may itself close betting or expire a turn. Refresh that
     // transition even though it is rejected, but do not let repeated invalid
@@ -265,8 +275,9 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
 
   snapshot(viewerId: string): BlackjackGameSnapshot {
     const view = this.engine.snapshot();
-    const mySeat = this.seatOf(viewerId);
-    const connected = mySeat !== null && !this.room.isDisconnected(viewerId);
+    const mySeats = this.seatsOf(viewerId);
+    const mySeat = mySeats[0] ?? null;
+    const connected = mySeats.length > 0 && !this.room.isDisconnected(viewerId);
     const canChangeSeats = this.canChangeSeats();
     const turn = view.activeTurn;
     const participants = new Set(this.knownSeats.values());
@@ -279,9 +290,10 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
       sessionScores: Object.fromEntries(Array.from(participants, id =>
         [id, (this.sessionScores.get(id) ?? 0n).toString()])),
       serverTime: Date.now(), nextAt: this.nextAt,
-      canChangeSeats, canBet: connected && canChangeSeats, mySeat,
+      canChangeSeats, canBet: connected && canChangeSeats, mySeat, mySeats,
+      rebetAmounts: Object.fromEntries(mySeats.map(seat => [seat, connected ? this.engine.rebetAmount(seat, viewerId) : 0])),
       rebetAmount: connected && mySeat !== null ? this.engine.rebetAmount(mySeat, viewerId) : 0,
-      activeTurn: turn ? { ...turn, actions: connected && turn.userId === viewerId ? turn.actions : [] } : null,
+      activeTurn: turn ? { ...turn, actions: connected && turn.userId === viewerId && mySeats.includes(turn.seat) ? turn.actions : [] } : null,
       settlement: this.roundCommitted ? view.settlement : null,
       settlementPending: this.scoreBlocked,
     };

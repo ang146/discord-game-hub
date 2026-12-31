@@ -190,22 +190,22 @@ async function verify() {
   for (const amount of [200,400,600]) {
     if (amount === 400) push(live(betting(amount)));
     await reply(BLACKJACK_ACTION, live(betting(amount === 400 ? 200 : amount)),
-      { ...target, kind: "bet", action: { kind: "add", amount: 200 } });
+      { ...target, kind: "bet", seat: 2, action: { kind: "add", amount: 200 } });
     check(find('[data-seat="3"] [data-wager]')?.dataset.wager === String(amount), "amount " + amount);
   }
   check(find('[role="timer"]')?.textContent === "8", "bet timer");
   const lines=Array.from(find('[data-betting="true"]')!.children).map(e=>e.getBoundingClientRect());
-  check(lines.length===3 && lines[0].bottom<=lines[1].top && lines[1].bottom<=lines[2].top,"three betting status rows");
+  check(lines.length===2 && lines[0].bottom<=lines[1].top,"two betting status rows");
   for (const [label, kind, amount] of [["Double bet","double",1200],["Undo","undo",600],["Clear","clear",0]] as const) {
     click(label);
-    await reply(BLACKJACK_ACTION, live(betting(amount)), { ...target, kind: "bet", action: { kind } });
+    await reply(BLACKJACK_ACTION, live(betting(amount)), { ...target, kind: "bet", seat: 2, action: { kind } });
   }
   push(live({...betting(), rebetAmount:600}));
   click("Rebet");
-  await reply(BLACKJACK_ACTION,live({...betting(600),rebetAmount:600}),{...target,kind:"bet",action:{kind:"rebet"}});
+  await reply(BLACKJACK_ACTION,live({...betting(600),rebetAmount:600}),{...target,kind:"bet",seat:2,action:{kind:"rebet"}});
   check(find('[data-seat="3"] [data-wager]')?.dataset.wager === "600", "rebet amount");
   click("Clear");
-  await reply(BLACKJACK_ACTION,live(betting()),{...target,kind:"bet",action:{kind:"clear"}});
+  await reply(BLACKJACK_ACTION,live(betting()),{...target,kind:"bet",seat:2,action:{kind:"clear"}});
   check(felt.querySelector('[data-blackjack-shoe]')&&felt.querySelector('[data-blackjack-discard]'), "shoe and discard");
   const vacant = {
     ...live(betting()), members: room.members.slice(0, 5),
@@ -213,7 +213,7 @@ async function verify() {
   };
   const seat = () => find('[data-seat="6"] button') as HTMLButtonElement;
   push({ ...vacant, game: betting(600) });
-  check(seat().disabled && !seat().textContent, "must clear before moving");
+  check(!seat().disabled && seat().textContent === "+", "additional seat allowed with wager");
   const zoneTop = seat().getBoundingClientRect().top;
   push({ ...live(betting(600)), members: room.members.map(m => ({ ...m, disconnected: m.userId === "5" })) });
   check(find('[data-seat="6"]')!.getBoundingClientRect().top === zoneTop, "zone moved with badge");
@@ -221,12 +221,49 @@ async function verify() {
   check(seat().ariaLabel?.includes("6") && seat().textContent === "+", "vacant plus");
   seat().click();
   await reply(events.TAKE_SEAT, {
-    ...vacant, game: { ...betting(), mySeat: 5 },
-    members: vacant.members.map(m => m.userId === "2" ? { ...m, seatNumber: 6 } : m),
-    seats: vacant.seats.map(s => s.seatNumber === 6 ? { ...s, userId: "2" } : s.userId === "2" ? { ...s, userId: null } : s),
+    ...vacant, game: { ...betting(), mySeats: [2,5] },
+    seats: vacant.seats.map(s => s.seatNumber === 6 ? { ...s, userId: "2" } : s),
   }, { roomId: "room", seatNumber: 6 });
-  check(find('[data-seat="6"] [aria-label="Place bet 200"]'), "moved bettor");
-  for (const phase of ["dealing", "dealerCheck", "playerTurns", "dealerTurn", "settlement", "collecting"]) {
+  check(find('[data-seat="6"] [aria-label="Place bet 200"]') && find('[data-seat="3"] [aria-label="Place bet 200"]'), "multi-seat bettor");
+  const multiRoom = {...vacant, seats:vacant.seats.map(s=>s.seatNumber===6?{...s,userId:"2"}:s)};
+  const multiGame = {...betting(600),mySeats:[2,5] as (2|5)[],rebetAmounts:{5:1000}};
+  push({...multiRoom,game:multiGame});
+  flushSync(()=>find('[data-seat="6"] [aria-label="Place bet 200"]')!.click());
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:{...multiGame,bets:[...multiGame.bets,{seat:5,userId:"2",amount:200,canUndo:true}]}},{...target,kind:"bet",seat:5,action:{kind:"add",amount:200}});
+  check(find('[data-seat="3"] [data-wager]')?.dataset.wager==="600"&&find('[data-seat="6"] [data-wager]')?.dataset.wager==="200","separate seat wagers");
+  const insuranceGame:BlackjackGameSnapshot={...playing(),phase:"insurance",activeTurn:null,insuranceDeadline:7000,mySeats:[2,5],
+    dealer:{...playing().dealer,cards:[{rank:"A",suit:"♠"}]},
+    insurance:[{seat:2,userId:"2",choice:null,amount:0,canEvenMoney:false},{seat:5,userId:"2",choice:null,amount:0,canEvenMoney:true}],
+    players:playing().players.map(p=>p.seat===5?{...p,userId:"2",hands:[{...p.hands[0],cards:[{rank:"A",suit:"♠"},{rank:"K",suit:"♥"}],value:{total:21,soft:true,bust:false},status:"blackjack"}]}:p)};
+  push({...multiRoom,game:insuranceGame});
+  const choose=(seat:number,action:string)=>find('[data-seat="'+seat+'"] [data-insurance-action="'+action+'"]') as HTMLButtonElement;
+  check(choose(3,"insurance")&&!choose(3,"evenMoney")&&choose(6,"evenMoney"),"independent eligible offers");
+  flushSync(()=>choose(3,"insurance").click());
+  check(choose(3,"decline").disabled&&!choose(6,"evenMoney").disabled,"seat-local pending choice lock");
+  const decided:BlackjackGameSnapshot={...insuranceGame,insurance:insuranceGame.insurance!.map(o=>o.seat===2?{...o,choice:"insurance",amount:300}:o)};
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:decided},{...target,kind:"insurance",seat:2,action:"insurance"});
+  check(find('[data-seat="3"] [data-insurance-choice="insurance"]')&&!choose(3,"decline"),"locked authoritative decision");
+  flushSync(()=>choose(6,"evenMoney").click());
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:{...decided,insurance:decided.insurance!.map(o=>o.seat===5?{...o,choice:"evenMoney"}:o)}},{...target,kind:"insurance",seat:5,action:"evenMoney"});
+  check(find('[data-seat="6"] [data-insurance-choice="evenMoney"]'),"even money locked");
+  push({...multiRoom,game:multiGame});
+  const preMulti:BlackjackGameSnapshot={...playing(),mySeats:[2,5],
+    players:playing().players.map(p=>p.seat===2||p.seat===5?{...p,userId:"2",hands:p.hands.map(h=>({...h,status:"pending"}))}:p),
+    activeTurn:{...playing().activeTurn!,seat:3,userId:"3",turnId:80}};
+  push({...multiRoom,game:preMulti});
+  click("Select hand at seat 3 / 1");click("Stand");
+  click("Select hand at seat 6 / 1");click("Hit");
+  check(!requests.length,"multiple queues stay private");
+  const firstTurn:BlackjackGameSnapshot={...preMulti,activeTurn:{...playing().activeTurn!,seat:5,turnId:81},players:preMulti.players.map(p=>p.seat===5?{...p,hands:p.hands.map(h=>({...h,status:"playing"}))}:p)};
+  push({...multiRoom,game:firstTurn});await tick();
+  const secondTurn:BlackjackGameSnapshot={...preMulti,activeTurn:{...playing().activeTurn!,seat:2,turnId:82},players:preMulti.players.map(p=>p.seat===2||p.seat===5?{...p,hands:p.hands.map(h=>({...h,status:p.seat===2?"playing":"stood"}))}:p)};
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:secondTurn},{...target,kind:"act",seat:5,turnId:81,action:"hit"});
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:{...secondTurn,activeTurn:null,players:secondTurn.players.map(p=>p.seat===2?{...p,hands:p.hands.map(h=>({...h,status:"stood"}))}:p)}},{...target,kind:"act",seat:2,turnId:82,action:"stand"});
+  check(!requests.length,"independent exact-once dispatch");
+  push({...multiRoom,game:multiGame});
+  find('[data-leave-seat="6"]')!.click();
+  await reply(events.LEAVE_SEAT, vacant, { roomId:"room", seatNumber:6 });
+  for (const phase of ["dealing", "dealerCheck", "insurance", "playerTurns", "dealerTurn", "settlement", "collecting"]) {
     push({ ...vacant, game: { ...betting(), phase } });
     check(seat().disabled && !seat().textContent, "locked " + phase);
   }
@@ -265,16 +302,16 @@ async function verify() {
   push(live(playing()));
   await tick();
   check(requests.length === 1, "one automatic action on actual turn");
-  await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
+  await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", seat: 2, turnId: 7, action: "split" });
   check(!requests.length, "queued action consumed");
   // Fresh snapshot for the existing normal-action fixture.
   push(live(playing()));
   check(find('[aria-label="Hole card"]')?.textContent === "" && find('[role="timer"]')?.textContent === "15", "offer");
   checkLayout(felt);
   click("Split");
-  await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
+  await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", seat: 2, turnId: 7, action: "split" });
   click("Hit");
-  await reply(BLACKJACK_ACTION, live(settled), { ...target, kind: "act", turnId: 8, action: "hit" });
+  await reply(BLACKJACK_ACTION, live(settled), { ...target, kind: "act", seat: 2, turnId: 8, action: "hit" });
   check(felt.textContent.includes("Lose -6") && felt.textContent.includes("Win +6") && !find('[aria-label="Hole card"]'), "results");
   push(watching({ ...playing(), players: playing().players.filter(p => p.seat !== 2) }));
   check(find('[data-seat="3"] button:disabled') && !find('[role="progressbar"]'), "spectator");
@@ -299,7 +336,7 @@ async function verify() {
   push(live(betting(49800)));
   checkLayout(felt);
   const stage = location.hash.slice(1);
-  push(stage === "vacant" ? { ...vacant, game: betting() } :
+  push(stage === "insurance" ? {...multiRoom,game:insuranceGame} : stage==="multi" ? {...multiRoom,game:multiGame} : stage === "vacant" ? { ...vacant, game: betting() } :
     stage === "long" ? live(longHands) : stage === "actions" ? live(playing()) :
     stage === "chips" ? live(betting(13800)) : stage === "waiting" ? waiting : live(stage === "betting" ? betting(600) : stage === "split" ? split : settled));
   check(felt.querySelectorAll("[data-seat]").length === 6 && felt.isConnected, "remount");

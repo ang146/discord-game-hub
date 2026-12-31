@@ -1,3 +1,4 @@
+import { BLACKJACK_GAME_DEFINITION } from "../../server/src/games/blackjack/runtime/blackjackGame";
 import { BIG_TWO_GAME_DEFINITION } from "../../server/src/games/big-two/runtime/bigTwoGame";
 import { idleRuntime } from "../fixtures/runtime";
 import { describe, expect, test } from "vitest";
@@ -371,5 +372,65 @@ describe("optional Game Runtime boundary", () => {
     expect(subject.status).toBe("IN_PLAY");
     expect(subject.activeGame).toBe(runtime);
     expect(subject.activeGame).toMatchObject({ runtimeId: "runtime-1", gameId: "big-two" });
+  });
+});
+
+
+describe("Blackjack multi-seat Room domain", () => {
+  test("additional seats reset only their owner's Ready; release preserves remaining seats and identity", () => {
+    const subject = room(BLACKJACK_GAME_DEFINITION);
+    subject.addMember(member("second"), "AUTO_SEAT");
+    subject.setReady("creator", true);
+    subject.setReady("second", true);
+    subject.updateCountdown(1000, true);
+    expect(subject.takeAvailableSeat("creator", 6)).toBe(6);
+    expect(subject.seats.map(s => s.memberId)).toEqual(["creator", "second", null, null, null, "creator"]);
+    expect(subject.seatedMembers).toHaveLength(2);
+    expect(subject.getMember("creator")?.seatNumber).toBe(1);
+    expect(subject.isReady("creator")).toBe(false);
+    expect(subject.isReady("second")).toBe(true);
+    expect(subject.startsAt).toBeNull();
+    subject.setReady("creator", true);
+    expect(subject.canStart()).toBe(true);
+    expect(() => subject.leaveSeat("creator", 2)).toThrow();
+    expect(subject.isReady("creator")).toBe(true);
+    subject.leaveSeat("creator", 1);
+    expect(subject.getMember("creator")).toMatchObject({role:"SEATED_PLAYER", seatNumber:6});
+    expect(subject.isReady("creator")).toBe(false);
+    expect(subject.isReady("second")).toBe(true);
+    expect(subject.hostMemberId).toBe("creator");
+    subject.leaveSeat("creator", 6);
+    expect(subject.getMember("creator")).toMatchObject({role:"SPECTATOR", seatNumber:null});
+    expect(subject.isReady("second")).toBe(true);
+  });
+
+  test("single account may occupy all six; spectator and leave release every owned seat", () => {
+    const subject = room(BLACKJACK_GAME_DEFINITION);
+    for (let seat=2; seat<=6; seat++) subject.takeAvailableSeat("creator", seat);
+    expect(subject.seatedMembers).toHaveLength(1);
+    expect(subject.seats.every(s => s.memberId === "creator")).toBe(true);
+    expect(subject.addMember(member("late"), "AUTO_SEAT").role).toBe("SPECTATOR");
+    subject.moveToSpectator("creator");
+    expect(subject.seats.every(s => s.memberId === null)).toBe(true);
+    subject.takeAvailableSeat("creator", 3);
+    subject.takeAvailableSeat("creator", 4);
+    subject.leave("creator");
+    expect(subject.seats.every(s => s.memberId === null)).toBe(true);
+    expect(subject.hostMemberId).toBe("late");
+  });
+
+  test("changing games keeps each earliest seat before resizing, with unique occupants", () => {
+    const subject = room(BLACKJACK_GAME_DEFINITION);
+    subject.addMember(member("second"), "SPECTATE");
+    subject.takeAvailableSeat("second", 5);
+    subject.takeAvailableSeat("second", 2);
+    subject.takeAvailableSeat("creator", 4);
+    subject.addMember(member("third"), "AUTO_SEAT");
+    subject.selectGame("creator", THREE_SEAT_GAME);
+    expect(subject.seats).toHaveLength(3);
+    expect(subject.seats.map(s => s.memberId)).toEqual(["creator", "second", "third"]);
+    expect(subject.seatedMembers).toHaveLength(3);
+    expect(subject.seats[1].seatedOrder).toBe(2);
+    expect(() => subject.leaveSeat("creator", 1)).toThrow();
   });
 });

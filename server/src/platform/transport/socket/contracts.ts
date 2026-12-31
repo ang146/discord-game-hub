@@ -29,6 +29,7 @@ export type RoomRequest = Readonly<{
 }>;
 
 export type TakeSeatRequest = RoomRequest & Readonly<{ seatNumber?: number }>;
+export type LeaveSeatRequest = RoomRequest & Readonly<{ seatNumber: number }>;
 
 export type JoinRoomRequest = RoomRequest &
   Readonly<{
@@ -87,6 +88,7 @@ export type V2EventResponseData = Readonly<{
   [V2_SOCKET_EVENTS.JOIN_ROOM]: RoomSnapshot;
   [V2_SOCKET_EVENTS.LEAVE_ROOM]: LeaveRoomResult;
   [V2_SOCKET_EVENTS.TAKE_SEAT]: RoomSnapshot;
+  [V2_SOCKET_EVENTS.LEAVE_SEAT]: RoomSnapshot;
   [V2_SOCKET_EVENTS.BECOME_SPECTATOR]: RoomSnapshot;
   [V2_SOCKET_EVENTS.SET_READY]: RoomSnapshot;
   [V2_SOCKET_EVENTS.SET_SPECTATOR_SHARING]: RoomSnapshot;
