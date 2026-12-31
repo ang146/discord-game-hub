@@ -170,6 +170,11 @@ async function verify() {
   check(art.every(img=>img.offsetWidth === img.parentElement!.clientWidth && img.offsetHeight === img.parentElement!.clientHeight), "photographs fill full artwork width and height");
   const options = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-category] button'));
   check(options.every(b=>b.offsetWidth===144 && b.offsetHeight===112), "fixed game card geometry");
+  check(options.every(b=>getComputedStyle(b).userSelect==="none" && getComputedStyle(b.lastElementChild!).userSelect==="none"), "game selector controls do not select text");
+  const editable = document.createElement("input");
+  document.body.append(editable);
+  check(getComputedStyle(editable).userSelect==="text", "text field selection remains enabled");
+  editable.remove();
   check(options.filter(b=>b.getAttribute("aria-pressed")==="false").every(b=>getComputedStyle(b).opacity==="0.8"), "unselected alpha");
 
   find('[data-category="casino"] button')!.click();
@@ -195,6 +200,7 @@ async function verify() {
   check(Array.from(infoPanel.querySelectorAll("button")).some(b=>b.textContent==="Room settings"), "room settings in left panel");
   check(!Array.from(document.querySelectorAll("header > div:last-child button")).some(b=>b.textContent==="Room settings"), "room settings removed from right actions");
   check(infoPanel.getBoundingClientRect().left < width/2 && infoPanel.getBoundingClientRect().right < width/2, "left panel clear of dealer centre");
+  check(Array.from(felt.querySelectorAll("button, button span")).every(el=>getComputedStyle(el).userSelect==="none"), "table controls and labels do not select text");
   checkLayout(felt);
   click("Settings");
   const settings = find('dialog[open]')!;
