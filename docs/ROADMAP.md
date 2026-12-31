@@ -13,7 +13,8 @@ The goal is a growing collection of multiplayer tabletop games inside Discord, b
 
 ## Next: validate and release the three-game build
 
-- [ ] Complete native Discord DEV multiplayer acceptance for Blackjack, including multiple seats, side bets, insurance, reconnect and settlement.
+- [x] Initial native Discord DEV Blackjack gameplay and multiplayer checked by the maintainer; Mahjong including opening dice audio also checked.
+- [ ] Retest the follow-up UI fixes and any remaining detailed Blackjack scenarios (multiple seats, side bets, insurance, reconnect and settlement).
 - [ ] Confirm shared score persistence, visibility, room transitions and the updated game selection/waiting-room UI in native Discord.
 - [ ] Recheck the outstanding upstream Discord SDK dependency advisory and deployment health.
 - [ ] Promote the tested version to production only after the maintainer's acceptance.

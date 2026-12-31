@@ -2,7 +2,9 @@
 
 ## Latest DEV integration (2027-01-01 HKT)
 
-The game selector photos, native modal scrolling, standalone Credits dialog, consistent Cantonese game name (鋤大Dee) and Blackjack waiting-room compact banners/info panel were accepted for local integration and merged at `e399643`. The DEV branch was pushed to GitHub; CI for the new DEV image was triggered. Production remains on its previous release. Integrated verification: 694 tests, typecheck, lint and build passed; 27 muted offline Activity browser checks passed on the merged tree. Real Discord DEV multiplayer acceptance of the complete Blackjack milestone remains outstanding.
+The signed dual-architecture DEV image for integration commit e399643 passed CI and was deployed to testing-dev. Local and tunnel health checks returned HTTP 200. Production remains v1.0.0. On 2027-01-01 HKT, the owner reported Blackjack gameplay broadly working, native multiplayer working, and Mahjong working including opening dice audio. They requested follow-up UI fixes.
+
+Each follow-up was independently branched from and merged into local dev: artwork fills cards edge-to-edge, text selection is opt-in, Blackjack has matching waiting/live room-info panels and a bilingual rules dialog, bet tools use icons only, score settings use solid-circle help tooltips without the negative-score copy, and lobby/settings geometry remains stable through English/Traditional Chinese switches. Compact round labels remain visible. The integrated work passed 694 repository tests before the last presentation-only fixes; current responsive verification includes 32 muted Activity browser checks and 70 waiting-room geometry checks, typecheck, lint and build. Follow-up UI acceptance is pending; the new changes are local only, not pushed or deployed.
 
 The sections below retain historical milestone verification; they do not override the latest integrated or deployment status.
 
