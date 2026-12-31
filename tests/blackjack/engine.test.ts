@@ -182,6 +182,17 @@ describe("six-deck Blackjack rules", () => {
     expect(add()).toBe(false);
   });
 
+  test("public shuffle sequence advances only when the actual shoe is replaced", () => {
+    const {engine, add, lock, drainDeal}=fixture("9","10","8","7");
+    expect(engine.snapshot().shuffleSequence).toBe(0);
+    add(); lock();
+    expect(engine.snapshot().shuffleSequence).toBe(0);
+    engine.deal();
+    expect(engine.snapshot().shuffleSequence).toBe(1);
+    drainDeal();
+    expect(engine.snapshot().shuffleSequence).toBe(1);
+  });
+
   test("initial deal alternates all six wagering seats and dealer, omits non-wagering seats", () => {
     const { engine, add, deal } = fixture("2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2");
     for (const seat of [...blackjackSeats].reverse()) expect(add(seat, `p${seat}`)).toBe(true);
@@ -556,10 +567,10 @@ describe("six-deck Blackjack rules", () => {
     return f;
   }
 
-  test("Ace offers six seconds of simultaneous insurance; hole stays private, late choices decline", () => {
+  test("Ace offers eight seconds of simultaneous insurance; hole stays private, late choices decline", () => {
     const {engine,elapse} = startInsurance(["8","9","A","9","8","K"],[[0,"a",100],[1,"b",100]]);
-    expect(engine.nextDeadline).toBe(15_000);
-    expect(engine.snapshot()).toMatchObject({insuranceDeadline:15_000,activeTurn:null,
+    expect(engine.nextDeadline).toBe(17_000);
+    expect(engine.snapshot()).toMatchObject({insuranceDeadline:17_000,activeTurn:null,
       dealer:{cards:[{rank:"A"}],hiddenCards:1,value:null}});
     expect(JSON.stringify(engine.snapshot())).not.toContain('"rank":"K"');
     expect(engine.insure(1,"a","insurance")).toBe(false);
@@ -567,7 +578,7 @@ describe("six-deck Blackjack rules", () => {
     expect(engine.insure(0,"a","insurance")).toBe(true);
     expect(engine.insure(0,"a","decline")).toBe(false);
     expect(engine.snapshot().insurance?.find(entry => entry.seat===0)).toMatchObject({choice:"insurance",amount:50});
-    elapse(5_999);
+    elapse(7_999);
     expect(engine.tick()).toBe(false);
     elapse(1);
     expect(engine.insure(1,"b","insurance")).toBe(false);

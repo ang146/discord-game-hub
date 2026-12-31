@@ -58,7 +58,7 @@ test("both locales keep the Blackjack name, natural and printed rules during pla
 test("maximum initial wager, permissions and expired offers disable edits", () => {
   for (const game of [betting(50000), { ...betting(600), canBet: false }, { ...betting(600), serverTime: 9000 }]) {
     const html = render(game);
-    expect(html).toMatch(/aria-label="Place bet 100" disabled/);
+    expect(html).toMatch(/aria-label="Place bet 1" disabled/);
     expect(html).toMatch(/data-bet-action="double"[^>]*disabled/);
   }
   expect(render(betting(50000))).not.toMatch(/data-bet-action="clear"[^>]*disabled/);
@@ -129,7 +129,7 @@ test("split results show both hand deltas even when the net is zero", () => {
       ] },
     ] },
   });
-  expect(html).toContain("Chips returned 1,200");
+  expect(html).toContain("Chips returned 12");
   expect(html).toContain("Net points 0");
   expect(html).toContain("Lose -6");
   expect(html).toContain("Win +6");
@@ -157,10 +157,10 @@ test("one chip uses the floored model and displays the full wager", () => {
   const game = playing(true);
   game.players[2].hands[0].bet = 1200;
   for (const phase of ["playerTurns", "dealerTurn", "settlement"] as const) {
-    expect(render({ ...game, phase })).toContain('data-value="1000" data-wager="1800"><span>1,800');
+    expect(render({ ...game, phase })).toContain('data-value="1000" data-wager="1800"><span>18');
   }
-  expect(render({ ...betting(13500), phase: "dealing" })).toContain('data-value="5000" data-wager="13500"><span>13,500');
-  expect(render(betting(300))).toContain('data-value="200" data-wager="300"><span>300');
+  expect(render({ ...betting(13500), phase: "dealing" })).toContain('data-value="5000" data-wager="13500"><span>135');
+  expect(render(betting(300))).toContain('data-value="200" data-wager="300"><span>3');
 });
 
 test("stand is specific to stood hands and dealer total uses the upcard alone", () => {
@@ -187,7 +187,7 @@ test.each([
     }] },
   };
   const html = render(game);
-  expect(html).toContain("Chips returned " + gross + "<");
+  expect(html).toContain("Chips returned " + (Number(gross)/100) + "<");
   expect(html).toContain("Net points " + points + "<");
   expect(html).not.toMatch(/[$£€¥]/);
   expect(render(game, "viewer")).not.toContain("Chips returned");

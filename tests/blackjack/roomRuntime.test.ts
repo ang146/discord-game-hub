@@ -101,7 +101,7 @@ describe("Blackjack Room/runtime lifecycle", () => {
   test("deck count is host-only while waiting and starts the selected shoe",()=>{
     const {app,get,view,start}=fixture();
     try {
-      expect(get().preGameConfiguration).toEqual({deckCount:6});
+      expect(get().preGameConfiguration).toEqual({deckCount:6,sideBets:true});
       app.joinRoom({...viewer,preference:"SPECTATE"});
       expect(()=>app.updatePreGameConfig({...viewer,configuration:{deckCount:2}})).toThrow();
       for(const deckCount of [0,1,3,5,7,10,"6",null]) {
@@ -468,6 +468,39 @@ describe("Blackjack Room/runtime lifecycle", () => {
     } finally { app.dispose(); }
   });
 
+  test("Side Bets join the durable score transaction exactly once and restore the whole prior wager", () => {
+    const {app,start,view,bet,deal,act,finishDealer,scores}=fixture(["8","8","8","8","Q"]);
+    try {
+      start();
+      expect(()=>bet(host,{kind:"add",amount:100,area:"buster"})).toThrow();
+      for(const area of ["main","playerPair","twentyOnePlusThree","buster"] as const)bet(host,{kind:"add",amount:100,area});
+      deal();
+      expect(view().players[0].sideBetResults).toMatchObject([{kind:"playerPair",netPoints:"1200"},{kind:"twentyOnePlusThree",netPoints:"3000"}]);
+      expect(view().dealer.hiddenCards).toBe(1);
+      expect(scores.settle).not.toHaveBeenCalled();
+      act(host,"stand");finishDealer();
+      expect(view().settlement?.entries[0].netPoints).toBe("4500");
+      expect(scores.settle).toHaveBeenCalledExactlyOnceWith(view().runtimeId,1,new Map([["host",4500n]]));
+      vi.advanceTimersByTime(blackjackSettlementMs+blackjackCollectMs);
+      expect(view().rebetSideBets).toEqual({0:{playerPair:100,twentyOnePlusThree:100,buster:100}});
+      bet(host,{kind:"rebet"});
+      expect(view().bets[0]).toMatchObject({amount:100,sideBets:{playerPair:100,twentyOnePlusThree:100,buster:100}});
+    } finally {app.dispose();}
+  });
+
+  test("host can disable Side Bets while waiting; no side wager is accepted when disabled", () => {
+    const {app,get,view,start,bet}=fixture();
+    try {
+      app.joinRoom({...viewer,preference:"SPECTATE"});
+      expect(()=>app.updatePreGameConfig({...viewer,configuration:{deckCount:6,sideBets:false}})).toThrow();
+      expect(()=>app.updatePreGameConfig({...host,configuration:{deckCount:6,sideBets:"false"}})).toThrow();
+      app.updatePreGameConfig({...host,configuration:{deckCount:6,sideBets:false}});
+      expect(get().preGameConfiguration).toEqual({deckCount:6,sideBets:false});
+      start();expect(view().sideBetsEnabled).toBe(false);
+      bet();expect(()=>bet(host,{kind:"add",amount:100,area:"playerPair"})).toThrow();
+    } finally {app.dispose();}
+  });
+
   test("multi-seat insurance resolves independently and score commit aggregates only once per user", () => {
     const { app, start, view, bet, request, lock, scores } = fixture(["A","8","A","K","9","K"]);
     try {
@@ -485,7 +518,7 @@ describe("Blackjack Room/runtime lifecycle", () => {
       expect(scores.begin).toHaveBeenCalledWith(view().runtimeId,1,["host"]);
       while(view().phase==="dealing") vi.advanceTimersByTime(blackjackDealMs);
       vi.advanceTimersByTime(blackjackDealerCheckMs);
-      expect(view()).toMatchObject({phase:"insurance",insuranceDeadline:Date.now()+6000,activeTurn:null,
+      expect(view()).toMatchObject({phase:"insurance",insuranceDeadline:Date.now()+8000,activeTurn:null,
         insurance:[{seat:1,userId:"host",choice:null,canEvenMoney:true},{seat:0,userId:"host",choice:null,canEvenMoney:false}],
         dealer:{hiddenCards:1,value:null}});
       expect(()=>app.gameAction(request(second,{kind:"insurance",seat:0,action:"insurance"}))).toThrow();

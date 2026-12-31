@@ -2,13 +2,27 @@ import { createRoot } from "react-dom/client";
 import { BlackjackTable, type BlackjackTableSnapshot } from "../../../client/src/games/blackjack/BlackjackTable";
 import { LocaleContext } from "../../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../../client/src/shared/i18n/messages";
-import { blackjackPlayOrder, blackjackInsuranceMs, blackjackPileLevel, isBlackjackDeckCount, defaultBlackjackDeckCount, type BlackjackSettlementHand, type BlackjackInsuranceChoice, type BlackjackAction, type BlackjackBetAction, type BlackjackCard, type BlackjackPublicHand, type BlackjackSeat, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
+import { blackjackPlayOrder, blackjackInsuranceMs, blackjackCanAdd, blackjackCanDouble, blackjackSideBetKinds, emptyBlackjackSideBets, type BlackjackWagerAmounts, type BlackjackSideBets, blackjackPileLevel, isBlackjackDeckCount, defaultBlackjackDeckCount, type BlackjackSettlementHand, type BlackjackInsuranceChoice, type BlackjackAction, type BlackjackBetAction, type BlackjackCard, type BlackjackPublicHand, type BlackjackSeat, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
+import { evaluateOpeningSides, evaluateBuster } from "../../../shared/games/blackjack/sideBets";
 import { SUITS } from "../../../shared/games/big-two/types";
 import { room, betting, playing } from "../tableFixture";
+import { PlatformAudio, createPlatformAudio, type AudioSettings, type Cue } from "../../../client/src/platform/audio/audio";
 
 // Deliberately fake, deterministic scenarios for visual tuning ONLY. The server
 // and engine tests verify actual Blackjack legality/settlement, not this lab.
 const root = createRoot(document.getElementById("game")!);
+let audioSettings: AudioSettings = { music: 0, effects: 45, musicMuted: true, effectsMuted: false };
+const audioPlayer = createPlatformAudio(audioSettings);
+audioPlayer.prepare("blackjack");
+audioPlayer.prepare("dice");
+function changeAudio(next: AudioSettings) { audioSettings = next; audioPlayer.apply(next); render(); }
+for (const event of ["pointerdown", "keydown", "click"]) window.addEventListener(event, audioPlayer.unlock, true);
+window.addEventListener("pagehide", audioPlayer.dispose, {once:true});
+document.getElementById("sfx-volume")!.addEventListener("input", e => changeAudio({...audioSettings,effects:(e.target as HTMLInputElement).valueAsNumber}));
+document.getElementById("sfx-mute")!.addEventListener("change", e => changeAudio({...audioSettings,effectsMuted:(e.target as HTMLInputElement).checked}));
+document.getElementById("sfx-play")!.addEventListener("click", () => {
+  void audioPlayer.preview((document.getElementById("sfx-sample") as HTMLSelectElement).value as Cue);
+});
 const order = blackjackPlayOrder;
 const card = (rank: BlackjackCard["rank"], suit = 0): BlackjackCard => ({ rank, suit: SUITS[suit % 4] });
 
@@ -21,8 +35,12 @@ let key = 0;
 let generation = 0;
 let roundNum = 0;
 let sequence = 0;
+let shuffleSequence = 0;
+let mockShoeInitialized = false;
 let insuranceNatural=false;
-let histories: Partial<Record<BlackjackSeat,number[]>> = {};
+let histories: Partial<Record<BlackjackSeat,BlackjackWagerAmounts[]>> = {};
+let mockSideEnabled=true;
+let mockSideScenario=false;
 let initialBet = 0;
 let busy = false;
 let rebet = 0;
@@ -32,7 +50,7 @@ let remaining = decks*52;
 let discarded = 0;
 let mockCutReached = false;
 function resetShoe(){
-  remaining=decks*52;discarded=0;mockCutReached=false;
+  remaining=decks*52;discarded=0;mockCutReached=false;mockShoeInitialized=true;shuffleSequence++;
   (document.getElementById("shoe-stage") as HTMLSelectElement).value="100";
 }
 
@@ -46,14 +64,14 @@ function hand(cards: BlackjackCard[], amount: number, status: BlackjackPublicHan
   return { cards, bet: amount, status, split, value: value(cards) };
 }
 function render() {
-  root.render(<LocaleContext.Provider value={{ t: locale, preference: locale === en ? "en" : "zh-HK", change: () => {} }}>
-    <BlackjackTable key={key} room={state ? {...viewRoom, preGameConfiguration:{deckCount:decks},status:"IN_PLAY", hasActiveGame:true, activeGameGameId:"blackjack"} : {...viewRoom,preGameConfiguration:{deckCount:decks}}}
+  root.render(<PlatformAudio.Provider value={{settings:audioSettings,change:changeAudio,player:audioPlayer}}><LocaleContext.Provider value={{ t: locale, preference: locale === en ? "en" : "zh-HK", change: () => {} }}>
+    <BlackjackTable key={key} room={state ? {...viewRoom, preGameConfiguration:{deckCount:decks,sideBets:mockSideEnabled},status:"IN_PLAY", hasActiveGame:true, activeGameGameId:"blackjack"} : {...viewRoom,preGameConfiguration:{deckCount:decks,sideBets:mockSideEnabled}}}
       game={state} userId="2" busy={busy} addingChips={false} onTakeSeat={takeSeat} onSpectate={spectate}
       onReady={async () => enterBetting(0)} onLeaveSeat={leaveSeat} onInsurance={insurance} onBet={bet} onAct={act} />
-  </LocaleContext.Provider>);
+  </LocaleContext.Provider></PlatformAudio.Provider>);
 }
 function set(next: BlackjackTableSnapshot) {
-  state = {...next,serverTime:Date.now(),mySeat:seat,mySeats:ownedSeats(),deckCount:decks,
+  state = {...next,serverTime:Date.now(),mySeat:seat,mySeats:ownedSeats(),deckCount:decks,shuffleSequence,sideBetsEnabled:mockSideEnabled,
     equipment:{shoe:blackjackPileLevel(remaining,decks*52)||25,discard:blackjackPileLevel(discarded,decks*52),cutReached:mockCutReached}};
   render();
 }
@@ -63,9 +81,12 @@ function withSnapshot(amount = 0): BlackjackTableSnapshot {
     bettingDeadline:amount ? Date.now()+8000 : null, rebetAmount:rebet};
 }
 function enterBetting(previous: number) {
+  const previousBets=state?.bets.filter(b=>b.userId==="2"&&ownedSeats().includes(b.seat)&&b.amount>0)??[];
+  const rebetAmounts=Object.fromEntries(previousBets.map(b=>[b.seat,b.amount]));
+  const rebetSideBets=Object.fromEntries(previousBets.filter(b=>b.sideBets).map(b=>[b.seat,{...b.sideBets!}]));
   ++generation; ++roundNum; busy = false; histories={}; initialBet = 0; rebet = previous;
   if(mockCutReached)resetShoe();else discarded=decks*52-remaining;
-  set({...withSnapshot(),lastDeal:null});
+  set({...withSnapshot(),rebetAmounts,rebetSideBets,lastDeal:null});
 }
 function ownedSeats():BlackjackSeat[]{return viewRoom.seats.filter(s=>s.userId==="2").map(s=>(s.seatNumber-1) as BlackjackSeat);}
 function setSeats(next:BlackjackSeat[]){
@@ -75,25 +96,38 @@ function setSeats(next:BlackjackSeat[]){
     seats:viewRoom.seats.map(s=>next.includes((s.seatNumber-1) as BlackjackSeat)?{...s,userId:"2"}:s.userId==="2"?{...s,userId:null}:s)};
   if(state){
     const bets=state.bets.filter(b=>b.userId!=="2"||next.includes(b.seat));
-    set({...state,bets,bettingDeadline:bets.some(b=>b.amount>0)?state.bettingDeadline:null});
+    const rebetAmounts=Object.fromEntries(Object.entries(state.rebetAmounts??{}).filter(([s])=>next.includes(Number(s) as BlackjackSeat)));
+    const rebetSideBets=Object.fromEntries(Object.entries(state.rebetSideBets??{}).filter(([s])=>next.includes(Number(s) as BlackjackSeat)));
+    set({...state,bets,rebetAmounts,rebetSideBets,bettingDeadline:bets.some(b=>b.amount>0)?state.bettingDeadline:null});
   }else render();
 }
 async function takeSeat(number:number){setSeats([...ownedSeats(),(number-1) as BlackjackSeat]);}
-async function leaveSeat(number:number){const target=(number-1) as BlackjackSeat;delete histories[target];if(target===seat)rebet=0;setSeats(ownedSeats().filter(s=>s!==target));}
+async function leaveSeat(number:number){const target=(number-1) as BlackjackSeat;delete histories[target];if(target===seat)rebet=0;if(state){delete state.rebetAmounts?.[target];delete state.rebetSideBets?.[target];}setSeats(ownedSeats().filter(s=>s!==target));}
 async function spectate(){histories={};rebet=0;setSeats([]);}
 async function bet(target:BlackjackSeat,action:BlackjackBetAction){
   if(!state||!ownedSeats().includes(target)||state.phase!=="betting")return;
-  const current=state.bets.find(b=>b.seat===target)?.amount??0;
+  const existing=state.bets.find(b=>b.seat===target);
+  const current={amount:existing?.amount??0,sideBets:{...(existing?.sideBets??emptyBlackjackSideBets())}};
   const stack=histories[target]??(histories[target]=[]);
-  let next=current;
-  if(action.kind==="undo")next=stack.pop()??0;
+  let next={amount:current.amount,sideBets:{...current.sideBets}};
+  if(action.kind==="undo"){const old=stack.pop();if(!old)return;next={amount:old.amount,sideBets:{...(old.sideBets??emptyBlackjackSideBets())}};}
   else {
-    next=action.kind==="add"?current+action.amount:action.kind==="double"?current*2:action.kind==="rebet"?state.rebetAmounts?.[target]??(target===seat?rebet:0):0;
-    if(next<0||next>50000)return;
+    if(action.kind==="add"){
+      const area=action.area??"main";
+      if(!blackjackCanAdd(current,area,action.amount,mockSideEnabled))return;
+      if(area==="main")next.amount+=action.amount;else next.sideBets[area]+=action.amount;
+    }else if(action.kind==="double"){
+      if(!blackjackCanDouble(current))return;
+      next.amount*=2;for(const kind of blackjackSideBetKinds)next.sideBets[kind]*=2;
+    }else if(action.kind==="rebet"){
+      if(current.amount)return;
+      next={amount:state.rebetAmounts?.[target]??(target===seat?rebet:0),sideBets:{...(state.rebetSideBets?.[target]??emptyBlackjackSideBets())}};
+    }else next={amount:0,sideBets:emptyBlackjackSideBets()};
+    if(next.amount===current.amount&&blackjackSideBetKinds.every(k=>next.sideBets[k]===current.sideBets[k]))return;
     stack.push(current);
   }
-  const bets=[...state.bets.filter(b=>b.seat!==target),...(next?[{seat:target,userId:"2",amount:next,canUndo:stack.length>0}]:[])];
-  const deadline=bets.length?(state.bettingDeadline??Date.now()+8000):null;
+  const bets=[...state.bets.filter(b=>b.seat!==target),{seat:target,userId:"2",...next,canUndo:stack.length>0}];
+  const deadline=bets.some(b=>b.amount>0)?(state.bettingDeadline??Date.now()+8000):null;
   const first=state.bettingDeadline===null&&deadline!==null;
   set({...state,bets,bettingDeadline:deadline});
   if(first&&deadline!==null){const g=generation;setTimeout(()=>{if(g===generation&&state?.phase==="betting"&&state.bettingDeadline===deadline)void deal(false,false);},Math.max(0,deadline-Date.now()));}
@@ -114,6 +148,7 @@ function finishInsurance(){
   if(seat!==null)turn(0);else void dealerRound(false);
 }
 function dealEvent(target: BlackjackSeat|null, handIndex: number, cardIndex:number, faceUp:boolean) {
+  if(!mockShoeInitialized){mockShoeInitialized=true;shuffleSequence++;}
   remaining=Math.max(0,remaining-1);
   if(remaining<=Math.floor(decks*52/4))mockCutReached=true;
   return {sequence:++sequence,seat:target,handIndex,cardIndex,faceUp};
@@ -124,7 +159,7 @@ async function deal(natural=false, all=true) {
   const mine=state.bets.find(b=>b.userId==="2")?.amount??600;
   initialBet=seat===null?0:mine;
   const wagers=order.filter(s=>all?viewRoom.seats.some(v=>v.seatNumber===s+1&&v.userId!=null):state!.bets.some(b=>b.seat===s&&b.amount>0)).map(s=>({
-    seat:s,userId:viewRoom.seats.find(v=>v.seatNumber===s+1)?.userId??String(s),amount:state!.bets.find(b=>b.seat===s)?.amount??(s===seat?mine:1000),canUndo:false,
+    seat:s,userId:viewRoom.seats.find(v=>v.seatNumber===s+1)?.userId??String(s),amount:state!.bets.find(b=>b.seat===s)?.amount??(s===seat?mine:1000), sideBets:state!.bets.find(b=>b.seat===s)?.sideBets,canUndo:false,
   }));
   const latest=state.lastDeal;
   set({...withSnapshot(),phase:"dealing",bets:wagers,canBet:false,canChangeSeats:false,players:wagers.map(w=>({seat:w.seat,userId:w.userId,departed:false,hands:[hand([],w.amount,"pending")]})),lastDeal:latest});
@@ -132,18 +167,21 @@ async function deal(natural=false, all=true) {
   for(let pass=0;pass<2;pass++){
     for(const w of wagers){
       if(g!==generation||!state)return;
-      const c=card(w.seat===seat?"8":pass===0?"9":"7",w.seat+pass);
+      const c=mockSideScenario?card("8",1):card(w.seat===seat?"8":pass===0?"9":"7",w.seat+pass);
       const players=state.players.map(p=>p.seat===w.seat?{...p,hands:[hand([...p.hands[0].cards,c],w.amount,"pending")]}:p);
       set({...state,players,lastDeal:dealEvent(w.seat,0,pass,true)});
       await pause(250);
     }
     if(g!==generation||!state)return;
-    const dealer=pass===0?{cards:[card(natural?"A":"K",1)],hiddenCards:0,value:null}:{...state.dealer,hiddenCards:1};
+    const dealer=pass===0?{cards:[card(natural?"A":mockSideScenario?"8":"K",1)],hiddenCards:0,value:null}:{...state.dealer,hiddenCards:1};
     set({...state,dealer,lastDeal:dealEvent(null,0,pass,pass===0)});
     await pause(250);
   }
   if(g!==generation||!state)return;
-  set({...state,phase:"dealerCheck"}); await pause(250);
+  set({...state,phase:"dealerCheck",players:state.players.map(p=>{
+    const sides=state!.bets.find(b=>b.seat===p.seat)?.sideBets;
+    return sides?{...p,sideBetResults:evaluateOpeningSides(p.hands[0].cards,state!.dealer.cards[0],sides)}:p;
+  })}); await pause(250);
   if(g!==generation||!state)return;
   if(natural){
     insuranceNatural=true;
@@ -246,11 +284,11 @@ async function act(targetSeat:BlackjackSeat,id:number,action:BlackjackAction){
 async function dealerRound(natural:boolean){
   if(!state)return;
   const g=generation;
-  const cards=[...state.dealer.cards,card(natural?"K":"6",2)];
+  const cards=[...state.dealer.cards,card(natural?"K":mockSideScenario?"8":"6",2)];
   set({...state,phase:"dealerTurn",activeTurn:null,dealer:{cards,hiddenCards:0,value:value(cards)}});
   await pause(650); if(g!==generation||!state)return;
   while(!natural && value(cards).total<17){
-    cards.push(card("5",3));set({...state,dealer:{cards:[...cards],hiddenCards:0,value:value(cards)},lastDeal:dealEvent(null,0,cards.length-1,true)});
+    cards.push(card(mockSideScenario?"Q":"5",3));set({...state,dealer:{cards:[...cards],hiddenCards:0,value:value(cards)},lastDeal:dealEvent(null,0,cards.length-1,true)});
     await pause(650);if(g!==generation||!state)return;
   }
   showSettlement(natural);
@@ -268,7 +306,11 @@ function showSettlement(natural=false){
       return {handIndex:index,outcome,bet:h.bet,netPoints:String(net)};
     });
     const insuranceNet=choice?.choice==="insurance"?(natural?choice.amount*2:-choice.amount):0;
-    return {seat:p.seat,userId:p.userId,netPoints:String(hands.reduce((n,h)=>n+Number(h.netPoints),insuranceNet)),hands,
+    const sides=[...(p.sideBetResults??[])];
+    const buster=state!.bets.find(b=>b.seat===p.seat)?.sideBets?.buster??0;
+    if(buster>0)sides.push(evaluateBuster(state!.dealer.value?.bust??false,state!.dealer.cards.length,buster));
+    return {seat:p.seat,userId:p.userId,netPoints:String(hands.reduce((n,h)=>n+Number(h.netPoints),insuranceNet+sides.reduce((n,r)=>n+Number(r.netPoints),0))),hands,
+      ...(sides.length?{sideBetResults:sides}:{}),
       insurance:choice?.choice?{choice:choice.choice,amount:choice.amount,netPoints:String(insuranceNet)}:undefined};
   });
   set({...state,phase:"settlement",activeTurn:null,settlement:{roundId:state.roundId,entries}});
@@ -289,10 +331,10 @@ async function collect(){
   if(g===generation)enterBetting(initialBet);
 }
 function scenario(mode:string){
-  if(mode==="reconnect"){key++;render();return;}
+  if(mode==="reconnect"){audioPlayer.stopEffects();key++;render();return;}
   if(mode==="locale"){locale=locale===en?zhHK:en;render();return;}
   if(mode==="collect"){void collect();return;}
-  ++generation;busy=false;seat=2;viewRoom=room;rebet=600;initialBet=600;histories={};roundNum++;
+  ++generation;key++;audioPlayer.stopEffects();busy=false;seat=2;viewRoom=room;mockSideScenario=mode==="side";rebet=600;initialBet=600;histories={};roundNum++;
   if(mode==="waiting"){resetShoe();state=undefined;render();return;}
   if(mode==="multi"||mode==="insurance"||mode==="insurance-natural"){
     insuranceNatural=mode==="insurance-natural";
@@ -305,6 +347,12 @@ function scenario(mode:string){
       dealer:{cards:[card("A",1)],hiddenCards:1,value:null},
       players:bets.map(b=>({seat:b.seat,userId:"2",departed:false,hands:[hand(b.seat===4?[card("A"),card("K",1)]:[card("8"),card("8",1)],b.amount,b.seat===4?"blackjack":"pending")]}))});
     const g=generation;setTimeout(()=>{if(g===generation)finishInsurance();},blackjackInsuranceMs);return;
+  }
+  if(mode==="side"){
+    mockSideEnabled=true;
+    (document.getElementById("side-bets") as HTMLSelectElement).value="on";
+    viewRoom={...room,seats:room.seats.map(s=>({...s,userId:s.seatNumber===3?"2":null}))};
+    set({...withSnapshot(),lastDeal:null});return;
   }
   if(mode==="vacant"){
     viewRoom={...room,members:room.members.filter(m=>m.userId==="2"||m.userId==="0"),seats:room.seats.map(s=>s.userId==="2"||s.userId==="0"?s:{...s,userId:null})};
@@ -343,6 +391,9 @@ document.getElementById("viewport")!.addEventListener("change",event=>{
   f.style.width=v==="auto"?"100%":w+"px";f.style.height=v==="auto"?"":h+"px";f.style.flex=v==="auto"?"1":"0 0 auto";
 });
 
+document.getElementById("side-bets")!.addEventListener("change",event=>{
+  mockSideEnabled=(event.target as HTMLSelectElement).value==="on";scenario("betting");
+});
 document.getElementById("deck-count")!.addEventListener("change",event=>{
   const count=Number((event.target as HTMLSelectElement).value);
   if(isBlackjackDeckCount(count)){decks=count;scenario("waiting");}
@@ -350,7 +401,7 @@ document.getElementById("deck-count")!.addEventListener("change",event=>{
 document.getElementById("shoe-stage")!.addEventListener("change",event=>{
   const level=(event.target as HTMLSelectElement).value;
   remaining=level==="near-cut"?Math.floor(decks*52/4)+2:Math.round(decks*52*Number(level)/100);
-  discarded=decks*52-remaining;mockCutReached=false;
+  discarded=decks*52-remaining;mockCutReached=false;mockShoeInitialized=true;
   scenario("betting");
 });
 scenario("betting");

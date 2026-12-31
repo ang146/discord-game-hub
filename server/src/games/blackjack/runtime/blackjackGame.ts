@@ -33,8 +33,9 @@ export const BLACKJACK_GAME_DEFINITION: GameDefinition = Object.freeze({
 export function blackjackRegistration(options: BlackjackRegistrationOptions = {}): GameRegistration<BlackjackGameSnapshot> {
   return {
     definition: BLACKJACK_GAME_DEFINITION,
-    defaultConfiguration: { deckCount: defaultBlackjackDeckCount },
-    configurationError: configuration => Object.keys(configuration).some(key => key !== "deckCount") ||
+    defaultConfiguration: { deckCount: defaultBlackjackDeckCount, sideBets:true },
+    configurationError: configuration => Object.keys(configuration).some(key => key !== "deckCount" && key !== "sideBets") ||
+      ("sideBets" in configuration && typeof configuration.sideBets !== "boolean") ||
       ("deckCount" in configuration && !isBlackjackDeckCount(configuration.deckCount)) ? "Invalid Blackjack settings" : undefined,
     create: room => new BlackjackGame(room, options),
   };
@@ -59,7 +60,7 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
   constructor(private readonly room: GameRoom, private readonly options: BlackjackRegistrationOptions = {}) {
     const selectedDeckCount = room.preGameConfiguration.deckCount;
     this.engine = new BlackjackEngine({ gameId: this.runtimeId, shoeFactory: options.shoeFactory,
-      deckCount: isBlackjackDeckCount(selectedDeckCount) ? selectedDeckCount : defaultBlackjackDeckCount });
+      deckCount: isBlackjackDeckCount(selectedDeckCount) ? selectedDeckCount : defaultBlackjackDeckCount, sideBetsEnabled:room.preGameConfiguration.sideBets !== false });
     for (const [seat, userId] of this.seatRoster()) this.knownSeats.set(seat, userId);
   }
 
@@ -292,6 +293,7 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
       serverTime: Date.now(), nextAt: this.nextAt,
       canChangeSeats, canBet: connected && canChangeSeats, mySeat, mySeats,
       rebetAmounts: Object.fromEntries(mySeats.map(seat => [seat, connected ? this.engine.rebetAmount(seat, viewerId) : 0])),
+      rebetSideBets: Object.fromEntries(mySeats.flatMap(seat=>{const sides=connected?this.engine.rebetSideBets(seat,viewerId):undefined;return sides?[[seat,sides]]:[];})),
       rebetAmount: connected && mySeat !== null ? this.engine.rebetAmount(mySeat, viewerId) : 0,
       activeTurn: turn ? { ...turn, actions: connected && turn.userId === viewerId && mySeats.includes(turn.seat) ? turn.actions : [] } : null,
       settlement: this.roundCommitted ? view.settlement : null,

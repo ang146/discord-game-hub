@@ -1,4 +1,4 @@
-import { maximumBet, type BlackjackCommand, type BlackjackDeckCount, type BlackjackSeat } from "../../../shared/games/blackjack/types";
+import { blackjackCanAdd, blackjackCanDouble, type BlackjackCommand, type BlackjackDeckCount, type BlackjackSeat } from "../../../shared/games/blackjack/types";
 import type { BigTwoAction } from "../../../shared/games/big-two/v2BigTwo";
 import type { BotLevel } from "../../../shared/platform/types";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -39,7 +39,7 @@ export type V2PlatformState = Readonly<{
   addingChips: boolean;
   play: (action: BigTwoAction) => Promise<void>;
   setBotLevel: (level: BotLevel) => Promise<void>;
-  setBlackjackDeckCount: (deckCount: BlackjackDeckCount) => Promise<void>;
+  setBlackjackDeckCount: (deckCount: BlackjackDeckCount, sideBets?: boolean) => Promise<void>;
   retry: () => void;
   createRoom: (request: V2CreateRoomRequest) => Promise<void>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;
@@ -248,8 +248,8 @@ export function useV2Platform(
           const wager = bet?.amount ?? 0;
           const action = next.action;
           const rebet = live.rebetAmounts?.[next.seat] ?? (next.seat === live.mySeat ? live.rebetAmount ?? 0 : 0);
-          if ((action.kind === "add" && wager + action.amount > maximumBet) ||
-              (action.kind === "double" && (!wager || wager * 2 > maximumBet)) ||
+          if ((action.kind === "add" && !blackjackCanAdd(bet, action.area ?? "main", action.amount, live.sideBetsEnabled !== false)) ||
+              (action.kind === "double" && !blackjackCanDouble(bet)) ||
               (action.kind === "undo" && !bet?.canUndo) ||
               (action.kind === "clear" && !wager) ||
               (action.kind === "rebet" && (wager > 0 || rebet <= 0))) {
@@ -361,7 +361,7 @@ export function useV2Platform(
     blackjack, addingChips,
     play,
     setBotLevel: botLevel => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { botLevel })),
-    setBlackjackDeckCount: deckCount => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { deckCount })),
+    setBlackjackDeckCount: (deckCount,sideBets) => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { deckCount, sideBets: sideBets ?? state.room?.preGameConfiguration.sideBets !== false })),
     retry,
     createRoom,
     joinRoom,

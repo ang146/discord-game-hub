@@ -601,9 +601,6 @@ button.betRing:enabled:hover {
   .dealerCards:has(> :nth-child(5)) {
     margin-top: 14px;
   }
-  .controls:not(:has(.bettingControls, .actionPanel)) {
-    height: 56px;
-  }
   .controls:has(.actionPanel) {
     flex-direction: column;
     gap: 4px;
@@ -651,9 +648,6 @@ button.betRing:enabled:hover {
 .actionPanel [data-action="double"] span::before { content: "×2"; transform: rotate(-45deg); color: #332812; font-size: .65em; }
 @container (max-width:559px) {
   .controls:has(.actionPanel) .status { position: static; }
-}
-@container (max-height:460px) {
-  .controls:has(.actionPanel) { height: 62px; }
 }
 
 @container (max-height:280px) {
@@ -947,7 +941,6 @@ button.betRing:enabled:hover {
 }
 @container (max-height:370px) {
   .table[data-phase="betting"] .seat { --footer:40px; }
-  .table[data-phase="betting"] .seat:has(.seatTools) .betRing { height:clamp(26px,9cqh,35px); }
   .seatTools { height:18px; }
   .table[data-phase="insurance"] > .status { top: 49%; }
 }
@@ -955,3 +948,127 @@ button.betRing:enabled:hover {
 .insuranceControl {display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:5px 12px; text-align:center;} .insuranceControl .status {max-width:none;}.insuranceControl small {font-size:11px;}
 .insurancePanel button span {font-size:clamp(15px,2.7cqh,22px);}
 @container (max-width:740px){.insurancePanel button{min-width:22px;height:25px;} .insurancePanel button span{font-size:15px;}}
+
+/* Four independent wagering hitboxes, in the reference's central-plus-ring
+   layout. No transformed click hit regions; each position is a real control. */
+.sideBetZone {
+  position:relative; isolation:isolate; flex-shrink:0; pointer-events:auto;
+  width:min(100%,clamp(64px,11.5cqw,146px)); height:clamp(52px,15cqh,108px);
+  border:1px solid #d5c28b; border-radius:12%; background:#153d31b5;
+  box-shadow:inset 0 0 0 2px #eac77b18; box-sizing:border-box;
+}
+.zoneArea {
+  position:absolute; display:flex; flex-direction:column; justify-content:center; align-items:center;
+  min-width:0; padding:0; margin:0; box-sizing:border-box;
+  color:#e8d6a5; background:transparent; border:0; font:700 clamp(7px,1cqw,12px)/1.05 Arial,sans-serif;
+  pointer-events:auto; overflow:visible;
+}
+.zoneArea[data-bet-area="main"] {left:34%;top:35%;width:32%;height:47%;border-radius:50%;z-index:2;}
+.zoneArea[data-bet-area="twentyOnePlusThree"] {left:21%;top:5%;width:58%;height:28%;}
+.zoneArea[data-bet-area="playerPair"] {left:4%;top:36%;width:29%;height:57%;}
+.zoneArea[data-bet-area="buster"] {right:4%;top:36%;width:29%;height:57%;}
+button.zoneArea:enabled {cursor:pointer;}
+button.zoneArea:enabled:hover {color:#fff4cc;}
+.zoneGeometry {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+.zoneGeometry [data-sector] {stroke:#c4b17e;stroke-width:1;vector-effect:non-scaling-stroke;fill:#244b38;fill-opacity:.74;}
+.zoneGeometry [data-sector="main"] {fill:#4e5026;fill-opacity:.8;}
+.sideBetZone:has(button[data-bet-area="main"]:enabled:hover) [data-sector="main"],
+.sideBetZone:has(button[data-bet-area="twentyOnePlusThree"]:enabled:hover) [data-sector="twentyOnePlusThree"],
+.sideBetZone:has(button[data-bet-area="playerPair"]:enabled:hover) [data-sector="playerPair"],
+.sideBetZone:has(button[data-bet-area="buster"]:enabled:hover) [data-sector="buster"] {fill:#4b8954;stroke:#ffe2a0;}
+button.zoneArea:disabled {opacity:.64;cursor:default;}
+.zoneLabel {white-space:nowrap;overflow:hidden;max-width:100%;text-overflow:clip;}
+.zoneArea:has(.wagerChip) .zoneLabel {position:absolute;top:0;left:50%;transform:translate(-50%,-80%);font-size:.85em;z-index:2;background:#143b2e;border-radius:3px;padding:1px 2px;}
+.zoneArea .wagerChip {width:min(90%,clamp(17px,5.7cqh,37px));height:auto;flex:none;font-size:clamp(6px,.85cqw,11px);}
+.zoneArea[data-bet-area="main"] .wagerChip {width:min(94%,clamp(20px,7.5cqh,47px));font-size:clamp(8px,1.05cqw,14px);}
+.sideOutcome {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-width:0;color:#e9b2a8;font-size:clamp(6px,.85cqw,11px);line-height:1.06;text-shadow:0 1px 2px #000;}
+.sideOutcome[data-win="true"] {color:#a9ffbe;}
+.sideOutcome > span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sideOutcome b {font-size:1.12em;white-space:nowrap;}
+.zoneArea:has(.sideOutcome) .zoneLabel {font-size:.8em;}
+.zoneArea[data-bet-area="twentyOnePlusThree"]:has(.sideOutcome) .zoneLabel {display:none;}
+@container(max-height:460px) { .sideBetZone {height:clamp(39px,12.5cqh,58px);} .zoneArea {font-size:clamp(6px,.95cqw,10px);} .zoneArea .wagerChip {width:min(86%,22px);} .zoneArea[data-bet-area="main"] .wagerChip{width:min(90%,27px);} }
+@container(max-width:560px) { .sideBetZone {width:100%;height:clamp(40px,12cqh,68px);} .zoneArea {font-size:6px;} .sideOutcome span {display:none;} }
+
+
+/* Main label stays below the centre chip, leaving the 21+3 sector clear. */
+.zoneArea[data-bet-area="main"]:has(.wagerChip) .zoneLabel {top:auto;bottom:0;transform:translate(-50%,85%);}
+.betRing.vacantSideRing {width:min(100%,clamp(64px,11.5cqw,146px));height:clamp(52px,15cqh,108px);}
+@container(max-height:460px) { .betRing.vacantSideRing {height:clamp(39px,12.5cqh,58px);} }
+@container(max-width:560px) { .betRing.vacantSideRing {width:100%;height:clamp(40px,12cqh,68px);} }
+
+
+/* Ownership pulse at every viewport size; decoration does not affect hitboxes. */
+.seat > :is(.sideBetZone,.betRing) {position:relative;}
+.seat[data-self="true"] > :is(.sideBetZone,.betRing)::after {
+  position:absolute;content:"";inset:-1px;border:2px solid #fae199;border-radius:12%;
+  pointer-events:none;z-index:5;box-shadow:0 0 7px #f6d78a88;opacity:.92;
+}
+
+/* Compact Activity: omit the large names/scores from the felt. */
+.compactReady { display:none; }
+@container (max-width:740px) or (max-height:370px) {
+  .seat .badge {display:none;}
+  .table .seat,
+  .table[data-phase="waiting"] .seat,
+  .table[data-phase="betting"] .seat {--footer:clamp(24px,6cqh,42px);}
+  .compactReady {
+    display:grid;place-items:center;position:absolute;z-index:4;
+    right:5%;bottom:calc(100% + 3px);width:15px;height:15px;border-radius:50%;
+    color:#e6d7ad;background:#163b30;border:1px solid #c9b47c;
+    font-size:10px;line-height:1;pointer-events:none;
+  }
+  .seat[data-ready="true"] .compactReady {color:#b6ffc3;border-color:#83e2a0;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .seat[data-self="true"] > :is(.sideBetZone,.betRing)::after {
+    animation:seatHeartbeat 1.8s ease-in-out infinite;
+  }
+}
+@keyframes seatHeartbeat {
+  0%,100% {transform:scale(.98);opacity:.7;}
+  45% {transform:scale(1.055);opacity:1;}
+}
+
+
+/* The ring is the seat's only in-flow element. Tool visibility, readiness,
+   and player metadata cannot change its position or dimensions. The same
+   reserved footer lane is used by waiting, betting and play. */
+.seat,
+.table[data-phase="waiting"] .seat,
+.table[data-phase="betting"] .seat {
+  --footer:clamp(78px,13cqh,100px);
+  --tools-height:26px;
+}
+.seatTools {
+  position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);
+  height:var(--tools-height);
+}
+.seat:has(.seatTools) .leaveSeat {top:auto;bottom:calc(100% + 3px);}
+.table[data-phase="betting"] .seat .badge {top:calc(100% + var(--tools-height) + 7px);}
+@container (max-width:740px) or (max-height:370px) {
+  .seat,
+  .table[data-phase="waiting"] .seat,
+  .table[data-phase="betting"] .seat {--footer:clamp(24px,6cqh,42px);--tools-height:20px;}
+}
+@container (max-height:370px) { .seat,.table[data-phase="waiting"] .seat,.table[data-phase="betting"] .seat {--tools-height:18px;} }
+
+/* Reserve one responsive footer slot for every phase and seat role. Only
+   the contents of this slot change, never the height of the visible felt. */
+.shell > .controls {
+  height:clamp(78px,13cqh,98px);
+  min-height:0;
+  flex:none;
+}
+@container (max-width:740px) {
+  .shell > .controls {height:104px;}
+}
+@container (min-width:560px) and (max-height:460px) {
+  .shell > .controls {height:62px;}
+}
+@container (max-width:559px) and (max-height:370px) {
+  .shell > .controls {height:88px;}
+  .shell > .controls .chipBar {gap:2px;}
+  .shell > .controls .chips {padding-block:2px;}
+  .shell > .controls .bettingControls {gap:1px;}
+}
