@@ -52,6 +52,7 @@ export type V2RoomSummarySnapshot = Readonly<{
   hostUserId: string | null;
   selectedGame: V2GameDefinitionSnapshot;
   seatedHumanCount: number;
+  occupiedSeatCount?: number;
   seatCapacity: number;
   spectatorCount: number;
   totalHumanMemberCount: number;

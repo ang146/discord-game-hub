@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { SUITS, type Rank } from "../../shared/games/big-two/types";
 import {
-  BLACKJACK_GAME_ID, blackjackDealMs, blackjackDealerCheckMs, blackjackDealerStepMs, blackjackSettlementMs, blackjackCollectMs,
-  type BlackjackGameSnapshot, type BlackjackBetAction, type BlackjackAction,
+  BLACKJACK_GAME_ID, blackjackDealMs, blackjackInsuranceMs, blackjackDealerCheckMs, blackjackDealerStepMs, blackjackSettlementMs, blackjackCollectMs,
+  type BlackjackGameSnapshot, type BlackjackBetAction, type BlackjackAction, type BlackjackSeat,
 } from "../../shared/games/blackjack/types";
 import { BlackjackGame, blackjackRegistration, type BlackjackScoreRounds } from "../../server/src/games/blackjack/runtime/blackjackGame";
 import { readBlackjackRequest } from "../../server/src/games/blackjack/runtime/blackjackRequest";
@@ -45,8 +45,8 @@ function fixture(ranks: Rank[] = ["10", "10", "8", "7"], scores = scoreRounds())
       request: { roomId: person.roomId, runtimeId: state.runtimeId, roundId: state.roundId, ...payload },
     };
   };
-  const bet = (person = host, action: BlackjackBetAction = { kind: "add", amount: 100 }) =>
-    app.gameAction(request(person, { kind: "bet", action })).game!;
+  const bet = (person = host, action: BlackjackBetAction = { kind: "add", amount: 100 }, seat?: BlackjackSeat) =>
+    app.gameAction(request(person, { kind: "bet", action, ...(seat !== undefined ? {seat} : {}) })).game!;
   const act = (person: typeof host, action: BlackjackAction) => app.gameAction(request(person, {
     kind: "act", action, turnId: view(person).activeTurn!.turnId,
   })).game!;
@@ -56,6 +56,7 @@ function fixture(ranks: Rank[] = ["10", "10", "8", "7"], scores = scoreRounds())
     while (view().phase === "dealing") vi.advanceTimersByTime(blackjackDealMs);
     expect(view().phase).toBe("dealerCheck");
     vi.advanceTimersByTime(blackjackDealerCheckMs);
+    if (view().phase === "insurance") vi.advanceTimersByTime(blackjackInsuranceMs + blackjackDealerCheckMs);
     if (view().phase === "dealerTurn" && view().dealer.value?.total === 21 && view().dealer.cards.length === 2) {
       vi.advanceTimersByTime(blackjackDealerStepMs);
     }
@@ -117,7 +118,7 @@ describe("Blackjack Room/runtime lifecycle", () => {
     } finally {app.dispose();}
   });
 
-  test("betting permits named vacant seats, direct seat change, voluntary spectate and AUTO_SEAT joins", () => {
+  test("betting permits adding named vacant seats, releasing only one wager, voluntary spectate and AUTO_SEAT joins", () => {
     const { app, start, get, view, bet, scores } = fixture();
     try {
       start();
@@ -134,9 +135,15 @@ describe("Blackjack Room/runtime lifecycle", () => {
       expect(() => app.takeSeat({ ...second, seatNumber: 6 })).toThrow("Requested seat is unavailable");
       expect(view().bettingDeadline).toBe(deadline);
       app.takeSeat({ ...second, seatNumber: 4 });
+      expect(view(second).mySeats).toEqual([1,3]);
+      expect(view().bets).toMatchObject([{seat:1,amount:200}]);
+      expect(()=>bet(second)).toThrow();
+      bet(second,{kind:"add",amount:100},3);
+      expect(view().bettingDeadline).toBe(deadline);
+      app.leaveSeat({...second,seatNumber:2});
       expect(view(second).mySeat).toBe(3);
-      expect(view().bets).toEqual([]);
-      expect(view().bettingDeadline).toBeNull();
+      expect(view().bets).toMatchObject([{seat:3,amount:100}]);
+      expect(view().bettingDeadline).toBe(deadline);
       bet(second);
       app.becomeSpectator(second);
       expect(view(second).canBet).toBe(false);
@@ -452,11 +459,59 @@ describe("Blackjack Room/runtime lifecycle", () => {
       bet(host,{kind:"clear"});
       expect(view().rebetAmount).toBe(200);
       app.takeSeat({...host,seatNumber:3});
+      expect(view().rebetAmounts).toEqual({0:200,2:0});
+      app.leaveSeat({...host,seatNumber:1});
       expect(view().rebetAmount).toBe(0);
       app.takeSeat({...host,seatNumber:1});
-      expect(view().rebetAmount).toBe(0);
-      expect(() => bet(host,{kind:"rebet"})).toThrow();
+      expect(view().rebetAmounts).toEqual({0:0,2:0});
+      expect(() => bet(host,{kind:"rebet"},0)).toThrow();
     } finally { app.dispose(); }
+  });
+
+  test("multi-seat insurance resolves independently and score commit aggregates only once per user", () => {
+    const { app, start, view, bet, request, lock, scores } = fixture(["A","8","A","K","9","K"]);
+    try {
+      start();
+      app.takeSeat({...host,seatNumber:2});
+      app.joinRoom(second);
+      expect(view().mySeats).toEqual([0,1]);
+      expect(view(second).mySeats).toEqual([2]);
+      expect(()=>bet()).toThrow(); // missing seat is ambiguous
+      expect(()=>bet(host,{kind:"add",amount:100},2)).toThrow(); // owned by second
+      bet(host,{kind:"add",amount:100},0);
+      bet(host,{kind:"add",amount:200},1);
+      lock();
+      expect(scores.begin).toHaveBeenCalledOnce();
+      expect(scores.begin).toHaveBeenCalledWith(view().runtimeId,1,["host"]);
+      while(view().phase==="dealing") vi.advanceTimersByTime(blackjackDealMs);
+      vi.advanceTimersByTime(blackjackDealerCheckMs);
+      expect(view()).toMatchObject({phase:"insurance",insuranceDeadline:Date.now()+6000,activeTurn:null,
+        insurance:[{seat:1,userId:"host",choice:null,canEvenMoney:true},{seat:0,userId:"host",choice:null,canEvenMoney:false}],
+        dealer:{hiddenCards:1,value:null}});
+      expect(()=>app.gameAction(request(second,{kind:"insurance",seat:0,action:"insurance"}))).toThrow();
+      expect(()=>app.gameAction(request(host,{kind:"insurance",seat:0,action:"evenMoney"}))).toThrow();
+      app.gameAction(request(host,{kind:"insurance",seat:1,action:"evenMoney"}));
+      expect(view().phase).toBe("insurance");
+      expect(()=>app.gameAction(request(host,{kind:"insurance",seat:1,action:"insurance"}))).toThrow();
+      app.gameAction(request(host,{kind:"insurance",seat:0,action:"insurance"}));
+      expect(view()).toMatchObject({phase:"dealerCheck",insuranceDeadline:null,dealer:{hiddenCards:1}});
+      vi.advanceTimersByTime(blackjackDealerCheckMs + blackjackDealerStepMs);
+      expect(view().settlement!.entries).toMatchObject([
+        {seat:1,netPoints:"200",insurance:{choice:"evenMoney",amount:0,netPoints:"0"}},
+        {seat:0,netPoints:"0",insurance:{choice:"insurance",amount:50,netPoints:"100"}}
+      ]);
+      expect(view().sessionScores.host).toBe("200");
+      expect(scores.settle).toHaveBeenCalledOnce();
+      expect(scores.settle).toHaveBeenCalledWith(view().runtimeId,1,new Map([["host",200n]]));
+      vi.advanceTimersByTime(blackjackSettlementMs+blackjackCollectMs);
+      expect(view().rebetAmounts).toEqual({0:100,1:200});
+      bet(host,{kind:"rebet"},1);
+      expect(view().rebetAmounts).toEqual({0:100,1:0});
+      app.leaveSeat({...host,seatNumber:2});
+      expect(view().rebetAmounts).toEqual({0:100});
+      expect(view().bets).toEqual([]);
+      expect(view().bettingDeadline).toBeNull();
+    } finally {app.dispose();}
   });
 
 });
@@ -468,11 +523,17 @@ describe("Blackjack request guard", () => {
       .toEqual({ ...base, kind: "bet", action: { kind: "add", amount: 5000 } });
     for (const kind of ["clear", "undo", "double", "rebet"]) expect(readBlackjackRequest({ ...base, kind: "bet", action: { kind } })).not.toBeNull();
     expect(readBlackjackRequest({ ...base, kind: "act", turnId: 1, action: "split" })).not.toBeNull();
+    expect(readBlackjackRequest({ ...base, kind: "act", seat: 0, turnId: 1, action: "split" })).not.toBeNull();
+    expect(readBlackjackRequest({ ...base, kind: "insurance", seat: 0, action: "evenMoney" })).not.toBeNull();
     for (const invalid of [
-      null, [], { ...base, kind: "bet", action: null }, { ...base, kind: "bet", action: { kind: "add", amount: 50001 } },
+      null, [], { ...base, kind: "insurance", action: "insurance" },
+      { ...base, kind: "insurance", seat: 0, action: "insurance", amount: 50 },
+      { ...base, kind: "insurance", seat: 6, action: "decline" },
+      { ...base, kind: "insurance", seat: 0, action: "split" },
+      { ...base, kind: "bet", action: null }, { ...base, kind: "bet", action: { kind: "add", amount: 50001 } },
       { ...base, kind: "bet", action: { kind: "add", amount: "100" } }, { ...base, kind: "bet", action: { kind: "clear", amount: 100 } },
       { ...base, kind: "bet", action: { kind: "add", amount: 100, seat: 0 } },
-      { ...base, kind: "act", turnId: 1, action: "surrender" }, { ...base, kind: "act", turnId: 1, action: "hit", seat: 0 },
+      { ...base, kind: "act", turnId: 1, action: "surrender" }, { ...base, kind: "act", turnId: 1, action: "hit", seat: 6 },
       { ...base, kind: "act", turnId: Number.MAX_SAFE_INTEGER + 1, action: "stand" },
     ]) expect(readBlackjackRequest(invalid)).toBeNull();
   });

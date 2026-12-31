@@ -903,3 +903,55 @@ button.betRing:enabled:hover {
 }
 @container (max-width:600px) { .cutNotice { font-size: 8px; } }
 @container (max-height:370px) { .cutNotice { top: 57px; font-size: 7px; } }
+
+/* Seat-local controls stay inside the seat's lane: leave above, wagers below. */
+.table[data-phase="betting"] .seat { --footer: clamp(82px, 15cqh, 111px); }
+.seat:has(.seatTools) .badge { top: calc(100% + 4px); }
+.seatTools { display:flex; justify-content:center; gap:2px; width:100%; max-width:148px; height:26px; flex-shrink:0; }
+.seatTools button, .leaveSeat {
+  border:1px solid #9b936f; border-radius:5px; background:#263c32; color:#f7e0ad;
+  padding:0 2px; cursor:pointer; font:700 11px/1.05 Arial,sans-serif; min-width:0;
+}
+.seatTools button { display:grid; justify-items:center; align-content:center; flex:1; }
+.seatTools button span { font-size:14px; }
+.seatTools button small { font-size:8px; line-height:1; }
+.seatTools button:disabled, .leaveSeat:disabled { opacity:.4; cursor:default; }
+.seatTools button[data-bet-action="rebet"]:not(:disabled) { background:#67511f; border-color:#f7ce79; }
+.leaveSeat { position:absolute; bottom:calc(100% + 3px); left:50%; transform:translateX(-50%); width:25px; height:21px; font-size:18px; color:#ffc3b9; }
+.seat:has(.seatTools) .leaveSeat { bottom:auto; top:-24px; }
+.handSelect { position:absolute; inset:0; z-index:2; background:transparent; border:1px solid transparent; cursor:pointer; border-radius:5px; padding:0; }
+.handSelect:hover, .hand[data-focused="true"] .handSelect { border-color:#ffde91; box-shadow:0 0 5px #ffcf6566; }
+.queuedIndicator { position:absolute; z-index:2; color:#ffebaf; background:#5b481e; border:1px solid #e2c478; border-radius:4px;
+  padding:1px 3px; font-size:9px; font-weight:bold; top:-12px; left:50%; transform:translateX(-50%); pointer-events:none; }
+.insurancePanel, .insuranceBadge { position:absolute; bottom:calc(100% + 3px); width:max-content; max-width:100%; left:50%; transform:translateX(-50%); z-index:3; }
+.insurancePanel { display:flex; gap:2px; justify-content:center; align-items:stretch; }
+.insurancePanel button { padding:2px; background:#193e32; color:#ffecbc; border:1px solid #9fbc9b; border-radius:6px; cursor:pointer; flex:1; min-width:0; display:grid; place-items:center; font-weight:bold; }
+.insurancePanel button[data-insurance-action="decline"] { color:#ffb5a7; border-color:#c47e72; }
+.insurancePanel button[data-insurance-action="evenMoney"] { color:#ffda85; border-color:#d7af62; }
+.insurancePanel button:disabled { opacity:.5; cursor:default; }
+.insurancePanel button span { font: bold clamp(12px,2cqh,22px)/1 Arial,sans-serif; }
+.insurancePanel button svg { display:block; width:1em; height:1.12em; }
+.insurancePanel button small { font:700 8px/1.1 Arial,sans-serif; text-align:center; }
+.insuranceBadge, .insuranceSummary { color:#c5f0cf; background:#214a37; border:1px solid #6dae88; border-radius:4px; padding:2px 4px; font:700 clamp(8px,1.1vw,12px)/1.1 Arial,sans-serif; white-space:nowrap; }
+.insuranceSummary { position:absolute; bottom:calc(100% + 3px); left:50%; transform:translateX(-50%); pointer-events:none; z-index:2; max-width:100%; }
+.table[data-phase="insurance"] > .status { top:45%; }
+@container (max-width:740px) {
+  .seatTools button small { display:none; }
+  .seatTools { height:20px; gap:1px; }
+  .seatTools button span { font-size:12px; }
+  .leaveSeat { width:21px; height:18px; font-size:15px; }
+  .seat:has(.seatTools) .leaveSeat { top:-20px; }
+  .insurancePanel button small { display:none; }
+  .insurancePanel button { min-width:18px; height:22px; }
+  .insuranceBadge { max-width:100%; white-space:normal; }
+}
+@container (max-height:370px) {
+  .table[data-phase="betting"] .seat { --footer:40px; }
+  .table[data-phase="betting"] .seat:has(.seatTools) .betRing { height:clamp(26px,9cqh,35px); }
+  .seatTools { height:18px; }
+  .table[data-phase="insurance"] > .status { top: 49%; }
+}
+
+.insuranceControl {display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:5px 12px; text-align:center;} .insuranceControl .status {max-width:none;}.insuranceControl small {font-size:11px;}
+.insurancePanel button span {font-size:clamp(15px,2.7cqh,22px);}
+@container (max-width:740px){.insurancePanel button{min-width:22px;height:25px;} .insurancePanel button span{font-size:15px;}}

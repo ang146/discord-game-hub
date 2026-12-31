@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { BlackjackTable, type BlackjackTableSnapshot } from "../../client/src/games/blackjack/BlackjackTable";
 import { room, betting, playing } from "./tableFixture";
-import type { BlackjackBetAction } from "../../shared/games/blackjack/types";
+import type { BlackjackBetAction, BlackjackSeat } from "../../shared/games/blackjack/types";
 
 // Headless Chrome may resize its initial window after the first script runs.
 const container = document.getElementById("root")!;
@@ -15,7 +15,7 @@ const noop = async () => {};
 const commands: string[] = [];
 let amount = 0;
 const history: number[] = [];
-async function onBet(action: BlackjackBetAction) {
+async function onBet(_seat: BlackjackSeat, action: BlackjackBetAction) {
   if (action.kind === "undo") amount = history.pop()!;
   else {
     history.push(amount);
@@ -31,7 +31,7 @@ function show(game?: BlackjackTableSnapshot, userId = "2", table = room) {
         game={game}
         userId={userId}
         busy={false}
-        onAct={async (id, action) => {
+        onAct={async (_seat, id, action) => {
           commands.push(id + "-" + action);
         }}
         onBet={onBet}
@@ -39,6 +39,8 @@ function show(game?: BlackjackTableSnapshot, userId = "2", table = room) {
           commands.push("ready");
         }}
         onSpectate={noop}
+        onLeaveSeat={noop}
+        onInsurance={noop}
         onTakeSeat={async (seat) => {
           commands.push("seat" + seat);
         }}

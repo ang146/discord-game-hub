@@ -458,8 +458,10 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     expect(joined.game?.mySeat).toBe(1);
     expect(joined.members.every(member => !("permanentScore" in member))).toBe(true);
     await bob.blackjack(bet);
-    expect((await bob.takeSeat(roomId, 6)).game).toMatchObject({ mySeat: 5, bets: [] });
-    for (const spoof of [{ userId: "bob" }, { seat: 5 }, { netPoints: "500" }, { action: { kind: "add", amount: 1 } }]) {
+    expect((await bob.takeSeat(roomId, 6)).game).toMatchObject({ mySeats: [1,5], bets: [{seat:1,amount:100}] });
+    expect((await bob.leaveSeat(roomId,2)).game).toMatchObject({ mySeat:5, mySeats:[5], bets:[] });
+    await expect(alice.blackjack({...bet,seat:5})).rejects.toMatchObject({code:"INVALID_OPERATION"});
+    for (const spoof of [{ userId: "bob" }, { seat: 6 }, { netPoints: "500" }, { action: { kind: "add", amount: 1 } }]) {
       await expect(a.socket.emitWithAck(BLACKJACK_ACTION, { ...bet, ...spoof }))
         .resolves.toMatchObject({ ok: false, error: { code: "INVALID_REQUEST" } });
     }
@@ -518,6 +520,48 @@ test("authenticated Blackjack locks bets, settles two rounds by account and pers
     rmdirSync(dir);
   }
 }, 45_000);
+
+test("authenticated multi-seat insurance aggregates permanent score and locks choices by seat", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "blackjack-multi-live-"));
+  const path = join(dir, "score.json.enc");
+  const key = "22".repeat(32);
+  const store = new FileScoreStore(path,key);
+  const ranks = ["A","8","A","K","9","K"] as const;
+  let live = await livePlatform(undefined,store,()=>ranks.map((rank,index)=>({rank,suit:SUITS[index%4]})));
+  try {
+    const [a,b]=await Promise.all([live.connect("alice"),live.connect("bob")]);
+    const alice=createBlackjackSocketClient(a.socket),bob=createBlackjackSocketClient(b.socket);
+    const roomId="multi";
+    const updates: BlackjackGameSnapshot[]=[];
+    alice.subscribe(({room})=>{if(room?.game)updates.push(room.game);});
+    await alice.createRoom({roomId,roomName:"Multi",gameId:"blackjack"});
+    await alice.setReady(roomId,true);
+    await expect.poll(()=>updates.at(-1)?.phase,{timeout:8000}).toBe("betting");
+    await alice.takeSeat(roomId,2);
+    const game=(await alice.getRoom(roomId)).game!;
+    expect(game.mySeats).toEqual([0,1]);
+    await bob.joinRoom(roomId,"AUTO_SEAT");
+    const target={roomId,runtimeId:game.runtimeId,roundId:game.roundId};
+    await expect(alice.blackjack({...target,kind:"bet",action:{kind:"add",amount:100}})).rejects.toMatchObject({code:"INVALID_OPERATION"});
+    await alice.blackjack({...target,kind:"bet",seat:0,action:{kind:"add",amount:100}});
+    await alice.blackjack({...target,kind:"bet",seat:1,action:{kind:"add",amount:200}});
+    await expect.poll(()=>updates.at(-1)?.phase,{timeout:12000}).toBe("insurance");
+    const offer=updates.at(-1)!;
+    expect(offer.dealer.hiddenCards).toBe(1);
+    expect(JSON.stringify(offer.dealer)).not.toContain('"rank":"K"');
+    await expect(bob.blackjack({...target,kind:"insurance",seat:1,action:"evenMoney"})).rejects.toMatchObject({code:"INVALID_OPERATION"});
+    await alice.blackjack({...target,kind:"insurance",seat:1,action:"evenMoney"});
+    await alice.blackjack({...target,kind:"insurance",seat:0,action:"insurance"});
+    await expect.poll(()=>updates.at(-1)?.phase,{timeout:5000}).toBe("settlement");
+    expect(updates.at(-1)?.sessionScores.alice).toBe("200");
+    expect(await alice.getScore()).toMatchObject({score:"2"});
+    await live.close();
+    live=await livePlatform(undefined,new FileScoreStore(path,key));
+    expect(await (await live.connect("alice")).client.getScore()).toMatchObject({score:"2"});
+    expect(await (await live.connect("bob")).client.getScore()).toMatchObject({score:"0"});
+  } finally { await live.close(); unlinkSync(path); rmdirSync(dir); }
+},30_000);
+
 test("score visibility is authenticated, pushed to same waiting room, and survives serving-process restart", async () => {
   const dir = mkdtempSync(join(tmpdir(),"live-score-visibility-"));
   const path = join(dir,"score.json.enc");

@@ -357,11 +357,25 @@ export class PlatformApplication<View = unknown> {
       throw new PlatformApplicationError("SEAT_UNAVAILABLE", "Requested seat is unavailable");
     }
 
-    if (member.role === "SEATED_PLAYER" && seatNumber !== undefined) {
+    if (member.role === "SEATED_PLAYER" && seatNumber !== undefined && !room.selectedGame.allowMultipleSeats) {
       room.moveToAvailableSeat(command.userId, seatNumber);
     } else {
       room.takeAvailableSeat(command.userId, seatNumber);
     }
+    return this.changed(command.guildId, room, command.userId);
+  }
+
+  leaveSeat(command: RoomMemberCommand & Readonly<{ seatNumber: number }>): RoomSnapshot<View> {
+    const room = this.requireRoom(command.guildId, command.roomId);
+    this.requireMember(room, command.userId);
+    if (!room.selectedGame.allowMultipleSeats ||
+        (room.status !== "WAITING" && !room.activeSeatChangesAllowed)) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Individual seat release is unavailable");
+    }
+    if (!room.seats.some(seat => seat.seatNumber === command.seatNumber && seat.memberId === command.userId)) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Requested seat is not owned by user");
+    }
+    room.leaveSeat(command.userId, command.seatNumber);
     return this.changed(command.guildId, room, command.userId);
   }
 

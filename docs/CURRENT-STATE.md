@@ -10,7 +10,9 @@ Local development, 2026-12-29 (HKT): Mahjong opponent action bubbles and latest-
 
 On local `blackjack-dev`, the [six-seat Blackjack table](games/BLACKJACK.md) is implemented from waiting through settlement. The perspective tabletop was accepted by the owner on 2026-12-31 (HKT) and merged at `2fee23f`. The exact feature tree passed 638 tests, typecheck, lint, build and 18 muted offline Activity browser checks. Native DEV uses a local Docker image; complete gameplay acceptance remains separate from the accepted view. No merge into ordinary `dev` and no PROD deployment.
 
-On `feat/blackjack-dealing-experience` from `blackjack-dev` at `900cc42`: owner-approved right-to-left dealing/action order; sequential card motion from a shoe, dealer check/flip, four-second settlement and collection; scoped previous-round Rebet; and a loopback mock UI lab. 644 tests, full typecheck, lint, production build, 18 offline Activity browser checks and localhost interactive smoke passed. Awaiting owner UI tuning and native Discord acceptance; feature branch retained without merge or deployment.
+The dealing experience milestone was accepted and merged into `blackjack-dev` at `70921a6`: right-to-left animation and actions, separate dealer check, preselection, scoped Rebet, long hands, four shoe/discard stages and cut card, and waiting-room 2/4/6/8 decks (default 6). The accepted feature tree passed 652 tests, typecheck, lint, production build, 18 offline Activity browser checks and localhost interactive smoke. Native Discord acceptance remains separate.
+
+`feat/blackjack-insurance-multiseat` branches from that accepted merge. It implements owner-approved simultaneous six-second insurance/even-money offers before dealer check and multiple seats per account with independent bet/turn/seat controls, plus account-level aggregated settlement. 665 repository tests, full typecheck, lint, production build, 22 offline responsive browser checks, localhost interactive smoke and authenticated socket persistence passed. No merge or deployment until acceptance.
 
 ## Local account score feature
 

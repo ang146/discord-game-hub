@@ -45,6 +45,7 @@ type Props = Readonly<{
 }> & ({
   blackjack: true;
   addingChips: boolean;
+  onLeaveSeat: (seatNumber: number) => Promise<void>;
   onBlackjack: (command: BlackjackCommand) => Promise<void>;
   onSetBlackjackDeckCount: (deckCount: BlackjackDeckCount) => Promise<void>;
   room: V2RoomSnapshot<BlackjackGameSnapshot>;
@@ -55,6 +56,7 @@ type Props = Readonly<{
 } | {
   blackjack?: false;
   onBlackjack?: never;
+  onLeaveSeat?: never;
   onSetBlackjackDeckCount?: never;
   addingChips?: never;
   mahjong: true;
@@ -65,6 +67,7 @@ type Props = Readonly<{
 } | {
   blackjack?: false;
   onBlackjack?: never;
+  onLeaveSeat?: never;
   onSetBlackjackDeckCount?: never;
   addingChips?: never;
   mahjong?: false;
@@ -84,7 +87,7 @@ export function V2RoomView(props: Props) {
 }
 
 function RoomContent({
-  blackjack, onBlackjack, addingChips, onSetBlackjackDeckCount,
+  blackjack, onBlackjack, addingChips, onSetBlackjackDeckCount, onLeaveSeat,
   mahjong,
   mahjongClient,
   games, onChangeGame,
@@ -312,9 +315,10 @@ function RoomContent({
 
       {blackjack ? (
         <BlackjackTable room={room} game={room.game} userId={userId} busy={isBusy} addingChips={addingChips}
-          onTakeSeat={onTakeSeat} onSpectate={onBecomeSpectator} onReady={onSetReady}
-          onBet={action => onBlackjack({ kind: "bet", action })}
-          onAct={(turnId, action) => onBlackjack({ kind: "act", turnId, action })} />
+          onTakeSeat={onTakeSeat} onLeaveSeat={onLeaveSeat} onSpectate={onBecomeSpectator} onReady={onSetReady}
+          onBet={(seat, action) => onBlackjack({ kind: "bet", seat, action })}
+          onAct={(seat, turnId, action) => onBlackjack({ kind: "act", seat, turnId, action })}
+          onInsurance={(seat, action) => onBlackjack({ kind: "insurance", seat, action })} />
       ) : mahjong && room.game ? <MahjongTable autoDraw={autoDraw} room={{...room,game:room.game}} userId={userId} busy={isBusy}
         send={mahjongClient.mahjong} /> : !mahjong && room.game ? (
         <BigTwoViewport sdk={sdk}>

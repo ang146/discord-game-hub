@@ -29,6 +29,7 @@ import {
   parseSpectatorSharingRequest,
   parseScoreVisibilityRequest,
   parseTakeSeatRequest,
+  parseLeaveSeatRequest,
   parseTransferHostRequest,
   parseUpdatePreGameConfigRequest,
   TransportPayloadValidationError,
@@ -45,6 +46,7 @@ export type PlatformApplicationPort = Pick<
   | "joinRoom"
   | "leaveRoom"
   | "takeSeat"
+  | "leaveSeat"
   | "becomeSpectator"
   | "setReady"
   | "setSpectatorSharing"
@@ -204,6 +206,14 @@ export function registerV2SocketHandlers(
         guildId: context.guildId,
         userId: context.userId,
       }),
+  );
+
+  registerCommand(
+    socket,
+    V2_SOCKET_EVENTS.LEAVE_SEAT,
+    parseLeaveSeatRequest,
+    options,
+    (request, context) => application.leaveSeat({ ...request, guildId: context.guildId, userId: context.userId }),
   );
 
   registerCommand(

@@ -195,7 +195,7 @@ export function V2LobbyView({
                   </span>
                 </div>
                 <div className={styles.roomStats}>
-                  <span><strong>{room.seatedHumanCount}</strong> / {room.seatCapacity} {t.seated}</span>
+                  <span><strong>{room.occupiedSeatCount ?? room.seatedHumanCount}</strong> / {room.seatCapacity} {t.seated}</span>
                   <span><strong>{room.spectatorCount}</strong> {t.watching}</span>
                   {room.hostUserId && <span>{t.host} · {room.hostUserId}</span>}
                 </div>

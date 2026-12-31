@@ -14,6 +14,7 @@ export const V2_SOCKET_EVENTS = Object.freeze({
   JOIN_ROOM: "v2:room:join",
   LEAVE_ROOM: "v2:room:leave",
   TAKE_SEAT: "v2:room:take-seat",
+  LEAVE_SEAT: "v2:room:leave-seat",
   BECOME_SPECTATOR: "v2:room:spectate",
   SET_READY: "v2:room:set-ready",
   SET_SPECTATOR_SHARING: "v2:preferences:spectator-sharing",

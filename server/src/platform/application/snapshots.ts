@@ -56,6 +56,7 @@ export type RoomSummarySnapshot = Readonly<{
   hostUserId: string | null;
   selectedGame: GameDefinitionSnapshot;
   seatedHumanCount: number;
+  occupiedSeatCount?: number;
   seatCapacity: number;
   spectatorCount: number;
   totalHumanMemberCount: number;
@@ -130,6 +131,7 @@ function toRoomSummarySnapshot(room: Room): RoomSummarySnapshot {
     hostUserId: room.hostMemberId,
     selectedGame: toGameDefinitionSnapshot(room.selectedGame),
     seatedHumanCount: room.seatedMembers.length,
+    ...(room.selectedGame.allowMultipleSeats && { occupiedSeatCount: room.seats.filter(seat => seat.memberId !== null).length }),
     seatCapacity: room.seats.length,
     spectatorCount: room.spectators.length,
     totalHumanMemberCount: room.members.length,

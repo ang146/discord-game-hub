@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { BlackjackTable, type BlackjackTableSnapshot } from "../../../client/src/games/blackjack/BlackjackTable";
 import { LocaleContext } from "../../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../../client/src/shared/i18n/messages";
-import { blackjackPileLevel, isBlackjackDeckCount, defaultBlackjackDeckCount, type BlackjackAction, type BlackjackBetAction, type BlackjackCard, type BlackjackPublicHand, type BlackjackSeat, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
+import { blackjackPileLevel, isBlackjackDeckCount, defaultBlackjackDeckCount, type BlackjackSettlementHand, type BlackjackInsuranceChoice, type BlackjackAction, type BlackjackBetAction, type BlackjackCard, type BlackjackPublicHand, type BlackjackSeat, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
 import { SUITS } from "../../../shared/games/big-two/types";
 import { room, betting, playing } from "../tableFixture";
 
@@ -21,7 +21,8 @@ let key = 0;
 let generation = 0;
 let roundNum = 0;
 let sequence = 0;
-let history: number[] = [];
+let insuranceNatural=false;
+let histories: Partial<Record<BlackjackSeat,number[]>> = {};
 let initialBet = 0;
 let busy = false;
 let rebet = 0;
@@ -48,11 +49,11 @@ function render() {
   root.render(<LocaleContext.Provider value={{ t: locale, preference: locale === en ? "en" : "zh-HK", change: () => {} }}>
     <BlackjackTable key={key} room={state ? {...viewRoom, preGameConfiguration:{deckCount:decks},status:"IN_PLAY", hasActiveGame:true, activeGameGameId:"blackjack"} : {...viewRoom,preGameConfiguration:{deckCount:decks}}}
       game={state} userId="2" busy={busy} addingChips={false} onTakeSeat={takeSeat} onSpectate={spectate}
-      onReady={async () => enterBetting(0)} onBet={bet} onAct={act} />
+      onReady={async () => enterBetting(0)} onLeaveSeat={leaveSeat} onInsurance={insurance} onBet={bet} onAct={act} />
   </LocaleContext.Provider>);
 }
 function set(next: BlackjackTableSnapshot) {
-  state = {...next,serverTime:Date.now(),mySeat:seat,deckCount:decks,
+  state = {...next,serverTime:Date.now(),mySeat:seat,mySeats:ownedSeats(),deckCount:decks,
     equipment:{shoe:blackjackPileLevel(remaining,decks*52)||25,discard:blackjackPileLevel(discarded,decks*52),cutReached:mockCutReached}};
   render();
 }
@@ -62,38 +63,56 @@ function withSnapshot(amount = 0): BlackjackTableSnapshot {
     bettingDeadline:amount ? Date.now()+8000 : null, rebetAmount:rebet};
 }
 function enterBetting(previous: number) {
-  ++generation; ++roundNum; busy = false; history = []; initialBet = 0; rebet = previous;
+  ++generation; ++roundNum; busy = false; histories={}; initialBet = 0; rebet = previous;
   if(mockCutReached)resetShoe();else discarded=decks*52-remaining;
   set({...withSnapshot(),lastDeal:null});
 }
-function setSeat(next: BlackjackSeat | null) {
-  const current = viewRoom.members.find(m=>m.userId==="2")!;
-  viewRoom = {...viewRoom,members:viewRoom.members.map(m=>m.userId==="2"?{...current,seatNumber:next===null?null:next+1,role:next===null?"SPECTATOR":"SEATED_PLAYER"}:m),
-    seats:viewRoom.seats.map(s=>s.userId==="2"?{...s,userId:null}:s).map(s=>s.seatNumber=== (next===null?-1:next+1)?{...s,userId:"2"}:s)};
-  seat = next; rebet=0; history=[];
-  if(state) set({...state,bets:[],bettingDeadline:null,rebetAmount:0}); else render();
+function ownedSeats():BlackjackSeat[]{return viewRoom.seats.filter(s=>s.userId==="2").map(s=>(s.seatNumber-1) as BlackjackSeat);}
+function setSeats(next:BlackjackSeat[]){
+  const current=viewRoom.members.find(m=>m.userId==="2")!;
+  seat=next[0]??null;
+  viewRoom={...viewRoom,members:viewRoom.members.map(m=>m.userId==="2"?{...current,seatNumber:seat===null?null:seat+1,role:seat===null?"SPECTATOR":"SEATED_PLAYER"}:m),
+    seats:viewRoom.seats.map(s=>next.includes((s.seatNumber-1) as BlackjackSeat)?{...s,userId:"2"}:s.userId==="2"?{...s,userId:null}:s)};
+  if(state){
+    const bets=state.bets.filter(b=>b.userId!=="2"||next.includes(b.seat));
+    set({...state,bets,bettingDeadline:bets.some(b=>b.amount>0)?state.bettingDeadline:null});
+  }else render();
 }
-async function takeSeat(number: number) { setSeat((number-1) as BlackjackSeat); }
-async function spectate(){ setSeat(null); }
-async function bet(action: BlackjackBetAction) {
-  if (!state || seat===null || state.phase!=="betting") return;
-  const current=state.bets.find(b=>b.userId==="2")?.amount??0;
+async function takeSeat(number:number){setSeats([...ownedSeats(),(number-1) as BlackjackSeat]);}
+async function leaveSeat(number:number){const target=(number-1) as BlackjackSeat;delete histories[target];if(target===seat)rebet=0;setSeats(ownedSeats().filter(s=>s!==target));}
+async function spectate(){histories={};rebet=0;setSeats([]);}
+async function bet(target:BlackjackSeat,action:BlackjackBetAction){
+  if(!state||!ownedSeats().includes(target)||state.phase!=="betting")return;
+  const current=state.bets.find(b=>b.seat===target)?.amount??0;
+  const stack=histories[target]??(histories[target]=[]);
   let next=current;
-  if(action.kind==="undo") next=history.pop()??0;
+  if(action.kind==="undo")next=stack.pop()??0;
   else {
-    next=action.kind==="add"? current+action.amount : action.kind==="double"?current*2 : action.kind==="rebet"?rebet:0;
-    if(next<0||next>50000) return;
-    history.push(current);
+    next=action.kind==="add"?current+action.amount:action.kind==="double"?current*2:action.kind==="rebet"?state.rebetAmounts?.[target]??(target===seat?rebet:0):0;
+    if(next<0||next>50000)return;
+    stack.push(current);
   }
-  const first=next>0&&current===0;
-  const deadline=next>0?(state.bettingDeadline??Date.now()+8000):null;
-  set({...state,bets:next?[{seat,userId:"2",amount:next,canUndo:history.length>0}]:[],bettingDeadline:deadline});
-  if(first && deadline!==null){
-    const g=generation;
-    setTimeout(()=>{if(g===generation&&state?.phase==="betting"&&state.bettingDeadline===deadline) void deal(false,false);},Math.max(0,deadline-Date.now()));
-  }
+  const bets=[...state.bets.filter(b=>b.seat!==target),...(next?[{seat:target,userId:"2",amount:next,canUndo:stack.length>0}]:[])];
+  const deadline=bets.length?(state.bettingDeadline??Date.now()+8000):null;
+  const first=state.bettingDeadline===null&&deadline!==null;
+  set({...state,bets,bettingDeadline:deadline});
+  if(first&&deadline!==null){const g=generation;setTimeout(()=>{if(g===generation&&state?.phase==="betting"&&state.bettingDeadline===deadline)void deal(false,false);},Math.max(0,deadline-Date.now()));}
 }
-
+async function insurance(target:BlackjackSeat,choice:BlackjackInsuranceChoice){
+  if(!state||state.phase!=="insurance")return;
+  const offer=state.insurance?.find(o=>o.seat===target&&o.choice===null);
+  if(!offer||!ownedSeats().includes(target)||choice==="evenMoney"&&!offer.canEvenMoney)return;
+  const amount=choice==="insurance"?(state.bets.find(b=>b.seat===target)?.amount??0)/2:0;
+  set({...state,insurance:state.insurance?.map(o=>o.seat===target?{...o,choice,amount}:o)});
+  if(state.insurance?.every(o=>o.choice!==null))finishInsurance();
+}
+function finishInsurance(){
+  if(!state||state.phase!=="insurance")return;
+  set({...state,phase:"playerTurns",insuranceDeadline:null,insurance:state.insurance?.map(o=>o.choice===null?{...o,choice:"decline"}:o)});
+  if(insuranceNatural){void dealerRound(true);return;}
+  seat=order.find(s=>ownedSeats().includes(s)&&state?.players.some(p=>p.seat===s&&p.hands[0].status==="pending"))??null;
+  if(seat!==null)turn(0);else void dealerRound(false);
+}
 function dealEvent(target: BlackjackSeat|null, handIndex: number, cardIndex:number, faceUp:boolean) {
   remaining=Math.max(0,remaining-1);
   if(remaining<=Math.floor(decks*52/4))mockCutReached=true;
@@ -104,8 +123,8 @@ async function deal(natural=false, all=true) {
   if(!state || state.phase!=="betting") { ++roundNum; state=withSnapshot(600); }
   const mine=state.bets.find(b=>b.userId==="2")?.amount??600;
   initialBet=seat===null?0:mine;
-  const wagers=(all?order.filter(s=>viewRoom.seats.some(v=>v.seatNumber===s+1&&v.userId!=null)):seat===null?[]:[seat]).map(s=>({
-    seat:s,userId:viewRoom.seats.find(v=>v.seatNumber===s+1)?.userId??String(s),amount:s===seat?mine:1000,canUndo:false,
+  const wagers=(all?order.filter(s=>viewRoom.seats.some(v=>v.seatNumber===s+1&&v.userId!=null)):state.bets.filter(b=>b.amount>0).map(b=>b.seat)).map(s=>({
+    seat:s,userId:viewRoom.seats.find(v=>v.seatNumber===s+1)?.userId??String(s),amount:state!.bets.find(b=>b.seat===s)?.amount??(s===seat?mine:1000),canUndo:false,
   }));
   const latest=state.lastDeal;
   set({...withSnapshot(),phase:"dealing",bets:wagers,canBet:false,canChangeSeats:false,players:wagers.map(w=>({seat:w.seat,userId:w.userId,departed:false,hands:[hand([],w.amount,"pending")]})),lastDeal:latest});
@@ -127,7 +146,8 @@ async function deal(natural=false, all=true) {
   set({...state,phase:"dealerCheck"}); await pause(250);
   if(g!==generation||!state)return;
   if(natural){void dealerRound(true);return;}
-  if(seat===null||!state.players.some(p=>p.seat===seat)){void dealerRound(false);return;}
+  seat=order.find(s=>ownedSeats().includes(s)&&state?.players.some(p=>p.seat===s))??null;
+  if(seat===null){void dealerRound(false);return;}
   await otherTurns(true);
   if(g===generation)turn(0);
 }
@@ -140,7 +160,7 @@ async function otherTurns(before: boolean) {
   for (const target of recipients) {
     if(g!==generation || !state)return;
     const player=state.players.find(p=>p.seat===target);
-    if(!player || player.hands[0].status!== "pending")continue;
+    if(!player || player.userId==="2" || player.hands[0].status!== "pending")continue;
     let current=player.hands[0];
     const offer=()=>set({...state!,phase:"playerTurns",players:state!.players.map(p=>p.seat===target?{...p,hands:[{...current,status:"playing"}]}:p),
       activeTurn:{seat:target,userId:player.userId,handIndex:0,turnId:++turnId,deadline:Date.now()+15000,actions:["hit","stand","double"]}});
@@ -163,6 +183,8 @@ async function otherTurns(before: boolean) {
 }
 async function endPlayerTurns() {
   const g=generation;
+  const next=order.find(s=>ownedSeats().includes(s)&&state?.players.some(p=>p.seat===s&&p.hands.some(h=>h.status==="pending")));
+  if(next!==undefined){seat=next;turn(0);return;}
   await otherTurns(false);
   if(g===generation)void dealerRound(false);
 }
@@ -178,11 +200,11 @@ function turn(index:number){
   set({...state,phase:"playerTurns",players:state.players.map(p=>p.seat===seat?{...p,hands:p.hands.map((h,i)=>i===index?{...h,status:"playing"}:h)}:p),
     activeTurn:{seat,userId:"2",handIndex:index,turnId:id,deadline:Date.now()+15000,actions}});
   const g=generation;
-  setTimeout(()=>{if(g===generation&&state?.activeTurn?.turnId===id)void act(id,"stand");},15000);
+  setTimeout(()=>{if(g===generation&&state?.activeTurn?.turnId===id)void act(seat!,id,"stand");},15000);
 }
-async function act(id:number,action:BlackjackAction){
-  if(!state||seat===null||state.activeTurn?.turnId!==id)return;
-  const g=generation,index=state.activeTurn.handIndex;
+async function act(targetSeat:BlackjackSeat,id:number,action:BlackjackAction){
+  if(!state||seat===null||state.activeTurn?.turnId!==id||state.activeTurn.seat!==targetSeat)return;
+  seat=targetSeat; const g=generation,index=state.activeTurn.handIndex;
   const self=state.players.find(p=>p.seat===seat)!;
   const current=self.hands[index];
   let hands=[...self.hands];
@@ -218,7 +240,7 @@ async function dealerRound(natural:boolean){
   const cards=[...state.dealer.cards,card(natural?"K":"6",2)];
   set({...state,phase:"dealerTurn",activeTurn:null,dealer:{cards,hiddenCards:0,value:value(cards)}});
   await pause(650); if(g!==generation||!state)return;
-  if(!natural){
+  while(!natural && value(cards).total<17){
     cards.push(card("5",3));set({...state,dealer:{cards:[...cards],hiddenCards:0,value:value(cards)},lastDeal:dealEvent(null,0,cards.length-1,true)});
     await pause(650);if(g!==generation||!state)return;
   }
@@ -228,11 +250,17 @@ function showSettlement(natural=false){
   if(!state)return;
   const g=generation;
   const entries=state.players.map(p=>{
-    const hands=p.hands.map((h,index)=>{
-      const dealerValue=state!.dealer.value?.total??18; const outcome=h.value.bust?"bust":natural?"loss":dealerValue>21||h.value.total>dealerValue?"win":h.value.total===dealerValue?"push":"loss";
-      return {handIndex:index,outcome:outcome as "bust"|"loss"|"push"|"win",bet:h.bet,netPoints:String(outcome==="win"?h.bet:outcome==="push"?0:-h.bet)};
+    const choice=state!.insurance?.find(o=>o.seat===p.seat);
+    const hands:BlackjackSettlementHand[]=p.hands.map((h,index)=>{
+      const dealerValue=state!.dealer.value?.total??18;
+      const bj=h.status==="blackjack";
+      const outcome=bj?choice?.choice==="evenMoney"?"blackjack":natural?"push":"blackjack":h.value.bust?"bust":natural?"loss":dealerValue>21||h.value.total>dealerValue?"win":h.value.total===dealerValue?"push":"loss";
+      const net=outcome==="blackjack"?h.bet*(choice?.choice==="evenMoney"?1:1.5):outcome==="win"?h.bet:outcome==="push"?0:-h.bet;
+      return {handIndex:index,outcome,bet:h.bet,netPoints:String(net)};
     });
-    return {seat:p.seat,userId:p.userId,netPoints:String(hands.reduce((n,h)=>n+Number(h.netPoints),0)),hands};
+    const insuranceNet=choice?.choice==="insurance"?(natural?choice.amount*2:-choice.amount):0;
+    return {seat:p.seat,userId:p.userId,netPoints:String(hands.reduce((n,h)=>n+Number(h.netPoints),insuranceNet)),hands,
+      insurance:choice?.choice?{choice:choice.choice,amount:choice.amount,netPoints:String(insuranceNet)}:undefined};
   });
   set({...state,phase:"settlement",activeTurn:null,settlement:{roundId:state.roundId,entries}});
   setTimeout(()=>{if(g===generation&&state?.phase==="settlement")void collect();},4000);
@@ -255,8 +283,20 @@ function scenario(mode:string){
   if(mode==="reconnect"){key++;render();return;}
   if(mode==="locale"){locale=locale===en?zhHK:en;render();return;}
   if(mode==="collect"){void collect();return;}
-  ++generation;busy=false;seat=2;viewRoom=room;rebet=600;initialBet=600;history=[];roundNum++;
+  ++generation;busy=false;seat=2;viewRoom=room;rebet=600;initialBet=600;histories={};roundNum++;
   if(mode==="waiting"){resetShoe();state=undefined;render();return;}
+  if(mode==="multi"||mode==="insurance"||mode==="insurance-natural"){
+    insuranceNatural=mode==="insurance-natural";
+    viewRoom={...room,seats:room.seats.map(s=>({...s,userId:s.seatNumber===3||s.seatNumber===5||s.seatNumber===6?"2":null}))};
+    seat=2;
+    if(mode==="multi"){set({...withSnapshot(),rebetAmounts:{2:600,4:1000,5:200}});return;}
+    const bets=ownedSeats().map(s=>({seat:s,userId:"2",amount:s===2?600:1000,canUndo:false}));
+    set({...withSnapshot(),phase:"insurance",canBet:false,canChangeSeats:false,bets,insuranceDeadline:Date.now()+6000,
+      insurance:bets.map(b=>({seat:b.seat,userId:"2",choice:null,amount:0,canEvenMoney:b.seat===4})),
+      dealer:{cards:[card("A",1)],hiddenCards:1,value:null},
+      players:bets.map(b=>({seat:b.seat,userId:"2",departed:false,hands:[hand(b.seat===4?[card("A"),card("K",1)]:[card("8"),card("8",1)],b.amount,b.seat===4?"blackjack":"pending")]}))});
+    const g=generation;setTimeout(()=>{if(g===generation)finishInsurance();},6000);return;
+  }
   if(mode==="vacant"){
     viewRoom={...room,members:room.members.filter(m=>m.userId==="2"||m.userId==="0"),seats:room.seats.map(s=>s.userId==="2"||s.userId==="0"?s:{...s,userId:null})};
   }

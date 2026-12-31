@@ -3,6 +3,8 @@ export type GameDefinition = Readonly<{
   displayName: string;
   minHumanPlayers: number;
   maxPlayers: number;
+  /** Only games explicitly opting in may assign more than one seat to an account. */
+  allowMultipleSeats?: boolean;
 }>;
 
 /**
