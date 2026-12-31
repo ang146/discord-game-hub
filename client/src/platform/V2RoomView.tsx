@@ -228,7 +228,7 @@ function RoomContent({
           <button type="button" className={styles.secondaryButton + " " + styles.settingsTrigger} onClick={()=>setDialog("personal")}>{t.settings}</button>
         </div>
       </header>
-      {dialog === "personal" && <Modal title={t.settings} close={()=>setDialog(null)}>
+      {dialog === "personal" && <Modal title={t.settings} variant="personal-settings" close={()=>setDialog(null)}>
         <div className={styles.personalSettings}>
               <h3>{hk?"個人設定":"Personal preferences"}</h3>
               <h4>{hk?"通用":"General"}</h4>

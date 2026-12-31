@@ -86,7 +86,7 @@ export function V2LobbyView({
         </div>
       </div>
 
-      {settings && <Modal title={t.settings} close={()=>setSettings(false)}>
+      {settings && <Modal title={t.settings} variant="personal-settings" close={()=>setSettings(false)}>
         <div className={styles.personalSettings}>
           <h3>{t===zhHK?"個人設定":"Personal preferences"}</h3>
           <h4>{t===zhHK?"通用":"General"}</h4>
