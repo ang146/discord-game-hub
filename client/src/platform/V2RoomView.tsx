@@ -195,7 +195,7 @@ function RoomContent({
           <div className={styles.blackjackHeading} data-blackjack-room-info={room.game ? "playing" : "waiting"}>
             <strong className={styles.blackjackRoomName} title={room.name}>{room.name}</strong>
             <div className={styles.blackjackRoomControls}>
-              {room.game ? <span className={styles.blackjackRound}>{title} · {t.round(room.game.roundNumber)}</span> :
+              {room.game ? <span className={styles.blackjackRound} title={title + " · " + t.round(room.game.roundNumber)}>{title} · {t.round(room.game.roundNumber)}</span> :
                 <button type="button" className={styles.secondaryButton}
                   disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
                   aria-label={title} onClick={() => setDialog("game")}>{title} ▾</button>}

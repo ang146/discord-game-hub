@@ -1019,6 +1019,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   .liveRoom .roomHeading:has(.blackjackHeading) { inset: 2px 8px auto; }
   .blackjackHeading { --bj-info-row: 15px; gap: 1px; padding: 1px 4px; font-size: 10px; }
   .blackjackHeading button { padding: 0 4px; }
+  .blackjackRound { font-size: 9px; letter-spacing: -.15px; }
   .blackjackRoomControls .rulesButton { padding: 0; }
 }
 @media (max-height: 370px) {

@@ -273,6 +273,8 @@ async function verify() {
   push(live(betting()));
   const liveInfo = find('[data-blackjack-room-info="playing"]')!;
   const playingPanelSize = liveInfo.getBoundingClientRect();
+  const roundText = liveInfo.querySelector<HTMLElement>("[class*=blackjackRound]")!;
+  check(roundText.scrollWidth<=roundText.clientWidth+1, "full round label visible even on narrow screen");
   check(liveInfo.firstElementChild?.textContent===waiting.name && liveInfo.textContent.includes("Blackjack") && liveInfo.textContent.includes("Round"), "room name then game and round in play");
   check(Math.abs(playingPanelSize.width-waitingPanelSize.width)<1 && Math.abs(playingPanelSize.height-waitingPanelSize.height)<1, "same information panel dimensions across phases");
   click("Game rules");
