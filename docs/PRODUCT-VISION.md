@@ -4,7 +4,7 @@
 
 This project is a **server-authoritative multiplayer tabletop game platform implemented as a Discord Embedded Activity**.
 
-It is not intended to remain a Big Two-only activity. Big Two is the first supported game because its rules, bot logic, and UI already exist and provide the safest starting point for the V2 migration.
+It is not intended to remain a Big Two-only activity. Big Two was the first supported game and starting point for the V2 migration. Hong Kong Mahjong and Blackjack have since been implemented using the same platform.
 
 The long-term product flow is:
 
@@ -68,7 +68,7 @@ A Game Runtime may have completely different:
 
 The Room wraps the active Game Runtime while the Room is in play, but does not control its internal gameplay.
 
-V2 initially supports only **Big Two**. Future abstractions should be extracted from real requirements rather than speculative support for games that do not yet exist.
+V2 began with **Big Two** and now supports **Hong Kong Mahjong** and **Blackjack** on DEV. Future abstractions should be extracted from real requirements rather than speculative support for games that do not yet exist.
 
 ### Server authority
 
