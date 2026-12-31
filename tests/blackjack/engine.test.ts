@@ -567,6 +567,41 @@ describe("six-deck Blackjack rules", () => {
     return f;
   }
 
+  test.each([["K","push","0"],["7","blackjack","300"]] as const)(
+    "disabled insurance skips Even Money on natural hand with dealer hole %s and retains normal payout", (hole,outcome,netPoints) => {
+      let now=1000;
+      const engine=new BlackjackEngine({now:()=>now,insuranceEnabled:false,shoeFactory:()=>cards("A","A","K",hole)});
+      expect(engine.bet(0,"a",{kind:"add",amount:200})).toBe(true);
+      now+=8000;expect(engine.tick()).toBe(true);
+      while(engine.snapshot().phase==="dealing") expect(engine.deal()).toBe(true);
+      expect(engine.snapshot()).toMatchObject({phase:"dealerCheck",insuranceEnabled:false,insurance:[],insuranceDeadline:null,dealer:{hiddenCards:1}});
+      expect(engine.checkDealer()).toBe(true);
+      expect(engine.snapshot().phase).toBe("dealerTurn");
+      expect(engine.insure(0,"a","evenMoney")).toBe(false);
+      expect(engine.insure(0,"a","insurance")).toBe(false);
+      while(engine.snapshot().phase==="dealerTurn") expect(engine.stepDealer()).toBe(true);
+      const result=engine.snapshot().settlement!.entries[0];
+      expect(result).toMatchObject({netPoints,hands:[{outcome,netPoints}]});
+      expect(result.insurance).toBeUndefined();
+    },
+  );
+
+  test("disabled insurance permits normal turns immediately for a non-natural dealer and protects the hole card", () => {
+    let now=1000;
+    const engine=new BlackjackEngine({now:()=>now,insuranceEnabled:false,shoeFactory:()=>cards("10","A","9","7")});
+    expect(engine.bet(0,"a",{kind:"add",amount:200})).toBe(true);
+    now+=8000;expect(engine.tick()).toBe(true);
+    while(engine.snapshot().phase==="dealing") expect(engine.deal()).toBe(true);
+    expect(engine.checkDealer()).toBe(true);
+    expect(engine.snapshot()).toMatchObject({phase:"playerTurns",insurance:[],insuranceDeadline:null,activeTurn:{seat:0},dealer:{hiddenCards:1,value:null}});
+    expect(engine.insure(0,"a","insurance")).toBe(false);
+    const turn=engine.snapshot().activeTurn!;
+    expect(engine.act(0,"a",turn.turnId,"stand")).toBe(true);
+    while(engine.snapshot().phase==="dealerTurn") expect(engine.stepDealer()).toBe(true);
+    expect(engine.snapshot().settlement!.entries[0]).toMatchObject({netPoints:"200",hands:[{outcome:"win",netPoints:"200"}]});
+    expect(engine.snapshot().settlement!.entries[0].insurance).toBeUndefined();
+  });
+
   test("Ace offers eight seconds of simultaneous insurance; hole stays private, late choices decline", () => {
     const {engine,elapse} = startInsurance(["8","9","A","9","8","K"],[[0,"a",100],[1,"b",100]]);
     expect(engine.nextDeadline).toBe(17_000);

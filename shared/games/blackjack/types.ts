@@ -136,6 +136,7 @@ export type BlackjackSnapshot = {
   shuffleSequence?: number;
   deckCount?: BlackjackDeckCount;
   sideBetsEnabled?: boolean;
+  insuranceEnabled?: boolean;
   equipment?: BlackjackEquipment;
   settlement: BlackjackSettlement | null;
 };
