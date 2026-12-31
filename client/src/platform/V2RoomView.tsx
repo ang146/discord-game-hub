@@ -191,12 +191,21 @@ function RoomContent({
     <section className={blackjack || room.game ? styles.liveRoom : styles.roomView} aria-label={t.room(room.name)}>
       <header className={styles.roomHeading}>
         {blackjack ? (
-          <div className={styles.blackjackHeading}>
-            {room.game ? <strong>{title} · {t.round(room.game.roundNumber)}</strong> :
-              <button type="button" className={styles.secondaryButton}
-                disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
-                onClick={() => setDialog("game")}>{title} ▾</button>}
-            <span>{room.name}</span>
+          <div className={styles.blackjackHeading + (!room.game ? " " + styles.blackjackWaitingHeading : "")} data-blackjack-room-info={room.game ? "playing" : "waiting"}>
+            {room.game ? <>
+              <strong>{title} · {t.round(room.game.roundNumber)}</strong>
+              <span>{room.name}</span>
+            </> : <>
+              <strong className={styles.blackjackRoomName} title={room.name}>{room.name}</strong>
+              <div className={styles.blackjackRoomControls}>
+                <button type="button" className={styles.secondaryButton}
+                  disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
+                  onClick={() => setDialog("game")}>{title} ▾</button>
+                {room.status === "WAITING" && <button type="button" className={styles.secondaryButton}
+                  onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setSideBetsDraft(room.preGameConfiguration.sideBets!==false);setDialog("settings");}}>
+                  {hk?"房間設定":"Room settings"}</button>}
+              </div>
+            </>}
           </div>
         ) : room.game ? (
           <div className={styles.gameHeading} data-mahjong={mahjong}>
@@ -217,9 +226,6 @@ function RoomContent({
           >
             {t.leave}
           </button>
-          {blackjack && room.status === "WAITING" && <button type="button" className={styles.secondaryButton}
-            onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setSideBetsDraft(room.preGameConfiguration.sideBets!==false);setDialog("settings");}}>
-            {hk?"房間設定":"Room settings"}</button>}
           <button type="button" className={styles.secondaryButton + " " + styles.settingsTrigger} onClick={()=>setDialog("personal")}>{t.settings}</button>
         </div>
       </header>

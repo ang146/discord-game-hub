@@ -986,6 +986,45 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   color: #dbcfb2;
 }
 
+/* Waiting-room information remains an overlay: it never resizes the table. */
+.blackjackWaitingHeading {
+  box-sizing: border-box;
+  min-width: 0;
+  gap: 5px;
+  padding: 7px 9px;
+  border: 1px solid #dabe785e;
+  border-radius: 9px;
+  background: #15281fec;
+  box-shadow: 0 2px 8px #0003;
+  color: #f3e5c4;
+  max-width: 32vw;
+}
+.blackjackRoomName {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.blackjackRoomControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+.blackjackWaitingHeading button {
+  min-height: 26px;
+  padding: 0 7px;
+  font-size: clamp(10px, 1.05vw, 14px);
+  white-space: nowrap;
+}
+@media (max-width: 760px), (max-height: 430px) {
+  .liveRoom .roomHeading:has(.blackjackWaitingHeading) { inset: 5px 8px auto; }
+  .blackjackWaitingHeading { gap: 3px; padding: 4px 5px; }
+  .blackjackWaitingHeading button { padding: 0 4px; min-height: 22px; }
+}
+@media (max-width: 350px) {
+  .liveRoom .roomHeading:has(.blackjackWaitingHeading) { justify-content: space-between; }
+}
 .gameHeading {
   display: flex;
   align-items: center;

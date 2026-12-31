@@ -176,6 +176,12 @@ async function verify() {
     if (score) check(score.textContent === "(123456)" && score.getBoundingClientRect().right <= banner.getBoundingClientRect().right, "compact score inline");
   }
 
+  const infoPanel = find('[data-blackjack-room-info="waiting"]')!;
+  check(infoPanel.firstElementChild?.textContent === waiting.name, "room name first");
+  check(Array.from(infoPanel.querySelectorAll("button")).some(b=>b.textContent==="Room settings"), "room settings in left panel");
+  check(!Array.from(document.querySelectorAll("header > div:last-child button")).some(b=>b.textContent==="Room settings"), "room settings removed from right actions");
+  check(infoPanel.getBoundingClientRect().left < width/2 && infoPanel.getBoundingClientRect().right < width/2, "left panel clear of dealer centre");
+  checkLayout(felt);
   click("Room settings");
   const deckOptions=Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]'));
   check(deckOptions.length===4 && deckOptions[2].checked, "default six decks");
