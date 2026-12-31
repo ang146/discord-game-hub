@@ -4,6 +4,7 @@ import { zhHK } from "../shared/i18n/messages";
 import type { AccountScore } from "./v2SocketClient";
 import styles from "./V2Platform.module.css";
 import { ScoreVisibilityPreference } from "./ScoreVisibilityPreference";
+import { HelpTooltip } from "./HelpTooltip";
 
 export function LobbyScoreSettings({ getScore, resetScore, disabled, liveAccount, setScoreVisibility }: {
   getScore: () => Promise<AccountScore>;
@@ -49,9 +50,12 @@ export function LobbyScoreSettings({ getScore, resetScore, disabled, liveAccount
   }
 
   return <div className={styles.scoreSettings}>
-    <h4>{zh ? "共用積分" : "Shared score"}</h4>
+    <div className={styles.helpRow}>
+      <h4>{zh ? "共用積分" : "Shared score"}</h4>
+      <HelpTooltip label={zh?"關於共用積分":"About shared score"}
+        text={zh?"所有遊戲共用，只屬虛擬分數。":"Virtual points shared across all games."}/>
+    </div>
     <p className={styles.scoreValue}>{account ? account.score : "—"}</p>
-    <p>{zh ? "所有遊戲共用，只屬虛擬分數，可以負分。" : "Virtual points shared across games. Negative scores are allowed."}</p>
     {account && setScoreVisibility && <ScoreVisibilityPreference scorePublic={account.scorePublic}
       disabled={disabled || busy} onChange={async value => {
         const result = await setScoreVisibility(value);
