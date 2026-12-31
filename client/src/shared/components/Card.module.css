@@ -213,3 +213,28 @@
   .large .pipBR      { bottom: 11px; right: 12px; }
   .large .suitCenter { font-size: 54px; }
 }
+
+/* Inline indices keep both symbols visible on a narrow exposed edge. */
+.stacked.card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 0.71;
+  border-radius: 10% / 7%;
+  box-shadow: 0 1px 3px #0005;
+}
+.stacked .pip {
+  flex-direction: row;
+  align-items: center;
+  font: bold var(--pip-size, 12px)/1 Arial, sans-serif;
+}
+.stacked .pipTL {
+  display: var(--stack-index-display, flex);
+  font-size: var(--stack-index-size, var(--pip-size, 12px));
+  flex-direction: var(--stack-index-direction, row);
+  top: 2%;
+  left: var(--stack-index-left, 7%);
+}
+.stacked .pipBR { bottom: 2%; right: 7%; transform: none; }
+.stacked .rank, .stacked .pipSuit { font: inherit; }
+.stacked .underlined { text-decoration: none; }
+.stacked .suitCenter { display: var(--stack-center-display, block); font-size: calc(var(--pip-size, 12px) * 1.65); }

@@ -960,6 +960,32 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .liveRoom .settingsTrigger:hover { background: #35485d; }
 .liveRoom .morePanel { background: #182534; }
 
+.liveRoom .roomHeading:has(.blackjackHeading) {
+  inset: max(14px, 2.5vh) max(18px, 2vw) auto;
+  align-items: flex-start;
+}
+
+.blackjackHeading {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  font-size: clamp(11px, 1.3vw, 17px);
+  max-width: 29vw;
+}
+.blackjackHeading button {
+  pointer-events: auto;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: inherit;
+}
+.blackjackHeading span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #dbcfb2;
+}
+
 .gameHeading {
   display: flex;
   align-items: center;

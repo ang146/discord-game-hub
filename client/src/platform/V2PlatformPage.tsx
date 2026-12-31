@@ -44,6 +44,7 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
   const selectedGame = platform.room?.selectedGame.gameId;
   useEffect(() => {
     if (selectedGame === "mahjong") player.prepare("dice");
+    if (selectedGame === "blackjack") player.prepare("blackjack");
   }, [player, selectedGame]);
   const eggTargets = useEggThrows(userId, platform.room, ready, player.cue);
   useEffect(() => () => player.stopEffects(), [player, ready, platform.room?.roomId]);
@@ -92,13 +93,16 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
         <EggTargets value={eggTargets}>
           <div className={styles.contentArea}>
             {room ? (
-              room.selectedGame.gameId === "mahjong" && (!game || "handNumber" in game)
-                ? <V2RoomView key={platform.connectionState} {...roomProps} mahjong
-                    room={{ ...room, game }} mahjongClient={mahjongClient} />
-                : !game || "round" in game
-                  ? <V2RoomView key={platform.connectionState} {...roomProps} room={{ ...room, game }}
-                      onPlay={platform.play} onSetBotLevel={platform.setBotLevel} />
-                  : null
+              room.selectedGame.gameId === "blackjack" && (!game || "roundId" in game)
+                ? <V2RoomView key={platform.connectionState} {...roomProps} blackjack
+                    room={{ ...room, game }} onBlackjack={platform.blackjack} onLeaveSeat={platform.leaveSeat} addingChips={platform.addingChips} onSetBlackjackDeckCount={platform.setBlackjackDeckCount} />
+                : room.selectedGame.gameId === "mahjong" && (!game || "handNumber" in game)
+                  ? <V2RoomView key={platform.connectionState} {...roomProps} mahjong
+                      room={{ ...room, game }} mahjongClient={mahjongClient} />
+                  : !game || "round" in game
+                    ? <V2RoomView key={platform.connectionState} {...roomProps} room={{ ...room, game }}
+                        onPlay={platform.play} onSetBotLevel={platform.setBotLevel} />
+                    : null
             ) : (
               <V2LobbyView
                 games={platform.games}

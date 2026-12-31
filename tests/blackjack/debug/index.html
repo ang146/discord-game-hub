@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackjack local UI lab</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#121b25;color:#f3e5c4;font:14px system-ui,sans-serif}
+body{display:flex;flex-direction:column;gap:8px;padding:6px}#toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:none;padding:6px;background:#18312c;border:1px solid #3d6555;border-radius:7px}
+#toolbar strong{color:#ffe6a7;margin-right:5px}#toolbar button{font:inherit;padding:5px 9px;background:#253d34;color:#eee;border:1px solid #718d75;border-radius:5px;cursor:pointer}#toolbar button:hover{background:#38674d}
+#toolbar small{color:#b9d3c6}#frame{width:100%;flex:1;min-height:0;margin:auto;max-width:100%;position:relative;overflow:hidden;background:#121b25}
+#game{height:100%;width:100%;position:relative}#gameHeader{position:absolute;z-index:4;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;color:#fff;font-weight:bold}#gameHeader small{display:block;font-weight:normal;color:#f0dfb0}
+</style></head><body>
+<div id="toolbar"><strong>LOCAL UI LAB · Mock snapshots</strong>
+<button data-mode="waiting">Waiting</button><button data-mode="betting">Betting</button><button data-mode="vacant">Vacant seats</button>
+<button data-mode="multi">Multi-seat</button><button data-mode="side">Side Bets</button><button data-mode="insurance">Insurance</button><button data-mode="insurance-natural">Insurance / dealer BJ</button><button data-mode="deal">Deal 6 seats</button><button data-mode="natural">Dealer blackjack</button>
+<button data-mode="split">Split scenario</button><button data-mode="long">Long hands</button><button data-mode="win">Settlement</button><button data-mode="collect">Collect</button>
+<button data-mode="reconnect">Reconnect</button><button data-mode="locale">中文 / EN</button>
+<label>Side Bets <select id="side-bets"><option value="on">On</option><option value="off">Off</option></select></label><label>Decks <select id="deck-count" aria-label="Deck count"><option>2</option><option>4</option><option selected>6</option><option>8</option></select></label>
+<label>Shoe <select id="shoe-stage" aria-label="Shoe stage"><option value="100">Full</option><option value="75">75%</option><option value="50">50%</option><option value="25">25%</option><option value="near-cut">Next deal reaches cut</option></select></label>
+<select id="viewport" aria-label="Viewport"><option value="auto">Fit window</option><option value="1280x720">1280 × 720</option><option value="844x390">844 × 390</option><option value="640x320">640 × 320</option><option value="500x500">500 × 500</option></select>
+<label>SFX <input id="sfx-volume" type="range" min="0" max="100" value="45" aria-label="Effects volume" style="width:70px"></label>
+<label><input type="checkbox" id="sfx-mute">Mute SFX</label>
+<label>Sample <select id="sfx-sample"><option value="blackjack-deal">Deal</option><option value="blackjack-collect">Collect</option><option value="blackjack-shuffle">Shuffle</option><option value="blackjack-chip">Chips add</option><option value="blackjack-chip-clear">Chips remove</option><option value="blackjack-flip">Flip</option><option value="turn">Your turn</option><option value="blackjack-tick">3, 2, 1 tick</option><option value="dice-shake">Dice shake</option><option value="dice-throw">Dice throw</option></select></label>
+<button id="sfx-play">Play SFX</button>
+<small>UI only · no Discord, no persistent scores</small></div>
+<div id="frame"><div id="gameHeader"><div>Blackjack<small>Local table</small></div><span>DEV LAB</span></div><div id="game"></div></div>
+<script type="module" src="./preview.tsx"></script></body></html>

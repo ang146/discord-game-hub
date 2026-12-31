@@ -8,8 +8,8 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 - During deployment, validate the bundled pinned Mahjong Bot on Pi, retain its MIT notice, and record any model-author clarification.
 - Both Big Two and Mahjong are accepted; complete the deployment and release checks below before publication.
 ## Deployment & Infrastructure Strategy
-- **Environment Separation**: Distinct Discord DEV/PROD applications and stable hostnames configured; verify native PROD authentication.
-- **Stability Controls**: Complete first authorized GitHub-hosted CI release and activate the five-minute Pi signed-digest pull deployment. Validate end-to-end rollback and consider idle-room deployment (no persistent staging environment).
+- **Environment Separation**: Distinct Discord DEV/PROD applications, stable hostnames and native PROD authentication verified. Keep Discovery off until the owner requests otherwise.
+- **Stability Controls**: First release and five-minute signed-digest pull deployment are active. Consider idle-room deployment; validate live rollback when needed (no persistent staging environment).
 - **Containerization**: Validate the latest Docker build in native Discord DEV and complete Pi host reboot/concurrency checks when needed. Native ARM64 startup, bot benchmark and container recreation passed.
 - **Network Security**: Track the official Discord Embedded SDK Zod security fix and re-audit before public release. Separate Cloudflare tunnels verified; validate the deployed PROD origin.
 - **Operational Resilience**: Implement health checks, automated rollback procedures, backup routines, and reboot scripts.
@@ -17,11 +17,14 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 
 ## Deferred Ideas (Not Approved)
 - **Room Management**: Sorting/filtering/history/invite shortcuts; optional invite-only rooms (cross-guild discovery is not planned); kick functionality; seat queue; enhanced host controls; room capacity limit only if needed.
-- **Visual Enhancements**: Game selection and table preview for multiple registered games; oval tables, textures, background art, animated transitions and data-driven seat anchors.
+- **Visual Enhancements**: Game selection artwork, additional table themes, textures and background art.
 - **User Preferences**: Animation intensity toggles, visual theme preferences, persistent user settings.
 - **Data Persistence**: Persistent rooms/sessions/recovery/statistics/rankings/history/replay logs.
 - **Testing Expansion**: Further deterministic tests, regression suites, and real mobile/device checklists.
 
 ## Future Games Post-Launch
-- **Card & Table Games**: Poker, Blackjack, Baccarat, UNO, 13-card, Dou Dizhu, Flying Chess, Property Trading, Billiards, Air Hockey, Chinese Chess, Liar Dice, Three Kingdoms Kill, Betrayal at House on the Hill, Nemesis and other tabletop ideas.
-- **Implementation Notes**: For Poker/Blackjack, consider short automatic intermissions and between-hand seat changes. Keep game-specific pre-game settings snapshotted at runtime creation. No speculative generic abstractions will be introduced.
+- **Card & Table Games**: Poker, Baccarat, UNO, 13-card, Dou Dizhu, Flying Chess, Property Trading, Billiards, Air Hockey, Chinese Chess, Liar Dice, Three Kingdoms Kill, Betrayal at House on the Hill, Nemesis and other tabletop ideas.
+- **Implementation Notes**: For Poker and future casino games, consider short automatic intermissions and between-hand seat changes. Keep game-specific pre-game settings snapshotted at runtime creation. No speculative generic abstractions will be introduced.
+
+## Blackjack closeout
+- Native Discord DEV multiplayer, reconnect and persistent score acceptance before the next authorized release. Multiple seats, Insurance, Side Bets and audio are implemented.

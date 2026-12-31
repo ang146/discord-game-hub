@@ -3,6 +3,8 @@ export type GameDefinition = Readonly<{
   displayName: string;
   minHumanPlayers: number;
   maxPlayers: number;
+  /** Only games explicitly opting in may assign more than one seat to an account. */
+  allowMultipleSeats?: boolean;
 }>;
 
 /**
@@ -20,6 +22,10 @@ export interface GameRuntime<View = unknown> {
   act(userId: string, request: unknown): boolean;
   snapshot(viewerId: string, sharing?: ReadonlySet<string>): View;
   onSeatChange?(): void;
+  /** Active games may explicitly admit targeted seat changes during a legal phase. */
+  canChangeSeats?(): boolean;
+  /** Keep a detached empty runtime alive solely to complete locked settlement. */
+  readonly retainWhileEmpty?: boolean;
 }
 
 export function assertValidGameDefinition(game: GameDefinition): void {

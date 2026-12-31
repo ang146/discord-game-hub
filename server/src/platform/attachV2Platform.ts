@@ -10,8 +10,8 @@ import { ScoreService, type ScoreStore } from "./application/scoreService";
 import { createBigTwoRegistration } from "../games/big-two/runtime/bigTwoGame";
 import { mahjongTestRegistration } from "../games/mahjong/runtime/mahjongGame";
 import { loadChampion } from "../games/mahjong/bot/localChampion";
-import type { BigTwoSnapshot } from "../../../shared/games/big-two/v2BigTwo";
-import type { MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
+import type { V2GameView } from "../../../shared/platform/v2GameView";
+import { blackjackRegistration, type BlackjackRegistrationOptions } from "../games/blackjack/runtime/blackjackGame";
 import { PlayerPresenceManager } from "./application/playerPresenceManager";
 import { registerV2SocketAdapter } from "./transport/socket";
 import { registerAvatarInteractions } from "./transport/socket/avatarInteractions";
@@ -23,13 +23,15 @@ export function createV2Platform(scores = new ScoreService()) {
 export function attachV2Platform(io: Server, sessions: V2SessionStore, options: {
   sharingStore?: SpectatorSharingStore;
   scoreStore?: ScoreStore;
+  blackjackShoeFactory?: BlackjackRegistrationOptions["shoeFactory"];
 } = {}) {
   const strategy = loadChampion();
   const scores = new ScoreService(options.scoreStore);
-  const platform = new PlatformApplication<BigTwoSnapshot | MahjongSnapshot>([
+  const platform = new PlatformApplication<V2GameView>([
     createBigTwoRegistration(scores),
     mahjongTestRegistration(Math.random, 6000,
       { strategy, delayMs: 550 }, false, true, scores),
+    blackjackRegistration({ scoreRounds: scores, shoeFactory: options.blackjackShoeFactory }),
   ], undefined, options.sharingStore, scores);
   const presence = new PlayerPresenceManager(60_000, (identity, transition) =>
     platform.presenceChanged(identity, transition));

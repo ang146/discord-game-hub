@@ -1,0 +1,350 @@
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { V2PlatformPage } from "../../client/src/platform/V2PlatformPage";
+import { V2_SNAPSHOT_EVENT, V2_SOCKET_EVENTS as events } from "../../shared/platform/v2SocketEvents";
+import { BLACKJACK_ACTION, type BlackjackGameSnapshot } from "../../shared/games/blackjack/types";
+import { betting, playing, room } from "./tableFixture";
+
+const games = [
+  { ...room.selectedGame, gameId: "big-two", displayName: "Big Two", maxPlayers: 4 },
+  room.selectedGame,
+];
+const lobby = { guildId: "offline", rooms: [] };
+const waiting = {
+  ...room, hostUserId: "2",
+  members: room.members.map(m => ({ ...m, permanentScore: m.userId === "2" ? "123456" : undefined })),
+};
+const live = (game: BlackjackGameSnapshot) => ({
+  ...room, hostUserId: "2", game, status: "IN_PLAY", hasActiveGame: true, activeGameGameId: "blackjack",
+});
+const requests: { event: string; payload: unknown; ack: (data: unknown) => void }[] = [];
+const listeners = new Set<(snapshot: unknown) => void>();
+// Only the offline bundle aliases socket.io-client to this module.
+export function io() {
+  return {
+    connected: true,
+    io: { on() {}, off() {} },
+    on(event: string, fn: (value: unknown) => void) {
+      if (event === V2_SNAPSHOT_EVENT) listeners.add(fn);
+    },
+    off(_event: string, fn: (value: unknown) => void) { listeners.delete(fn); },
+    emit(event: string, payload: unknown, ack?: (data: unknown) => void) {
+      if (ack) requests.push({ event, payload, ack });
+    },
+  };
+}
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 20));
+const find = (selector: string) => document.querySelector<HTMLElement>(selector);
+function check(condition: unknown, label: string): asserts condition {
+  if (!condition) throw Error(label);
+}
+function click(label: string) {
+  const button = Array.from(document.querySelectorAll("button")).find(b =>
+    b.ariaLabel === label || b.textContent === label || b.textContent === label + " ▾");
+  check(button && !button.disabled, label);
+  flushSync(() => button.click());
+}
+function push(next: unknown) {
+  flushSync(() => listeners.forEach(fn => fn({ games, lobby, room: next })));
+}
+async function reply(event: string, data: unknown, expected?: object) {
+  check(requests.length === 1, event + " pending " + requests.length);
+  const request = requests.shift()!;
+  check(request.event === event, request.event);
+  if (expected) check(JSON.stringify(expected) === JSON.stringify(request.payload), event + " payload");
+  request.ack({ ok: true, data });
+  await tick();
+}
+const target = { roomId: "room", runtimeId: "runtime", roundId: "round" };
+const split = playing(true);
+const settled = {
+  ...split, phase: "settlement" as const, activeTurn: null,
+  dealer: { cards: [...split.dealer.cards, { rank: "9" as const, suit: "♣" as const }], hiddenCards: 0,
+    value: { total: 19, soft: false, bust: false } },
+  players: split.players.map(player => ({
+    ...player, hands: player.hands.map((hand, index) => ({
+      ...hand, status: "stood" as const,
+      ...(index === 1 && {
+        cards: [...hand.cards, { rank: "2" as const, suit: "♦" as const }, { rank: "K" as const, suit: "♣" as const }],
+        value: { ...hand.value, total: 20 },
+      }),
+    })),
+  })),
+  settlement: { roundId: "round", entries: [{ seat: 2 as const, userId: "2", netPoints: "0", hands: [
+    { handIndex: 0, outcome: "loss" as const, bet: 600, netPoints: "-600" },
+    { handIndex: 1, outcome: "win" as const, bet: 600, netPoints: "600" },
+  ] }] },
+};
+function checkLayout(felt: Element) {
+  const rect = (el: Element) => el.getBoundingClientRect();
+  const boxes = Array.from(document.querySelectorAll(
+    "header > *, [data-seat] > *, [data-dealer-cards], [data-dealer-cards] + span, [aria-live=polite], [role=progressbar], [data-action], [role=status]",
+  )).filter(el => rect(el).height && rect(el).width);
+  for (const [i, el] of boxes.entries()) {
+    const a = rect(el);
+    for (const other of boxes.slice(i + 1)) {
+      const b = rect(other);
+      check(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top,
+        "collision " + el.className + "/" + other.className + JSON.stringify([a,b]));
+    }
+  }
+  for (const button of document.querySelectorAll("[data-action]")) {
+    const icon = rect(button.firstElementChild!);
+    const tile = rect(button);
+    check(Math.abs(icon.left + icon.right - tile.left - tile.right) < 2 && icon.bottom < tile.bottom - 10,
+      "action icon alignment " + button.textContent);
+  }
+  const seats = Array.from(felt.querySelectorAll<HTMLElement>("[data-seat]")).sort((a,b) => rect(a).left - rect(b).left);
+  check(seats.map(seat => seat.dataset.seat).join(",") === "5,3,1,2,4,6", "seat order");
+  for (const chip of felt.querySelectorAll<HTMLElement>("[data-wager]")) {
+    const ring = rect(chip.parentElement!);
+    check(chip.parentElement!.querySelectorAll("[data-wager]").length === 1, "one wager chip");
+    const amount = Number(chip.dataset.wager);
+    const expected = [5000, 1000, 500, 200, 100].find(value => value <= amount);
+    check(Number(chip.dataset.value) === expected && chip.textContent === (amount/100).toLocaleString("en-US"), "floored chip appearance and exact amount");
+    for (const label of chip.children) {
+      const b = rect(label);
+      check(b.left >= ring.left && b.right <= ring.right && b.top >= ring.top && b.bottom <= ring.bottom,
+        "chip label outside zone " + label.textContent);
+    }
+  }
+  for (const stack of felt.querySelectorAll("[data-stack]")) {
+    const parent = rect(stack.parentElement!);
+    check(rect(stack).left >= parent.left && rect(stack).right <= parent.right, "outside hand");
+    const next = stack.parentElement!.nextElementSibling?.querySelector("[data-stack]");
+    if (next) check(rect(stack).right < rect(next).left, "split collision");
+    const cards = Array.from(stack.children);
+    for (const [i, wrapper] of cards.entries()) {
+      const card = wrapper.firstElementChild!;
+      const corner = card.lastElementChild!;
+      const box = rect(card);
+      check(box.width >= (felt.clientWidth >= 1200 ? 50 : 24), "small card " + box.width);
+      if (felt.clientWidth === 1280 && cards.length === 2 && parent.width > 150) {
+        check(Math.abs(box.width - felt.clientHeight * .14 * .8) < 1, "card scale");
+      }
+      check(corner.children.length === 2 && rect(corner).left >= box.left && rect(corner).bottom <= box.bottom,
+        "missing index");
+      for (const pip of [corner, card.firstElementChild!]) {
+        if (!rect(pip).width && pip !== corner && cards.length > 2 && parent.width <= (cards.length >= 6 ? 120 : cards.length === 5 ? 96 : cards.length === 4 ? 80 : 65)) continue;
+        const [rank, suit] = Array.from(pip.children);
+        check(rank.textContent && suit.textContent && rect(rank).width && rect(suit).width &&
+          getComputedStyle(rank).color === getComputedStyle(suit).color, "rank and suit");
+        for (const part of [rank, suit]) {
+          const b = rect(part);
+          check(b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom,
+            "index outside card");
+          const above = cards[i + 1] && rect(cards[i + 1]);
+          check(!above || b.right <= above.left || b.top >= above.bottom, "covered " + part.textContent + " " + (pip === corner ? "BR" : "TL") + " " + JSON.stringify([b,above,box]) + " stack " + cards.length);
+        }
+      }
+      if (cards[i + 1]) {
+        const above = rect(cards[i + 1]);
+        check(above.left > box.left && above.top < box.top && above.bottom > box.top && above.bottom <= rect(corner).top,
+          "covered index " + JSON.stringify([above, rect(corner)]));
+      }
+    }
+  }
+}
+
+async function verify() {
+  localStorage.setItem("v2.audio.2", JSON.stringify({ musicMuted: true, effectsMuted: true }));
+  // Anchor the fixed room to the requested size during Chrome's initial resize.
+  const container = document.getElementById("root")!;
+  const [width, height] = location.search.slice(1).split("x").map(Number);
+  Object.assign(container.style, { width: width + "px", height: height + "px", transform: "translateZ(0)" });
+  const root = createRoot(container);
+  flushSync(() => root.render(<V2PlatformPage sdk={{ channelId: null } as never} userId="2" displayName="Alex" />));
+  const bigTwo = { ...waiting, selectedGame: games[0], seats: room.seats.slice(0,4), members: room.members.slice(0,4) };
+  await reply(events.SYNC, { games, lobby, room: bigTwo });
+  click("Big Two");
+  find('[data-category="casino"] button')!.click();
+  await reply(events.CHANGE_SELECTED_GAME, waiting, { roomId: "room", gameId: "blackjack" });
+  const felt = find("[data-phase]");
+  check(felt && felt.textContent.includes("123456") && document.body.textContent?.includes("Room settings"), "waiting");
+  click("Room settings");
+  const deckOptions=Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]'));
+  check(deckOptions.length===4 && deckOptions[2].checked, "default six decks");
+  flushSync(()=>deckOptions[1].click());
+  click("Save settings");
+  await reply(events.UPDATE_PRE_GAME_CONFIG,{...waiting,preGameConfiguration:{deckCount:4,sideBets:true}},{roomId:"room",configuration:{deckCount:4,sideBets:true}});
+  click("Room settings");
+  check(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')[1].checked, "selected four decks retained");
+  click("Cancel");
+  push({...waiting,hostUserId:"0"});
+  click("Room settings");
+  check(Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')).every(el=>el.matches(":disabled")), "nonhost read only");
+  click("Cancel");
+  push(waiting);
+  click("Blackjack");
+  check(find('[data-category="cards"] button'), "host switch");
+  click("Close");
+  click("Ready");
+  await reply(events.SET_READY, { ...waiting, serverTime: 1000, startsAt: 6000,
+    members: waiting.members.map(m => ({ ...m, ready: true })) }, { roomId: "room", ready: true });
+  check(find('[role="timer"]')?.textContent === "5", "countdown");
+  push(live(betting()));
+  check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "start");
+  click("2");
+  for (let i = 0; i < 3; i++) { click("Place bet 2"); await tick(); }
+  for (const amount of [200,400,600]) {
+    if (amount === 400) push(live(betting(amount)));
+    await reply(BLACKJACK_ACTION, live(betting(amount === 400 ? 200 : amount)),
+      { ...target, kind: "bet", seat: 2, action: { kind: "add", amount: 200 } });
+    check(find('[data-seat="3"] [data-wager]')?.dataset.wager === String(amount), "amount " + amount);
+  }
+  check(find('[role="timer"]')?.textContent === "8", "bet timer");
+  const lines=Array.from(find('[data-betting="true"]')!.children).map(e=>e.getBoundingClientRect());
+  check(lines.length===2 && lines[0].bottom<=lines[1].top,"two betting status rows");
+  for (const [label, kind, amount] of [["Double bet","double",1200],["Undo","undo",600],["Clear","clear",0]] as const) {
+    click(label);
+    await reply(BLACKJACK_ACTION, live(betting(amount)), { ...target, kind: "bet", seat: 2, action: { kind } });
+  }
+  push(live({...betting(), rebetAmount:600}));
+  click("Rebet");
+  await reply(BLACKJACK_ACTION,live({...betting(600),rebetAmount:600}),{...target,kind:"bet",seat:2,action:{kind:"rebet"}});
+  check(find('[data-seat="3"] [data-wager]')?.dataset.wager === "600", "rebet amount");
+  click("Clear");
+  await reply(BLACKJACK_ACTION,live(betting()),{...target,kind:"bet",seat:2,action:{kind:"clear"}});
+  check(felt.querySelector('[data-blackjack-shoe]')&&felt.querySelector('[data-blackjack-discard]'), "shoe and discard");
+  const vacant = {
+    ...live(betting()), members: room.members.slice(0, 5),
+    seats: room.seats.map(s => s.seatNumber === 6 ? { ...s, userId: null } : s),
+  };
+  const seat = () => find('[data-seat="6"] button') as HTMLButtonElement;
+  push({ ...vacant, game: betting(600) });
+  check(!seat().disabled && seat().textContent === "+", "additional seat allowed with wager");
+  const zoneTop = seat().getBoundingClientRect().top;
+  push({ ...live(betting(600)), members: room.members.map(m => ({ ...m, disconnected: m.userId === "5" })) });
+  check(find('[data-seat="6"]')!.getBoundingClientRect().top === zoneTop, "zone moved with badge");
+  push(vacant);
+  check(seat().ariaLabel?.includes("6") && seat().textContent === "+", "vacant plus");
+  seat().click();
+  await reply(events.TAKE_SEAT, {
+    ...vacant, game: { ...betting(), mySeats: [2,5] },
+    seats: vacant.seats.map(s => s.seatNumber === 6 ? { ...s, userId: "2" } : s),
+  }, { roomId: "room", seatNumber: 6 });
+  check(find('[data-seat="6"] [aria-label="Place bet 2"]') && find('[data-seat="3"] [aria-label="Place bet 2"]'), "multi-seat bettor");
+  const multiRoom = {...vacant, seats:vacant.seats.map(s=>s.seatNumber===6?{...s,userId:"2"}:s)};
+  const multiGame = {...betting(600),mySeats:[2,5] as (2|5)[],rebetAmounts:{5:1000}};
+  push({...multiRoom,game:multiGame});
+  flushSync(()=>find('[data-seat="6"] [aria-label="Place bet 2"]')!.click());
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:{...multiGame,bets:[...multiGame.bets,{seat:5,userId:"2",amount:200,canUndo:true}]}},{...target,kind:"bet",seat:5,action:{kind:"add",amount:200}});
+  check(find('[data-seat="3"] [data-wager]')?.dataset.wager==="600"&&find('[data-seat="6"] [data-wager]')?.dataset.wager==="200","separate seat wagers");
+  const insuranceGame:BlackjackGameSnapshot={...playing(),phase:"insurance",activeTurn:null,insuranceDeadline:7000,mySeats:[2,5],
+    dealer:{...playing().dealer,cards:[{rank:"A",suit:"♠"}]},
+    insurance:[{seat:2,userId:"2",choice:null,amount:0,canEvenMoney:false},{seat:5,userId:"2",choice:null,amount:0,canEvenMoney:true}],
+    players:playing().players.map(p=>p.seat===5?{...p,userId:"2",hands:[{...p.hands[0],cards:[{rank:"A",suit:"♠"},{rank:"K",suit:"♥"}],value:{total:21,soft:true,bust:false},status:"blackjack"}]}:p)};
+  push({...multiRoom,game:insuranceGame});
+  const choose=(seat:number,action:string)=>find('[data-seat="'+seat+'"] [data-insurance-action="'+action+'"]') as HTMLButtonElement;
+  check(choose(3,"insurance")&&!choose(3,"evenMoney")&&choose(6,"evenMoney"),"independent eligible offers");
+  flushSync(()=>choose(3,"insurance").click());
+  check(choose(3,"decline").disabled&&!choose(6,"evenMoney").disabled,"seat-local pending choice lock");
+  const decided:BlackjackGameSnapshot={...insuranceGame,insurance:insuranceGame.insurance!.map(o=>o.seat===2?{...o,choice:"insurance",amount:300}:o)};
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:decided},{...target,kind:"insurance",seat:2,action:"insurance"});
+  check(find('[data-seat="3"] [data-insurance-choice="insurance"]')&&!choose(3,"decline"),"locked authoritative decision");
+  flushSync(()=>choose(6,"evenMoney").click());
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:{...decided,insurance:decided.insurance!.map(o=>o.seat===5?{...o,choice:"evenMoney"}:o)}},{...target,kind:"insurance",seat:5,action:"evenMoney"});
+  check(find('[data-seat="6"] [data-insurance-choice="evenMoney"]'),"even money locked");
+  push({...multiRoom,game:multiGame});
+  const preMulti:BlackjackGameSnapshot={...playing(),mySeats:[2,5],
+    players:playing().players.map(p=>p.seat===2||p.seat===5?{...p,userId:"2",hands:p.hands.map(h=>({...h,status:"pending"}))}:p),
+    activeTurn:{...playing().activeTurn!,seat:3,userId:"3",turnId:80}};
+  push({...multiRoom,game:preMulti});
+  click("Select hand at seat 3 / 1");click("Stand");
+  click("Select hand at seat 6 / 1");click("Hit");
+  check(!requests.length,"multiple queues stay private");
+  const firstTurn:BlackjackGameSnapshot={...preMulti,activeTurn:{...playing().activeTurn!,seat:5,turnId:81},players:preMulti.players.map(p=>p.seat===5?{...p,hands:p.hands.map(h=>({...h,status:"playing"}))}:p)};
+  push({...multiRoom,game:firstTurn});await tick();
+  const secondTurn:BlackjackGameSnapshot={...preMulti,activeTurn:{...playing().activeTurn!,seat:2,turnId:82},players:preMulti.players.map(p=>p.seat===2||p.seat===5?{...p,hands:p.hands.map(h=>({...h,status:p.seat===2?"playing":"stood"}))}:p)};
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:secondTurn},{...target,kind:"act",seat:5,turnId:81,action:"hit"});
+  await reply(BLACKJACK_ACTION,{...multiRoom,game:{...secondTurn,activeTurn:null,players:secondTurn.players.map(p=>p.seat===2?{...p,hands:p.hands.map(h=>({...h,status:"stood"}))}:p)}},{...target,kind:"act",seat:2,turnId:82,action:"stand"});
+  check(!requests.length,"independent exact-once dispatch");
+  push({...multiRoom,game:multiGame});
+  find('[data-leave-seat="6"]')!.click();
+  await reply(events.LEAVE_SEAT, vacant, { roomId:"room", seatNumber:6 });
+  for (const phase of ["dealing", "dealerCheck", "insurance", "playerTurns", "dealerTurn", "settlement", "collecting"]) {
+    push({ ...vacant, game: { ...betting(), phase } });
+    check(seat().disabled && !seat().textContent, "locked " + phase);
+  }
+  push(live(betting()));
+  click("Spectate");
+  const observer = { ...room.members[2], role: "SPECTATOR", seatNumber: null };
+  function watching(game: BlackjackGameSnapshot) {
+    return { ...live({ ...game, mySeat: null, canBet: false }), spectators: [observer],
+      members: room.members.map(m => m.userId === "2" ? observer : m),
+      seats: room.seats.map(s => s.userId === "2" ? { ...s, userId: null } : s) };
+  }
+  await reply(events.BECOME_SPECTATOR, watching(betting()));
+  find('[data-seat="3"] button')!.click();
+  await reply(events.TAKE_SEAT, live(betting()), { roomId: "room", seatNumber: 3 });
+  click("Place bet 2");
+  click("Place bet 2");
+  push(live({ ...betting(200), phase: "dealing", canBet: false, canChangeSeats: false }));
+  await reply(BLACKJACK_ACTION, live(betting(200)));
+  check(find('[data-phase="dealing"]'), "late ack");
+  // A queued decision remains private until the exact authorised turn.
+  const prior = playing();
+  prior.players[2].hands[0] = {...prior.players[2].hands[0], status:"pending"};
+  prior.players[5].hands[0] = {...prior.players[5].hands[0], status:"stood"};
+  prior.activeTurn = {...prior.activeTurn!,seat:3,userId:"3",turnId:6};
+  push(live(prior));
+  check(find('[data-indicator="stand"]') && find('[data-preselect="true"]'), "stand and preselect available");
+  click("Hit");
+  check(find('[data-action="hit"][aria-pressed="true"]') && !requests.length, "queue private");
+  checkLayout(felt);
+  click("Stand");
+  check(find('[data-action="stand"][aria-pressed="true"]') && !requests.length, "replace queue");
+  click("Stand");
+  check(find('[data-action="stand"][aria-pressed="false"]') && !requests.length, "cancel queue");
+  click("Split");
+  check(!requests.length, "no early request");
+  push(live(playing()));
+  await tick();
+  check(requests.length === 1, "one automatic action on actual turn");
+  await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", seat: 2, turnId: 7, action: "split" });
+  check(!requests.length, "queued action consumed");
+  // Fresh snapshot for the existing normal-action fixture.
+  push(live(playing()));
+  check(find('[aria-label="Hole card"]')?.textContent === "" && find('[role="timer"]')?.textContent === "15", "offer");
+  checkLayout(felt);
+  click("Split");
+  await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", seat: 2, turnId: 7, action: "split" });
+  click("Hit");
+  await reply(BLACKJACK_ACTION, live(settled), { ...target, kind: "act", seat: 2, turnId: 8, action: "hit" });
+  check(felt.textContent.includes("Lose -6") && felt.textContent.includes("Win +6") && !find('[aria-label="Hole card"]'), "results");
+  push(watching({ ...playing(), players: playing().players.filter(p => p.seat !== 2) }));
+  check(find('[data-seat="3"] button:disabled') && !find('[role="progressbar"]'), "spectator");
+  // Stress both outer seats against the header and the centre seats against the dealer.
+  const six = settled.players[2].hands[0];
+  const seven = { ...six, cards: [...six.cards, six.cards[1]], value: { ...six.value, total: 20 } };
+  const longHands = {
+    ...settled,
+    dealer: { ...settled.dealer, cards: [six.cards[0], ...six.cards.slice(1, 4), { rank: "5" as const, suit: "♦" as const }] },
+    players: settled.players.map(player => ({ ...player, hands: [six, seven] })),
+  };
+  push(live(longHands));
+  check(felt.querySelectorAll("[data-stack]").length === 12, "six split pairs");
+  checkLayout(felt);
+  const pairs = split.players.map(player => ({
+    ...player, hands: [0,1].map(() => ({
+      ...six, cards: [{ rank: "10" as const, suit: "♦" as const }, six.cards[1]],
+    })),
+  }));
+  push(live({ ...split, players: pairs }));
+  checkLayout(felt);
+  push(live(betting(49800)));
+  checkLayout(felt);
+  const stage = location.hash.slice(1);
+  push(stage === "insurance" ? {...multiRoom,game:insuranceGame} : stage==="multi" ? {...multiRoom,game:multiGame} : stage === "vacant" ? { ...vacant, game: betting() } :
+    stage === "long" ? live(longHands) : stage === "actions" ? live(playing()) :
+    stage === "chips" ? live(betting(13800)) : stage === "waiting" ? waiting : live(stage === "betting" ? betting(600) : stage === "split" ? split : settled));
+  check(felt.querySelectorAll("[data-seat]").length === 6 && felt.isConnected, "remount");
+  for (const el of document.querySelectorAll("button,[data-seat]")) {
+    const b = el.getBoundingClientRect();
+    check(b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height, "overflow " + el.textContent + JSON.stringify(b));
+  }
+  checkLayout(felt);
+  document.body.dataset.check = "passed";
+}
+verify().catch(error => { document.body.dataset.check = String(error); });

@@ -174,6 +174,7 @@ describe("V2 client transport API", () => {
       client.getRoom("r-1"),
       client.leaveRoom("r-1"),
       client.takeSeat("r-1"),
+      client.leaveSeat("r-1", 6),
       client.becomeSpectator("r-1"),
       client.setReady("r-1", true),
       client.setSpectatorSharing("r-1", true),
@@ -187,6 +188,7 @@ describe("V2 client transport API", () => {
       V2_SOCKET_EVENTS.GET_ROOM,
       V2_SOCKET_EVENTS.LEAVE_ROOM,
       V2_SOCKET_EVENTS.TAKE_SEAT,
+      V2_SOCKET_EVENTS.LEAVE_SEAT,
       V2_SOCKET_EVENTS.BECOME_SPECTATOR,
       V2_SOCKET_EVENTS.SET_READY,
       V2_SOCKET_EVENTS.SET_SPECTATOR_SHARING,
@@ -196,6 +198,7 @@ describe("V2 client transport API", () => {
       V2_SOCKET_EVENTS.UPDATE_PRE_GAME_CONFIG,
     ]);
 
+    expect(socket.emitted.find(request=>request.event===V2_SOCKET_EVENTS.LEAVE_SEAT)?.payload).toEqual({roomId:"r-1",seatNumber:6});
     for (const request of socket.emitted) {
       request.acknowledge({ ok: true, data: {} });
     }

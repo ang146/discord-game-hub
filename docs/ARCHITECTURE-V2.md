@@ -300,7 +300,7 @@ Seats are owned by the Room.
 
 The Room seat roster is the authoritative source of who currently occupies participation positions.
 
-In `WAITING`, a spectator can request a specific empty seat or let the Room assign the first available one. If the requested seat is occupied or out of range, the spectator stays unseated. A seated player in `WAITING` may explicitly request a different vacant seat without becoming a spectator; the move is atomic, preserves host and seat occupancy order, clears only that player’s ready state, and cancels any ongoing start countdown. Occupied or invalid targets leave the original seat untouched. During intermission only automatic seat assignment is available.
+In `WAITING`, a spectator can request a specific empty seat or let the Room assign the first available one. If the requested seat is occupied or out of range, the spectator stays unseated. A seated player in `WAITING` may explicitly request a different vacant seat without becoming a spectator; the move is atomic, preserves host and seat occupancy order, clears only that player’s ready state, and cancels any ongoing start countdown. Occupied or invalid targets leave the original seat untouched. During existing fixed-roster game intermissions only automatic seat assignment is available. A runtime may instead explicitly expose a current-phase seat-change capability (Blackjack betting only). While that capability is active, the Room permits AUTO_SEAT joins, exact vacant-seat selection, direct seat moves and voluntary spectating. The server rechecks it before mutating Room seats; an expired betting deadline locks seats even if its scheduled callback has not yet run. A runtime without this capability keeps existing restrictions.
 
 A seat is not the same object as game-specific player state.
 
@@ -377,6 +377,8 @@ The host keeps ownership during a 60-second disconnect reservation. Expiry uses 
 ## Empty Room destruction
 
 Rooms are ephemeral.
+
+If a runtime has a locked round with a settlement still requiring durable submission, the empty Room is removed from Lobby discovery immediately but its runtime may explicitly retain the application's deadline wake-up until settlement succeeds. The detached runtime cannot accept new occupants. Other empty Rooms dispose normally. Graceful application disposal also visits detached runtimes.
 
 When a Room has no remaining human members, it should be destroyed.
 

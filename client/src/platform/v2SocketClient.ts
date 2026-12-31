@@ -1,3 +1,4 @@
+import { BLACKJACK_ACTION, type BlackjackRequest, type BlackjackGameSnapshot } from "../../../shared/games/blackjack/types";
 import { MAHJONG_ACTION, type MahjongRequest, type MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
 import type { BigTwoSnapshot } from "../../../shared/games/big-two/v2BigTwo";
 import type { BigTwoRequest } from "../../../shared/games/big-two/v2BigTwo";
@@ -60,6 +61,7 @@ export interface V2SocketClient<View = BigTwoSnapshot> {
   retryConnection(): void;
   subscribe(listener: (snapshot: V2Snapshot<View>) => void): () => void;
   sync(): Promise<V2Snapshot<View>>;
+  blackjack(payload: BlackjackRequest): Promise<V2RoomSnapshot<BlackjackGameSnapshot>>;
   bigTwo(payload: BigTwoRequest): Promise<V2RoomSnapshot<View>>;
   listRooms(): Promise<V2LobbySnapshot>;
   getRoom(roomId: string): Promise<V2RoomSnapshot<View>>;
@@ -67,6 +69,7 @@ export interface V2SocketClient<View = BigTwoSnapshot> {
   joinRoom(roomId: string, preference: V2JoinPreference): Promise<V2RoomSnapshot<View>>;
   leaveRoom(roomId: string): Promise<V2LeaveRoomResult<View>>;
   takeSeat(roomId: string, seatNumber?: number): Promise<V2RoomSnapshot<View>>;
+  leaveSeat(roomId: string, seatNumber: number): Promise<V2RoomSnapshot<View>>;
   becomeSpectator(roomId: string): Promise<V2RoomSnapshot<View>>;
   setReady(roomId: string, ready: boolean): Promise<V2RoomSnapshot<View>>;
   setSpectatorSharing(roomId: string, enabled: boolean): Promise<V2RoomSnapshot<View>>;
@@ -96,6 +99,10 @@ const TRANSPORT_ERROR_CODES = new Set<V2TransportErrorCode>([
   "AUTHENTICATION_REQUIRED",
   "INTERNAL_ERROR",
 ]);
+
+export function createBlackjackSocketClient(socket: V2SocketLike<BlackjackGameSnapshot>) {
+  return createV2SocketClient<BlackjackGameSnapshot>(socket);
+}
 
 export function createMahjongSocketClient(socket: V2SocketLike<MahjongSnapshot>) {
   return {
@@ -177,6 +184,7 @@ export function createV2SocketClient<View = BigTwoSnapshot>(
       return () => socket.off(V2_SNAPSHOT_EVENT, listener);
     },
     sync: () => request(socket, V2_SOCKET_EVENTS.SYNC, {}, "Could not sync Room"),
+    blackjack: payload => request(socket, BLACKJACK_ACTION, payload, "Could not play Blackjack"),
     bigTwo: payload => request(socket, V2_SOCKET_EVENTS.BIG_TWO, payload, "Could not play"),
     listRooms: () => request(socket, V2_SOCKET_EVENTS.LIST_ROOMS, {}, "Could not load Rooms"),
     getRoom: (roomId) =>
@@ -195,6 +203,8 @@ export function createV2SocketClient<View = BigTwoSnapshot>(
     takeSeat: (roomId, seatNumber) =>
       request(socket, V2_SOCKET_EVENTS.TAKE_SEAT,
         seatNumber === undefined ? { roomId } : { roomId, seatNumber }, "Could not take a seat"),
+    leaveSeat: (roomId, seatNumber) =>
+      request(socket, V2_SOCKET_EVENTS.LEAVE_SEAT, { roomId, seatNumber }, "Could not leave seat"),
     becomeSpectator: (roomId) =>
       request(
         socket,

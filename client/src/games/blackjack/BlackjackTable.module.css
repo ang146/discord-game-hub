@@ -1,0 +1,1074 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  color: #f3e5c4;
+  gap: 7px;
+}
+.table {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  width: 100%;
+  box-sizing: border-box;
+  isolation: isolate;
+}
+/* Project just the table art, keeping avatars, rank labels and input hit
+   targets in screen space. The near rail has extra visible depth. */
+.tableSurface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  filter: drop-shadow(0 4px 6px #0008);
+}
+
+.dealer {
+  position: absolute;
+  top: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.dealerName {
+  line-height: 22px;
+  font-size: clamp(11px, 1.6vw, 18px);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+}
+.dealerCards {
+  display: flex;
+  justify-content: center;
+  padding: 2px;
+}
+.dealerCards > * + * {
+  margin-left: 3px;
+}
+.dealer .dealerCards > div, .dealer .dealerCards > span > div {
+  width: clamp(36px, 10cqh, 70px);
+  aspect-ratio: .71;
+  height: auto;
+  --pip-size: clamp(11px, 2.4cqh, 16px);
+}
+.dealerCards > span {
+  display: flex;
+}
+.dealerTotal {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 3.5em);
+  white-space: nowrap;
+  background: #122e27;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 12px;
+}
+.feltRules {
+  position: absolute;
+  top: 12%;
+  width: min(81cqw, 140cqh);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #efda9fbb;
+  font-family: Georgia, serif;
+  pointer-events: none;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  color: #fff1c7;
+  font-weight: 700;
+  font-size: clamp(12px, 1.4vw, 18px);
+  white-space: nowrap;
+}
+.table > .status {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 3px 12px;
+  border: 1px solid #dabe7880;
+  background: #113c30;
+  border-radius: 24px;
+}
+.controls .status {
+  max-width: 45%;
+}
+.status small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  font-size: 0.9em;
+}
+.countdown {
+  flex: none;
+  background: #153a2b;
+  border: 1px solid #cda568;
+  border-radius: 50%;
+  height: 28px;
+  width: 28px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.seat {
+  position: absolute;
+  bottom: calc(var(--footer) + var(--seat-y) * .72);
+  --footer: clamp(59px, 11cqh, 86px);
+  pointer-events: none;
+  left: var(--seat-x);
+  width: 15.5%;
+  max-width: 230px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  z-index: 1;
+}
+.seat > * {
+  flex: none;
+  pointer-events: auto;
+}
+.table[data-phase="waiting"] .seat {
+  --footer: clamp(72px, 15cqh, 100px);
+}
+.seat .badge {
+  position: absolute;
+  top: calc(100% + 7px);
+  align-content: center;
+}
+.seat[data-active="true"] {
+  z-index: 2;
+}
+.betRing {
+  box-sizing: border-box;
+  width: min(92%, clamp(46px, 7cqw, 92px));
+  height: clamp(34px, 11cqh, 88px);
+  display: grid;
+  grid-template-columns: 100%;
+  place-items: center;
+  gap: 0;
+  border: 2px solid #cdbb7d;
+  border-radius: 12%;
+  background: #0a382b38;
+  box-shadow: inset 0 0 0 3px #154733, inset 0 0 0 4px #e2c37e80;
+  color: #fff1c7;
+  font-size: clamp(10px, 1.2vw, 15px);
+  line-height: 1.1;
+  font-weight: 700;
+  text-align: center;
+  padding: 0;
+}
+button.betRing:enabled {
+  cursor: pointer;
+  background: #6d5220;
+  border-color: #ffe2a0;
+  box-shadow: 0 0 0 3px #ead6a42f;
+}
+button.betRing:enabled:hover {
+  background: #367a50;
+}
+.plus {
+  font: 500 clamp(30px, 9cqh, 60px)/.9 Arial, sans-serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plus { animation: pulse 1.6s ease-in-out infinite; }
+}
+@keyframes pulse {
+  50% { transform: scale(.84); opacity: .65; }
+}
+.hands {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  width: 100%;
+  gap: 2px;
+}
+.hand {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  border-radius: 4px;
+  container-type: inline-size;
+  text-align: center;
+}
+.hand[data-active="true"] .handValue {
+  box-shadow: 0 0 0 1px #f3d176, 0 0 7px #e3b75c99;
+}
+.cardFan {
+  /* The hand supplies cqw and the table supplies cqh. Budget horizontal
+     travel across the entire stack, including the second split hand. */
+  --width: min(74cqw, clamp(26px, min(11.2cqh, 17.6cqh - var(--steps) * 1.28cqh), 82px));
+  --pip-size: clamp(10px, calc(var(--width) * .25), 19px);
+  --rise: calc(var(--pip-size) + var(--width) * .03 + 2px);
+  --run: min(var(--pip-size) * 1.25 + 4px, (98cqw - var(--width)) / max(1, var(--steps)));
+  width: calc(var(--width) + var(--steps) * var(--run));
+  height: calc(var(--width) / .71 + var(--steps) * var(--rise));
+  position: relative;
+  margin: 0 auto 3px;
+}
+.cardFan > span {
+  position: absolute;
+  bottom: calc(var(--index) * var(--rise));
+  left: calc(var(--index) * var(--run));
+  width: var(--width);
+}
+.handValue {
+  width: fit-content;
+  margin: auto;
+  min-width: 1.65em;
+  font: bold clamp(10px, 1.1vw, 14px)/1.65 Arial, sans-serif;
+  background: #102a24;
+  padding-inline: 3px;
+  border-radius: 1em;
+}
+.stood, .actionPanel [data-action="stand"] span {
+  border: .15em solid #ff716e;
+  border-radius: 50%;
+  width: 1em;
+  height: 1em;
+  background: linear-gradient(45deg, transparent 42%, #ff716e 43% 57%, transparent 58%);
+}
+.stood { display: inline-block; vertical-align: middle; margin-left: 2px; }
+.outcome {
+  display: block;
+  color: #ffe79f;
+  font: bold clamp(9px, 1vw, 13px)/1.1 Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+.handValue[data-bust="true"] {
+  color: #ffadad;
+}
+.badge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  min-height: 26px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: #102b25e9;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid #92b78755;
+  font-size: clamp(9px, 1.15vw, 14px);
+  line-height: 1.1;
+}
+.badge small {
+  flex-basis: 100%;
+  text-align: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: max(9px, 0.85em);
+  color: #bbd6af;
+}
+.badge .session {
+  color: #ffe2a0;
+  font-weight: 700;
+  font-size: max(10px, 1em);
+  font-variant-numeric: tabular-nums;
+}
+.avatar {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: clamp(21px, 2.3vw, 33px);
+  height: clamp(21px, 2.3vw, 33px);
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #476b54;
+  color: white;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: bold;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar[data-speaking="true"] {
+  outline: 2px solid #4bf286;
+}
+.name {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.seat[data-self="true"] .badge,
+.seat[data-active="true"] .badge {
+  border-color: #eacb7c;
+}
+.result {
+  font-size: clamp(10px, 1.2vw, 16px);
+  background: #0c3729;
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: #95fac1;
+}
+.result[data-negative="true"] {
+  color: #ffacac;
+}
+.controls {
+  gap: 12px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(78px, 13cqh, 98px);
+  padding: 3px 7px;
+  text-align: center;
+  background: #112d27;
+  border: 1px solid #7e9c7550;
+  border-radius: 10px;
+  box-sizing: border-box;
+  font-size: clamp(12px, 1.2vw, 14px);
+}
+.controls button {
+  background: #233e33;
+  color: #f3e5c4;
+  border: 1px solid #738b68;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.actionPanel button {
+  flex: 1;
+  min-height: 32px;
+}
+.controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.controls .primary {
+  color: #102a1b;
+  background: #d0bd85;
+  border-color: #ead7a4;
+}
+.waitControls {
+  display: flex;
+  gap: 9px;
+}
+.bettingControls {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+}
+.betSummary {
+  font-variant-numeric: tabular-nums;
+}
+.chipBar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+}
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #566e53 transparent;
+  min-width: 0;
+  padding: 4px 5px;
+}
+.chipBar .arrow {
+  display: none;
+  padding: 2px 4px;
+  font-size: 18px;
+}
+.controls .chip, .wagerChip {
+  --chip-color: #4879c1;
+  box-sizing: border-box;
+  width: clamp(32px, 4.8vw, 52px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px dashed #f4f0de;
+  background: var(--chip-color);
+  color: white;
+  outline: 2px solid var(--chip-color);
+  font-size: clamp(8px, 1vw, 12px);
+  padding: 0;
+  text-shadow: 0 1px 2px #000;
+}
+.controls .chip { flex: none; }
+.wagerChip {
+  width: min(90%, clamp(26px, 8.8cqh, 62px));
+  display: grid;
+  place-items: center;
+  border-width: 1px;
+  outline-width: 1px;
+  box-shadow: 0 2px 2px #0007;
+  font: bold clamp(7px, 1.1cqw, 14px)/1 Arial, sans-serif;
+  letter-spacing: -.025em;
+  white-space: nowrap;
+}
+.chip[data-value="200"] {
+  --chip-color: #298d6a;
+}
+.chip[data-value="500"] {
+  --chip-color: #a34945;
+}
+.chip[data-value="1000"] {
+  --chip-color: #8670a9;
+}
+.chip[data-value="5000"] {
+  --chip-color: #ae7819;
+}
+.controls .chip[aria-pressed="true"] {
+  outline: 2px solid #ffdb63;
+  box-shadow: 0 0 9px #ffdb63;
+}
+.actionPanel {
+
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+.actionPanel > div:last-child {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px;
+}
+.progressTrack {
+  height: 4px;
+  background: #3c4c37;
+}
+.progressTrack span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(to right, #efb825, #f89136, #ed5148);
+}
+
+@container (max-width:740px) {
+  .controls {
+    height: 104px;
+  }
+  .chipBar {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .chips {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: safe center;
+    padding: 3px;
+  }
+  .chipBar .arrow {
+    display: none;
+  }
+  .controls button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .controls .chip {
+    width: 34px;
+    height: 34px;
+    font-size: 9px;
+  }
+  .badge {
+    padding: 2px 3px;
+  }
+  .avatar {
+    width: 17px;
+    height: 17px;
+  }
+}
+@container (max-height:460px) {
+  .seat {
+    gap: 1px;
+  }
+  .badge {
+    padding: 2px 4px;
+    min-height: 20px;
+    gap: 1px;
+  }
+  .avatar {
+    width: 17px;
+    height: 17px;
+  }
+  .countdown {
+    width: 23px;
+    height: 23px;
+    font-size: 14px;
+  }
+  .controls {
+    padding: 2px 5px;
+  }
+  .controls button {
+    padding: 7px;
+  }
+  .controls .chip {
+    width: 34px;
+    height: 34px;
+    font-size: 9px;
+    padding: 0;
+  }
+}
+@container (max-height:460px) and (min-width:560px) {
+  .controls {
+    height: 54px;
+  }
+  .chipBar {
+    flex-wrap: nowrap;
+    width: auto;
+  }
+  .chips {
+    order: 0;
+    flex-basis: auto;
+  }
+  .bettingControls {
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+  }
+  .betSummary {
+    max-width: 92px;
+    flex: none;
+  }
+}
+@container (max-height:460px) {
+  .table:not([data-phase="waiting"], [data-phase="betting"]) .feltRules {
+    top: 22%;
+    width: min(82cqw, 120cqh);
+  }
+}
+@container (max-height:400px) {
+  .handValue {
+    padding: 1px;
+    font-size: 10px;
+  }
+  .dealerName {
+    font-size: 10px;
+  }
+}
+@container (max-height:370px) {
+  .table > .status { top: 40%; font-size: 11px; padding: 1px 6px; }
+  .seat {
+    --footer: 40px;
+    bottom: calc(var(--footer) + var(--seat-y) * .32);
+  }
+  .seat .badge { top: calc(100% + 6px); width: 100%; }
+  .seat .session { flex-basis: auto; max-width: 46%; }
+  .betRing { height: clamp(29px, 11cqh, 40px); }
+  .table[data-phase="waiting"] .seat { --footer: 61px; }
+  .dealerTotal {
+    left: 102%;
+  }
+  .dealerCards {
+    padding: 0;
+  }
+  .dealer:has(.dealerCards > *) .dealerName {
+    position: absolute;
+    right: 105%;
+    top: 5px;
+  }
+}
+@container (max-width:559px) {
+  .dealerCards:has(> :nth-child(5)) {
+    margin-top: 14px;
+  }
+  .controls:has(.actionPanel) {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .controls .status {
+    max-width: 94%;
+  }
+}
+@container (min-width:560px) and (max-width:615px) and (max-height:460px) {
+  .chipBar .arrow {
+    display: block;
+  }
+  .chips {
+    scrollbar-width: none;
+  }
+}
+
+.banner {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  font-weight: bold;
+}
+.banner strong { color: #ffdf90; font-size: 1.25em; }
+.controls:has(.actionPanel) { position: relative; }
+.controls:has(.actionPanel) .status { position: absolute; right: 73%; }
+.controls .actionPanel button {
+  padding: 2px;
+  min-width: clamp(55px, 7vw, 100px);
+  background: #213f36;
+  border-color: #547566;
+  font-size: clamp(11px, 1.2vw, 16px);
+}
+.actionPanel button span {
+  display: grid;
+  place-items: center;
+  margin: 2px auto 5px;
+  font: bold clamp(19px, 4cqh, 35px)/1 Arial, sans-serif;
+  width: 1em;
+  height: 1em;
+}
+.actionPanel [data-action="hit"] span::before { content: "+"; color: #62eb97; font-size: 1.36em; line-height: .7; }
+.actionPanel [data-action="split"] span::before { content: "↖↗"; color: #93ceff; font-size: .72em; letter-spacing: -.16em; padding-right: .16em; }
+.actionPanel [data-action="double"] span { transform: rotate(45deg) scale(.86); background: #ffce58; border-radius: 12%; }
+.actionPanel [data-action="double"] span::before { content: "×2"; transform: rotate(-45deg); color: #332812; font-size: .65em; }
+@container (max-width:559px) {
+  .controls:has(.actionPanel) .status { position: static; }
+}
+
+@container (max-height:280px) {
+  .seat { bottom: calc(var(--footer) + var(--seat-y) * .07); }
+  .dealer .dealerCards > div, .dealer .dealerCards > span > div { width: 27px; --pip-size: 9px; }
+  .cardFan:has(> :nth-child(5)) {
+    --width: 24px;
+    --pip-size: 9px;
+    --rise: 11px;
+    margin-bottom: 1px;
+  }
+  .hands { bottom: calc(100% + 2px); }
+  .handValue { line-height: 1.4; }
+}
+
+.cardFan > span:not(:last-child) {
+  --stack-center-display: none;
+  --stack-index-direction: column;
+  --stack-index-left: 1px;
+}
+/* Keep every upper-left index visible even with three or more cards.
+   Scale only the exposed corner, not the full card. */
+.cardFan > span:not(:last-child) {
+  --stack-index-size: clamp(4px, calc((var(--run) - 3px) / 1.18), var(--pip-size));
+}
+@container (max-width:65px) {
+  .cardFan:has(> :nth-child(2):last-child) {
+    --width: min(98cqw - 12.5px, max(24px, 11.2cqh));
+    --pip-size: 9px;
+  }
+}
+
+@container (min-width:960px) {
+  .wagerChip { border-width: 2px; }
+}
+@container (max-height:370px) {
+  .table > .status { top: 52%; }
+  .table:is([data-phase="waiting"], [data-phase="betting"]) .feltRules {
+    width: min(75cqw, 114cqh);
+  }
+}
+
+
+/* Table equipment is kept in screen space above the felt. In compact views it
+   stays between the outer-seat card stacks and the central dealer's cards. */
+.shoe, .discardRack {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+  top: max(42px, 8.5%);
+  width: clamp(38px, min(11cqw, 17cqh), 135px);
+  height: auto;
+  filter: drop-shadow(1px 3px 3px #001a14aa);
+}
+.shoe {
+  right: 22%;
+  transform: translateX(50%);
+}
+.discardRack {
+  left: 22%;
+  width: clamp(35px, min(9.5cqw, 15cqh), 120px);
+  transform: translateX(-50%);
+}
+.dealer {
+  z-index: 1;
+}
+.dealerCards > span {
+  flex-shrink: 0;
+}
+/* Keep a long dealer hand inside the space reserved between equipment. */
+.dealer:has(.dealerCards > :nth-child(5)) .dealerCards {
+  max-width: 43cqw;
+}
+.dealerCards:has(> :nth-child(5)) > span {
+  --dealer-width: clamp(36px, 10cqh, 70px);
+  min-width: 0;
+  width: min(var(--dealer-width), calc((43cqw - (var(--dealer-count) - 1) * 3px - 4px) / var(--dealer-count)));
+  flex: 0 0 auto;
+}
+.dealer .dealerCards:has(> :nth-child(5)) > span > div {
+  width: 100%;
+}
+@container (max-height:280px) {
+  .dealerCards:has(> :nth-child(5)) > span { --dealer-width: 27px; }
+}
+
+.flightLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.flyingCard {
+  position: absolute;
+  transform-origin: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.flippingCard {
+  transform-style: preserve-3d;
+}
+.flippingCard > * {
+  position: absolute !important;
+  inset: 0;
+  box-sizing: border-box;
+  backface-visibility: hidden;
+}
+.flipBack {
+  border-radius: 10% / 7%;
+  background: #6e1424;
+  border: 1px solid #f3e1c3aa;
+  transform: rotateY(180deg);
+  box-shadow: inset 0 0 0 3px #6e1424, inset 0 0 0 4px #e9decb;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flightLayer { display: none; }
+}
+
+.hand .outcome {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 1px auto 0;
+  padding: 1px 4px;
+  border-radius: 5px;
+  color: #e5dfbd;
+  background: #122e27;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.outcome[data-outcome="blackjack"], .outcome[data-outcome="win"] {
+  background: #12452e;
+  color: #baffca;
+  box-shadow: 0 0 0 1px #57be81aa;
+}
+.outcome[data-outcome="loss"], .outcome[data-outcome="bust"] {
+  background: #632c2e;
+  color: #ffd5ce;
+  box-shadow: 0 0 0 1px #d78379aa;
+}
+.outcome[data-outcome="push"] {
+  color: #fff1c9;
+  background: #51492c;
+  box-shadow: 0 0 0 1px #b9a467aa;
+}
+
+.controls .banner {
+  gap: 2px;
+  flex-direction: column;
+}
+.banner .netResult {
+  color: #f4e8c4;
+  font-size: clamp(16px, 2.2cqh, 25px);
+  font-variant-numeric: tabular-nums;
+}
+.banner[data-win="true"] .netResult {
+  color: #9cf4b4;
+  font-size: clamp(19px, 3.2cqh, 34px);
+  text-shadow: 0 0 12px #7cfab34d;
+}
+.controls .rebet {
+  color: #ffe2a1;
+  border-color: #ac9561;
+  background: #5b481e;
+}
+@container (max-height:370px) {
+  .shoe, .discardRack { top: 35px; }
+  .shoe { width: clamp(32px, 14cqh, 55px); }
+  .discardRack { width: clamp(29px, 12cqh, 48px); }
+  .hand .outcome { padding: 0 2px; }
+}
+@container (max-width:559px) {
+  .shoe, .discardRack { top: max(45px, 9%); }
+  .shoe { right: 23%; width: min(10cqw, 52px); }
+  .discardRack { left: 23%; width: min(9cqw, 46px); }
+}
+@container (max-height:460px) and (min-width:560px) {
+  .chipBar:has(.rebet) { gap: 4px; }
+  .chipBar:has(.rebet) button:not(.chip) { padding-inline: 5px; }
+  .chipBar:has(.rebet) .chips { min-width: 52px; gap: 4px; }
+  .chipBar:has(.rebet) .arrow { display: block; }
+}
+
+/* The room header extends farther in low, narrow Activity views. */
+@container (max-width:720px) and (max-height:370px) {
+  .shoe { right: 28%; }
+}
+
+@container (min-width:560px) and (max-width:620px) and (max-height:370px) {
+  .shoe { right: 31%; }
+}
+
+/* Compact, readable public actions next to the hand total. */
+.handValue { position: relative; white-space: nowrap; }
+.standIndicator { display: inline-flex; align-items: center; gap: 3px; color: #ffaaa6; font-size: .78em; margin-left: 3px; vertical-align: middle; }
+.standIndicator .stood { margin: 0; flex: none; }
+.actionIndicator { position: absolute; left: calc(100% + 3px); bottom: 0; z-index: 3; padding: 1px 5px; background: #123d29; color: #96ffc2; border: 1px solid #62eb97; border-radius: 5px; font-size: .9em; pointer-events: none; animation: blackjackActionFlash 1.6s ease-out forwards; }
+.actionIndicator[data-indicator="double"] { color: #ffda81; border-color: #ffce58; }
+.actionIndicator[data-indicator="split"] { color: #bde0ff; border-color: #93ceff; }
+@keyframes blackjackActionFlash { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+.controls .actionPanel[data-preselect="true"] button[aria-pressed="true"] { background: #36583b; border-color: #ffe19b; box-shadow: inset 0 0 0 1px #ffe19b; }
+.table > .status[data-betting="true"] { flex-direction: column; gap: 3px; padding: 5px 14px; border-radius: 12px; }
+.table > .status[data-betting="true"] small { font-size: .7em; }
+@container (max-height:460px) {
+  .table > .status[data-betting="true"] { gap: 1px; padding: 2px 7px; }
+  .table > .status[data-betting="true"] .countdown { width: 19px; height: 19px; font-size: 12px; }
+}
+@container (max-width:65px) {
+  .standIndicator { font-size: 0; gap: 0; }
+  .standIndicator .stood { font-size: 10px; }
+}
+
+.controls:has(.actionPanel[data-preselect="true"]) .status {
+  width: 26%; flex-wrap: wrap; gap: 2px 5px; white-space: normal;
+  font-size: clamp(10px, 1.15vw, 15px);
+}
+.controls:has(.actionPanel[data-preselect="true"]) .status small { flex-basis: 100%; white-space: nowrap; font-size: .76em; }
+.controls:has(.actionPanel[data-preselect="true"]) .status .countdown { width: 21px; height: 21px; font-size: 12px; }
+@container (max-width:559px) {
+  .controls:has(.actionPanel[data-preselect="true"]) .status { width: auto; max-width: 31%; flex: 1; min-width: 0; }
+}
+@container (max-width:559px) and (max-height:370px) {
+  .controls:has(.actionPanel[data-preselect="true"]) { flex-direction: row; }
+}
+
+/* At the extreme compact split-hand width, the complete bottom-right index
+   remains visible rather than squeezing a second corner into a 3px strip. */
+@container (max-width:120px) {
+  .cardFan:has(> :nth-child(6)) > span:not(:last-child) { --stack-index-display: none; }
+}
+@container (max-width:96px) {
+  .cardFan:has(> :nth-child(5)) > span:not(:last-child) { --stack-index-display: none; }
+}
+@container (max-width:80px) {
+  .cardFan:has(> :nth-child(4)) > span:not(:last-child) { --stack-index-display: none; }
+}
+@container (max-width:65px) {
+  .cardFan:has(> :nth-child(3)) > span:not(:last-child) { --stack-index-display: none; }
+}
+
+.cutNotice {
+  position: absolute; z-index: 1; top: calc(max(42px, 8.5%) + clamp(25px, 8cqh, 62px)); right: 22%;
+  transform: translateX(50%); color: #ffe79a; background: #1d3028;
+  border: 1px solid #b99a45; border-radius: 6px; padding: 2px 5px;
+  font: bold clamp(7px, 1vw, 12px)/1.1 Arial, sans-serif;
+  pointer-events: none; white-space: nowrap;
+}
+@container (max-width:600px) { .cutNotice { font-size: 8px; } }
+@container (max-height:370px) { .cutNotice { top: 57px; font-size: 7px; } }
+
+/* Seat-local controls stay inside the seat's lane: leave above, wagers below. */
+.table[data-phase="betting"] .seat { --footer: clamp(82px, 15cqh, 111px); }
+.seat:has(.seatTools) .badge { top: calc(100% + 4px); }
+.seatTools { display:flex; justify-content:center; gap:2px; width:100%; max-width:148px; height:26px; flex-shrink:0; }
+.seatTools button, .leaveSeat {
+  border:1px solid #9b936f; border-radius:5px; background:#263c32; color:#f7e0ad;
+  padding:0 2px; cursor:pointer; font:700 11px/1.05 Arial,sans-serif; min-width:0;
+}
+.seatTools button { display:grid; justify-items:center; align-content:center; flex:1; }
+.seatTools button span { font-size:14px; }
+.seatTools button small { font-size:8px; line-height:1; }
+.seatTools button:disabled, .leaveSeat:disabled { opacity:.4; cursor:default; }
+.seatTools button[data-bet-action="rebet"]:not(:disabled) { background:#67511f; border-color:#f7ce79; }
+.leaveSeat { position:absolute; bottom:calc(100% + 3px); left:50%; transform:translateX(-50%); width:25px; height:21px; font-size:18px; color:#ffc3b9; }
+.seat:has(.seatTools) .leaveSeat { bottom:auto; top:-24px; }
+.handSelect { position:absolute; inset:0; z-index:2; background:transparent; border:1px solid transparent; cursor:pointer; border-radius:5px; padding:0; }
+.handSelect:hover, .hand[data-focused="true"] .handSelect { border-color:#ffde91; box-shadow:0 0 5px #ffcf6566; }
+.queuedIndicator { position:absolute; z-index:2; color:#ffebaf; background:#5b481e; border:1px solid #e2c478; border-radius:4px;
+  padding:1px 3px; font-size:9px; font-weight:bold; top:-12px; left:50%; transform:translateX(-50%); pointer-events:none; }
+.insurancePanel, .insuranceBadge { position:absolute; bottom:calc(100% + 3px); width:max-content; max-width:100%; left:50%; transform:translateX(-50%); z-index:3; }
+.insurancePanel { display:flex; gap:2px; justify-content:center; align-items:stretch; }
+.insurancePanel button { padding:2px; background:#193e32; color:#ffecbc; border:1px solid #9fbc9b; border-radius:6px; cursor:pointer; flex:1; min-width:0; display:grid; place-items:center; font-weight:bold; }
+.insurancePanel button[data-insurance-action="decline"] { color:#ffb5a7; border-color:#c47e72; }
+.insurancePanel button[data-insurance-action="evenMoney"] { color:#ffda85; border-color:#d7af62; }
+.insurancePanel button:disabled { opacity:.5; cursor:default; }
+.insurancePanel button span { font: bold clamp(12px,2cqh,22px)/1 Arial,sans-serif; }
+.insurancePanel button svg { display:block; width:1em; height:1.12em; }
+.insurancePanel button small { font:700 8px/1.1 Arial,sans-serif; text-align:center; }
+.insuranceBadge, .insuranceSummary { color:#c5f0cf; background:#214a37; border:1px solid #6dae88; border-radius:4px; padding:2px 4px; font:700 clamp(8px,1.1vw,12px)/1.1 Arial,sans-serif; white-space:nowrap; }
+.insuranceSummary { position:absolute; bottom:calc(100% + 3px); left:50%; transform:translateX(-50%); pointer-events:none; z-index:2; max-width:100%; }
+.table[data-phase="insurance"] > .status { top:45%; }
+@container (max-width:740px) {
+  .seatTools button small { display:none; }
+  .seatTools { height:20px; gap:1px; }
+  .seatTools button span { font-size:12px; }
+  .leaveSeat { width:21px; height:18px; font-size:15px; }
+  .seat:has(.seatTools) .leaveSeat { top:-20px; }
+  .insurancePanel button small { display:none; }
+  .insurancePanel button { min-width:18px; height:22px; }
+  .insuranceBadge { max-width:100%; white-space:normal; }
+}
+@container (max-height:370px) {
+  .table[data-phase="betting"] .seat { --footer:40px; }
+  .seatTools { height:18px; }
+  .table[data-phase="insurance"] > .status { top: 49%; }
+}
+
+.insuranceControl {display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:5px 12px; text-align:center;} .insuranceControl .status {max-width:none;}.insuranceControl small {font-size:11px;}
+.insurancePanel button span {font-size:clamp(15px,2.7cqh,22px);}
+@container (max-width:740px){.insurancePanel button{min-width:22px;height:25px;} .insurancePanel button span{font-size:15px;}}
+
+/* Four independent wagering hitboxes, in the reference's central-plus-ring
+   layout. No transformed click hit regions; each position is a real control. */
+.sideBetZone {
+  position:relative; isolation:isolate; flex-shrink:0; pointer-events:auto;
+  width:min(100%,clamp(64px,11.5cqw,146px)); height:clamp(52px,15cqh,108px);
+  border:1px solid #d5c28b; border-radius:12%; background:#153d31b5;
+  box-shadow:inset 0 0 0 2px #eac77b18; box-sizing:border-box;
+}
+.zoneArea {
+  position:absolute; display:flex; flex-direction:column; justify-content:center; align-items:center;
+  min-width:0; padding:0; margin:0; box-sizing:border-box;
+  color:#e8d6a5; background:transparent; border:0; font:700 clamp(7px,1cqw,12px)/1.05 Arial,sans-serif;
+  pointer-events:auto; overflow:visible;
+}
+.zoneArea[data-bet-area="main"] {left:34%;top:35%;width:32%;height:47%;border-radius:50%;z-index:2;}
+.zoneArea[data-bet-area="twentyOnePlusThree"] {left:21%;top:5%;width:58%;height:28%;}
+.zoneArea[data-bet-area="playerPair"] {left:4%;top:36%;width:29%;height:57%;}
+.zoneArea[data-bet-area="buster"] {right:4%;top:36%;width:29%;height:57%;}
+button.zoneArea:enabled {cursor:pointer;}
+button.zoneArea:enabled:hover {color:#fff4cc;}
+.zoneGeometry {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+.zoneGeometry [data-sector] {stroke:#c4b17e;stroke-width:1;vector-effect:non-scaling-stroke;fill:#244b38;fill-opacity:.74;}
+.zoneGeometry [data-sector="main"] {fill:#4e5026;fill-opacity:.8;}
+.sideBetZone:has(button[data-bet-area="main"]:enabled:hover) [data-sector="main"],
+.sideBetZone:has(button[data-bet-area="twentyOnePlusThree"]:enabled:hover) [data-sector="twentyOnePlusThree"],
+.sideBetZone:has(button[data-bet-area="playerPair"]:enabled:hover) [data-sector="playerPair"],
+.sideBetZone:has(button[data-bet-area="buster"]:enabled:hover) [data-sector="buster"] {fill:#4b8954;stroke:#ffe2a0;}
+button.zoneArea:disabled {opacity:.64;cursor:default;}
+.zoneLabel {white-space:nowrap;overflow:hidden;max-width:100%;text-overflow:clip;}
+.zoneArea:has(.wagerChip) .zoneLabel {position:absolute;top:0;left:50%;transform:translate(-50%,-80%);font-size:.85em;z-index:2;background:#143b2e;border-radius:3px;padding:1px 2px;}
+.zoneArea .wagerChip {width:min(90%,clamp(17px,5.7cqh,37px));height:auto;flex:none;font-size:clamp(6px,.85cqw,11px);}
+.zoneArea[data-bet-area="main"] .wagerChip {width:min(94%,clamp(20px,7.5cqh,47px));font-size:clamp(8px,1.05cqw,14px);}
+.sideOutcome {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-width:0;color:#e9b2a8;font-size:clamp(6px,.85cqw,11px);line-height:1.06;text-shadow:0 1px 2px #000;}
+.sideOutcome[data-win="true"] {color:#a9ffbe;}
+.sideOutcome > span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sideOutcome b {font-size:1.12em;white-space:nowrap;}
+.zoneArea:has(.sideOutcome) .zoneLabel {font-size:.8em;}
+.zoneArea[data-bet-area="twentyOnePlusThree"]:has(.sideOutcome) .zoneLabel {display:none;}
+@container(max-height:460px) { .sideBetZone {height:clamp(39px,12.5cqh,58px);} .zoneArea {font-size:clamp(6px,.95cqw,10px);} .zoneArea .wagerChip {width:min(86%,22px);} .zoneArea[data-bet-area="main"] .wagerChip{width:min(90%,27px);} }
+@container(max-width:560px) { .sideBetZone {width:100%;height:clamp(40px,12cqh,68px);} .zoneArea {font-size:6px;} .sideOutcome span {display:none;} }
+
+
+/* Main label stays below the centre chip, leaving the 21+3 sector clear. */
+.zoneArea[data-bet-area="main"]:has(.wagerChip) .zoneLabel {top:auto;bottom:0;transform:translate(-50%,85%);}
+.betRing.vacantSideRing {width:min(100%,clamp(64px,11.5cqw,146px));height:clamp(52px,15cqh,108px);}
+@container(max-height:460px) { .betRing.vacantSideRing {height:clamp(39px,12.5cqh,58px);} }
+@container(max-width:560px) { .betRing.vacantSideRing {width:100%;height:clamp(40px,12cqh,68px);} }
+
+
+/* Ownership pulse at every viewport size; decoration does not affect hitboxes. */
+.seat > :is(.sideBetZone,.betRing) {position:relative;}
+.seat[data-self="true"] > :is(.sideBetZone,.betRing)::after {
+  position:absolute;content:"";inset:-1px;border:2px solid #fae199;border-radius:12%;
+  pointer-events:none;z-index:5;box-shadow:0 0 7px #f6d78a88;opacity:.92;
+}
+
+/* Compact Activity: omit the large names/scores from the felt. */
+.compactReady { display:none; }
+@container (max-width:740px) or (max-height:370px) {
+  .seat .badge {display:none;}
+  .table .seat,
+  .table[data-phase="waiting"] .seat,
+  .table[data-phase="betting"] .seat {--footer:clamp(24px,6cqh,42px);}
+  .compactReady {
+    display:grid;place-items:center;position:absolute;z-index:4;
+    right:5%;bottom:calc(100% + 3px);width:15px;height:15px;border-radius:50%;
+    color:#e6d7ad;background:#163b30;border:1px solid #c9b47c;
+    font-size:10px;line-height:1;pointer-events:none;
+  }
+  .seat[data-ready="true"] .compactReady {color:#b6ffc3;border-color:#83e2a0;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .seat[data-self="true"] > :is(.sideBetZone,.betRing)::after {
+    animation:seatHeartbeat 1.8s ease-in-out infinite;
+  }
+}
+@keyframes seatHeartbeat {
+  0%,100% {transform:scale(.98);opacity:.7;}
+  45% {transform:scale(1.055);opacity:1;}
+}
+
+
+/* The ring is the seat's only in-flow element. Tool visibility, readiness,
+   and player metadata cannot change its position or dimensions. The same
+   reserved footer lane is used by waiting, betting and play. */
+.seat,
+.table[data-phase="waiting"] .seat,
+.table[data-phase="betting"] .seat {
+  --footer:clamp(78px,13cqh,100px);
+  --tools-height:26px;
+}
+.seatTools {
+  position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);
+  height:var(--tools-height);
+}
+.seat:has(.seatTools) .leaveSeat {top:auto;bottom:calc(100% + 3px);}
+.table[data-phase="betting"] .seat .badge {top:calc(100% + var(--tools-height) + 7px);}
+@container (max-width:740px) or (max-height:370px) {
+  .seat,
+  .table[data-phase="waiting"] .seat,
+  .table[data-phase="betting"] .seat {--footer:clamp(24px,6cqh,42px);--tools-height:20px;}
+}
+@container (max-height:370px) { .seat,.table[data-phase="waiting"] .seat,.table[data-phase="betting"] .seat {--tools-height:18px;} }
+
+/* Reserve one responsive footer slot for every phase and seat role. Only
+   the contents of this slot change, never the height of the visible felt. */
+.shell > .controls {
+  height:clamp(78px,13cqh,98px);
+  min-height:0;
+  flex:none;
+}
+@container (max-width:740px) {
+  .shell > .controls {height:104px;}
+}
+@container (min-width:560px) and (max-height:460px) {
+  .shell > .controls {height:62px;}
+}
+@container (max-width:559px) and (max-height:370px) {
+  .shell > .controls {height:88px;}
+  .shell > .controls .chipBar {gap:2px;}
+  .shell > .controls .chips {padding-block:2px;}
+  .shell > .controls .bettingControls {gap:1px;}
+}

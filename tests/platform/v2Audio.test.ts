@@ -135,6 +135,16 @@ test("winning play sounds once, settlement stays silent and the next round deals
 
 
 test("random sample choice is uniform over available alternatives, avoids immediate repetition and tolerates one loaded sample", () => {
+  const variants=audioVariants["blackjack-deal"];
+  expect(variants).toHaveLength(8);
+  expect(chooseAudioVariant(variants,undefined,()=>0)).toBe(variants[0]);
+  expect(chooseAudioVariant(variants,variants[0],()=>0)).toBe(variants[1]);
+  expect(chooseAudioVariant(variants,variants[0],()=>.999)).toBe(variants[7]);
+  expect(chooseAudioVariant([variants[0]],variants[0],()=>.5)).toBe(variants[0]);
+  expect(chooseAudioVariant([],undefined,()=>.5)).toBeUndefined();
+});
+
+test("shared dice sample choice avoids immediate repetition and handles unloaded variants", () => {
   const variants=audioVariants["dice-throw"];
   expect(variants).toHaveLength(3);
   expect(chooseAudioVariant(variants,undefined,()=>0)).toBe(variants[0]);
@@ -155,5 +165,9 @@ test("game audio banks load only when requested, and repeated prepare calls neve
   expect(fetch).toHaveBeenCalledTimes(12);
   player.cue("dice-throw");
   expect(start).toHaveBeenCalledOnce();
+  player.prepare("blackjack");
+  player.prepare("blackjack");
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(fetch).toHaveBeenCalledTimes(45);
   player.dispose();
 });

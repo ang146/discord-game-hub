@@ -1,10 +1,9 @@
-import type { BigTwoSnapshot } from "../../../shared/games/big-two/v2BigTwo";
-import type { MahjongSnapshot } from "../../../shared/games/mahjong/v2Mahjong";
+import type { V2GameView } from "../../../shared/platform/v2GameView";
 import { en } from "../shared/i18n/messages";
 import type { V2LobbySnapshot, V2RoomSnapshot, V2TransportErrorCode } from "./types";
 import type { V2ConnectionState } from "./v2SocketClient";
 
-export type V2GameView = BigTwoSnapshot | MahjongSnapshot;
+export type { V2GameView };
 
 export type V2PlatformDataState = Readonly<{
   lobby: V2LobbySnapshot | null;
@@ -116,7 +115,7 @@ export function reduceV2PlatformDataState(
   switch (action.type) {
     case "connection-lost": {
       const room = state.room;
-      if (!room?.game?.sharedHands) return state;
+      if (!room?.game || !("sharedHands" in room.game) || !room.game.sharedHands) return state;
       const game = "handNumber" in room.game
         ? { ...room.game, sharedHands: [] }
         : { ...room.game, sharedHands: undefined };

@@ -87,11 +87,14 @@ export class PlatformApplication<View = unknown> {
   }
 
   dispose(): void {
+    // Detached empty Rooms may still be retrying an accepted settlement.
+    const rooms = new Set(this.timers.keys());
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
     for (const lobby of this.lobbiesByGuildId.values()) {
-      for (const room of lobby.listRooms()) room.activeGame?.dispose();
+      for (const room of lobby.listRooms()) rooms.add(room);
     }
+    for (const room of rooms) room.activeGame?.dispose();
     this.lobbiesByGuildId.clear();
     this.sharingUsers.clear();
     this.listeners.clear();
@@ -212,14 +215,14 @@ export class PlatformApplication<View = unknown> {
   private changed(guildId: string, room: Room<View>, viewerId?: string): RoomSnapshot<View> {
     clearTimeout(this.timers.get(room));
     this.timers.delete(room);
-    if (room.activeGame && (room.isEmpty || room.activeGame.shouldEnd)) {
+    if (room.activeGame && ((room.isEmpty && !room.activeGame.retainWhileEmpty) || room.activeGame.shouldEnd)) {
       room.activeGame.dispose();
       room.endGame();
     }
     const registration = this.resolveGame(room.selectedGame.gameId);
     room.updateCountdown(Date.now(), !!registration.create);
     const deadline = room.activeGame ? room.activeGame.deadline : room.startsAt;
-    if (deadline !== null && !room.isEmpty) {
+    if (deadline !== null && (!room.isEmpty || room.activeGame?.retainWhileEmpty)) {
       const timer = setTimeout(() => {
         if (this.timers.get(room) !== timer) return;
         if (room.activeGame) {
@@ -341,10 +344,11 @@ export class PlatformApplication<View = unknown> {
     const room = this.requireRoom(command.guildId, command.roomId);
     const member = this.requireMember(room, command.userId);
     const { seatNumber } = command;
-    if (room.activeGame && (seatNumber !== undefined || !room.activeGame.intermission)) {
+    if (room.activeGame && !room.activeSeatChangesAllowed && (seatNumber !== undefined || !room.activeGame.intermission)) {
       throw new PlatformApplicationError("INVALID_OPERATION", "Seats are locked during play");
     }
-    if (member.role === "SEATED_PLAYER" && (seatNumber === undefined || room.status !== "WAITING")) {
+    if (member.role === "SEATED_PLAYER" && (seatNumber === undefined ||
+        (room.status !== "WAITING" && !room.activeSeatChangesAllowed))) {
       throw new PlatformApplicationError("INVALID_OPERATION", "User is already seated");
     }
     if (!room.seats.some(seat =>
@@ -353,7 +357,7 @@ export class PlatformApplication<View = unknown> {
       throw new PlatformApplicationError("SEAT_UNAVAILABLE", "Requested seat is unavailable");
     }
 
-    if (member.role === "SEATED_PLAYER" && seatNumber !== undefined) {
+    if (member.role === "SEATED_PLAYER" && seatNumber !== undefined && !room.selectedGame.allowMultipleSeats) {
       room.moveToAvailableSeat(command.userId, seatNumber);
     } else {
       room.takeAvailableSeat(command.userId, seatNumber);
@@ -361,10 +365,24 @@ export class PlatformApplication<View = unknown> {
     return this.changed(command.guildId, room, command.userId);
   }
 
+  leaveSeat(command: RoomMemberCommand & Readonly<{ seatNumber: number }>): RoomSnapshot<View> {
+    const room = this.requireRoom(command.guildId, command.roomId);
+    this.requireMember(room, command.userId);
+    if (!room.selectedGame.allowMultipleSeats ||
+        (room.status !== "WAITING" && !room.activeSeatChangesAllowed)) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Individual seat release is unavailable");
+    }
+    if (!room.seats.some(seat => seat.seatNumber === command.seatNumber && seat.memberId === command.userId)) {
+      throw new PlatformApplicationError("INVALID_OPERATION", "Requested seat is not owned by user");
+    }
+    room.leaveSeat(command.userId, command.seatNumber);
+    return this.changed(command.guildId, room, command.userId);
+  }
+
   becomeSpectator(command: RoomMemberCommand): RoomSnapshot<View> {
     const room = this.requireRoom(command.guildId, command.roomId);
     const member = this.requireMember(room, command.userId);
-    if (room.activeGame && !room.activeGame.intermission) {
+    if (room.activeGame && !room.activeSeatChangesAllowed && !room.activeGame.intermission) {
       throw new PlatformApplicationError("INVALID_OPERATION", "Seats are locked during play");
     }
     if (member.role === "SPECTATOR") {

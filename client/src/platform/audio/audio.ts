@@ -3,12 +3,19 @@ import { createContext, useContext, useEffect, useState } from "react";
 const sharedClips = ["deal", "select", "play", "turn", "win", "egg"] as const;
 const numbered = (name: string, count: number) => Array.from({length:count}, (_, i) => name + "-" + (i + 1));
 export const audioVariants = {
+  "blackjack-deal": numbered("blackjack-deal", 8),
+  "blackjack-collect": numbered("blackjack-collect", 4),
+  "blackjack-shuffle": numbered("blackjack-shuffle", 3),
+  "blackjack-chip": numbered("blackjack-chip", 7),
+  "blackjack-chip-clear": numbered("blackjack-chip-clear", 6),
+  "blackjack-flip": numbered("blackjack-flip", 4),
   "dice-shake": numbered("dice-shake", 3),
   "dice-throw": numbered("dice-throw", 3),
 } as const;
-export type Cue = typeof sharedClips[number] | keyof typeof audioVariants | "pass";
-type AudioBank = "dice";
+export type Cue = typeof sharedClips[number] | keyof typeof audioVariants | "blackjack-tick" | "pass";
+type AudioBank = "blackjack" | "dice";
 const banks: Record<AudioBank, string[]> = {
+  blackjack: [...Object.entries(audioVariants).filter(([name]) => name.startsWith("blackjack-")).flatMap(([, clips]) => clips), "blackjack-tick"],
   dice: [...audioVariants["dice-shake"], ...audioVariants["dice-throw"]],
 };
 function clipsFor(name: Cue): readonly string[] {
@@ -128,7 +135,7 @@ export function createPlatformAudio(initial: AudioSettings, random = Math.random
     const source = context.createBufferSource();
     source.buffer = buffer;
     const level = context.createGain();
-    level.gain.value = name === "pass" ? 0.45 : name === "turn" ? 0.38 : 1;
+    level.gain.value = name === "pass" ? 0.45 : name === "turn" ? 0.38 : name === "blackjack-tick" ? 0.65 : 1;
     if (name === "pass") source.playbackRate.value = 0.85;
     source.connect(level).connect(effectsGain);
     playing.add(source);
@@ -139,6 +146,7 @@ export function createPlatformAudio(initial: AudioSettings, random = Math.random
   /** A deliberate preview can wait for the first gesture/decode; game cues
    * never queue or replay when a client has not unlocked audio. */
   async function preview(name: Cue) {
+    if (name.startsWith("blackjack-")) prepare("blackjack");
     if (name.startsWith("dice-")) prepare("dice");
     unlock();
     const ctx = context;

@@ -1,3 +1,4 @@
+import { blackjackCanAdd, blackjackCanDouble, type BlackjackCommand, type BlackjackDeckCount, type BlackjackSeat } from "../../../shared/games/blackjack/types";
 import type { BigTwoAction } from "../../../shared/games/big-two/v2BigTwo";
 import type { BotLevel } from "../../../shared/platform/types";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -34,13 +35,17 @@ export type V2PlatformState = Readonly<{
   isBusy: boolean;
   errorMessage: string | null;
   refreshLobby: () => Promise<void>;
+  blackjack: (command: BlackjackCommand) => Promise<void>;
+  addingChips: boolean;
   play: (action: BigTwoAction) => Promise<void>;
   setBotLevel: (level: BotLevel) => Promise<void>;
+  setBlackjackDeckCount: (deckCount: BlackjackDeckCount, sideBets?: boolean) => Promise<void>;
   retry: () => void;
   createRoom: (request: V2CreateRoomRequest) => Promise<void>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;
   leaveRoom: () => Promise<void>;
   takeSeat: (seatNumber?: number) => Promise<void>;
+  leaveSeat: (seatNumber: number) => Promise<void>;
   becomeSpectator: () => Promise<void>;
   setReady: (ready: boolean) => Promise<void>;
   setSpectatorSharing: (enabled: boolean) => Promise<void>;
@@ -66,6 +71,8 @@ export function useV2Platform(
   const [connectionState, setConnectionState] = useState(
     () => activeClient.getConnectionState(),
   );
+  const chipQueue = useRef<(Extract<BlackjackCommand, {kind: "bet"}> & {seat: BlackjackSeat})[]>([]);
+  const [addingChips, setAddingChips] = useState(false);
   const [pending, setPending] = useState(0);
   const [accountScore,setAccountScore] = useState<AccountScore | null>(null);
   const [games,setGames] = useState<readonly V2GameDefinitionSnapshot[]>([]);
@@ -170,6 +177,10 @@ export function useV2Platform(
     (seatNumber?: number) => updateRoom((roomId) => activeClient.takeSeat(roomId, seatNumber)),
     [activeClient, updateRoom],
   );
+  const leaveSeat = useCallback(
+    (seatNumber: number) => updateRoom((roomId) => activeClient.leaveSeat(roomId, seatNumber)),
+    [activeClient, updateRoom],
+  );
   const becomeSpectator = useCallback(
     () => updateRoom((roomId) => activeClient.becomeSpectator(roomId)),
     [activeClient, updateRoom],
@@ -188,6 +199,76 @@ export function useV2Platform(
       updateRoom((roomId) => activeClient.changeSelectedGame(roomId, gameId)),
     [activeClient, updateRoom],
   );
+
+  async function blackjack(command: BlackjackCommand) {
+    const room = currentRoomRef.current;
+    const game = room?.game;
+    if (!room || !game || !("roundId" in game)) return;
+    const owns = (view: typeof game, seat: BlackjackSeat) =>
+      (view.mySeats ?? (view.mySeat === null ? [] : [view.mySeat])).includes(seat);
+    const seat = command.seat;
+    if (seat === undefined || !owns(game, seat)) return;
+    const { roomId } = room;
+    const { runtimeId, roundId } = game;
+    const target = { roomId, runtimeId, roundId };
+    if (command.kind !== "bet") {
+      if (command.kind === "act" && (game.phase !== "playerTurns" ||
+        !game.activeTurn || game.activeTurn.seat !== seat || game.activeTurn.turnId !== command.turnId ||
+        !game.activeTurn.actions.includes(command.action))) return;
+      if (command.kind === "insurance" && (game.phase !== "insurance" ||
+        !game.insurance?.some(offer => offer.seat === command.seat && offer.choice === null))) return;
+      const epoch = connectionEpoch.current;
+      const started = revision.current;
+      const result = await perform(() => activeClient.blackjack({ ...target, ...command }));
+      if (result && epoch === connectionEpoch.current && started === revision.current &&
+          currentRoomRef.current?.roomId === roomId) {
+        revision.current++;
+        loadRoom(result);
+      }
+      return;
+    }
+
+    // All seat-local bet controls share one ordered transport queue. Revalidate
+    // ownership, round, legal phase and limits immediately before every send.
+    const queue = chipQueue.current;
+    queue.push({ ...command, seat });
+    if (queue.length > 1) return;
+    setAddingChips(true);
+    try {
+      await perform(async () => {
+        while (queue.length && queue === chipQueue.current) {
+          const current = currentRoomRef.current;
+          const live = current?.game;
+          if (current?.roomId !== roomId || !live || !("roundId" in live) ||
+              live.runtimeId !== runtimeId || live.roundId !== roundId ||
+              !live.canBet || live.phase !== "betting") break;
+          const next = queue[0];
+          if (!owns(live, next.seat)) { queue.shift(); continue; }
+          const bet = live.bets.find(wager => wager.seat === next.seat);
+          const wager = bet?.amount ?? 0;
+          const action = next.action;
+          const rebet = live.rebetAmounts?.[next.seat] ?? (next.seat === live.mySeat ? live.rebetAmount ?? 0 : 0);
+          if ((action.kind === "add" && !blackjackCanAdd(bet, action.area ?? "main", action.amount, live.sideBetsEnabled !== false)) ||
+              (action.kind === "double" && !blackjackCanDouble(bet)) ||
+              (action.kind === "undo" && !bet?.canUndo) ||
+              (action.kind === "clear" && !wager) ||
+              (action.kind === "rebet" && (wager > 0 || rebet <= 0))) {
+            queue.shift();
+            continue;
+          }
+          const started = revision.current;
+          const result = await activeClient.blackjack({ ...target, ...next });
+          if (started === revision.current) loadRoom(result);
+          queue.shift();
+        }
+      });
+    } finally {
+      if (chipQueue.current === queue) {
+        chipQueue.current = [];
+        setAddingChips(false);
+      }
+    }
+  }
 
   async function play(action: BigTwoAction) {
     const game = state.room?.game;
@@ -219,6 +300,8 @@ export function useV2Platform(
               synced.current = false;
               setAccountScore(null);
               dispatch({ type: "connection-lost" });
+              chipQueue.current = [];
+              setAddingChips(false);
               connectionEpoch.current++;
               setPending(0);
               revision.current++;
@@ -275,13 +358,16 @@ export function useV2Platform(
     isBusy: pending > 0,
     errorMessage: state.errorCode ? t.errors[state.errorCode] : null,
     refreshLobby,
+    blackjack, addingChips,
     play,
     setBotLevel: botLevel => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { botLevel })),
+    setBlackjackDeckCount: (deckCount,sideBets) => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { deckCount, sideBets: sideBets ?? state.room?.preGameConfiguration.sideBets !== false })),
     retry,
     createRoom,
     joinRoom,
     leaveRoom,
     takeSeat,
+    leaveSeat,
     becomeSpectator,
     setReady,
     setSpectatorSharing: enabled => updateRoom(roomId => activeClient.setSpectatorSharing(roomId, enabled)),
