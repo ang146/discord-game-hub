@@ -6,6 +6,8 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* ── Root ── */
@@ -59,3 +61,9 @@ body {
 
 /* ── Selection ── */
 ::selection { background: rgba(212, 175, 110, 0.25); color: #f5e6c8; }
+
+/* Game controls are not selectable; editable fields and explicit opt-ins are. */
+:where(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"], input[type="number"], textarea, [contenteditable="true"], [contenteditable="true"] *, [data-selectable="true"], [data-selectable="true"] *) {
+  -webkit-user-select: text;
+  user-select: text;
+}
