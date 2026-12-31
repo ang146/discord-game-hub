@@ -204,12 +204,24 @@ async function verify() {
     document.body.dataset.check="passed";
     return;
   }
-  if (location.hash === "#settings-sections") {
+  if (location.hash === "#settings-sections" || location.hash === "#settings-radio") {
     await reply(events.SYNC, { games, lobby, room:bigTwo });
     click("Settings");
     checkSettingsSections(["general","room","links"]);
     click("Close");
     push({...bigTwo, selectedGame:games[1]});
+    click("Room settings");
+    const radios=Array.from(find('dialog[open]')!.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    check(radios.length>10 && radios.every(input=>getComputedStyle(input).opacity==="0" && getComputedStyle(input).position==="absolute"), "radio dots visually hidden across Mahjong groups");
+    const circles=radios.filter(input=>input.name==="Circles");
+    check(circles[0].checked && circles[0].parentElement?.dataset.selected==="true", "native radio checked with selected label");
+    flushSync(()=>circles[1].parentElement!.click());
+    check(circles[1].checked && !circles[0].checked && circles[1].parentElement?.dataset.selected==="true" &&
+      getComputedStyle(circles[1].parentElement!).opacity==="1" && getComputedStyle(circles[0].parentElement!).opacity==="0.5", "whole option selects and visually highlights");
+    circles[1].focus();
+    check(document.activeElement===circles[1] && getComputedStyle(circles[1].parentElement!).outlineStyle==="solid", "native radio remains focusable with visible outline");
+    if(location.hash==="#settings-radio") { document.body.dataset.check="passed"; return; }
+    click("Cancel");
     click("Settings");
     checkSettingsSections(["general","game","room","links"]);
     check(find('[data-settings-section="game"]')?.textContent.includes("Draw automatically"), "Mahjong preferences remain in game section");

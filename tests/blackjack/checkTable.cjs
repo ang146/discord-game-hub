@@ -24,7 +24,7 @@ fs.writeFileSync(
     "</style><link rel=stylesheet href=ui.css><div id=root></div><script src=ui.js></script>",
 );
 for (const [w, h, stage] of [
-  ...(activity ? [[900,700,"settings-sections"],[500,500,"settings-sections"],[1469,900,"locale-layout"],[844,390,"locale-layout"],[500,500,"locale-layout"],[900,700,"score-tooltips"],[500,500,"score-tooltips"],[1411,949,"selector-scroll"],[500,500,"selector-scroll"],[900,700,"selector"],[500,500,"selector"],[900,700,"credits"],[1280,720,"insurance"],[500,500,"insurance"],[640,320,"insurance"],[844,390,"multi"],[568,320,"actions"], [1024,576,"split"], [640,320,"long"], [500,500,"chips"], [1280,720,"actions"], [844,390,"vacant"], [640,320,"split"], [500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
+  ...(activity ? [[900,700,"settings-radio"],[500,500,"settings-radio"],[900,700,"settings-sections"],[500,500,"settings-sections"],[1469,900,"locale-layout"],[844,390,"locale-layout"],[500,500,"locale-layout"],[900,700,"score-tooltips"],[500,500,"score-tooltips"],[1411,949,"selector-scroll"],[500,500,"selector-scroll"],[900,700,"selector"],[500,500,"selector"],[900,700,"credits"],[1280,720,"insurance"],[500,500,"insurance"],[640,320,"insurance"],[844,390,"multi"],[568,320,"actions"], [1024,576,"split"], [640,320,"long"], [500,500,"chips"], [1280,720,"actions"], [844,390,"vacant"], [640,320,"split"], [500,500,"waiting"], [844,390,"waiting"], [500,500,"settlement"], [844,390,"settlement"]] : []),
   [640, 320, "betting"],
   [844, 390, "split"],
   [500, 500, "betting"],
