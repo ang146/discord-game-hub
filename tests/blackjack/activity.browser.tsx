@@ -161,6 +161,34 @@ async function verify() {
   const root = createRoot(container);
   flushSync(() => root.render(<V2PlatformPage sdk={{ channelId: null } as never} userId="2" displayName="Alex" />));
   const bigTwo = { ...waiting, selectedGame: games[0], seats: room.seats.slice(0,4), members: room.members.slice(0,4) };
+  if (location.hash === "#score-tooltips") {
+    const accountScore = {score:"150",canReset:true,scorePublic:true};
+    await reply(events.SYNC, { games, lobby, room:null, accountScore });
+    click("Settings");
+    await reply(events.GET_SCORE, accountScore, {});
+    const shared = find('[aria-label="About shared score"]')!;
+    const visibility = find('[aria-label="About score visibility"]')!;
+    const tooltipFor = (button: HTMLElement) => document.getElementById(button.getAttribute("aria-describedby")!)!;
+    check(shared && visibility && tooltipFor(shared).textContent==="Virtual points shared across all games.", "shared score help copy");
+    check(tooltipFor(visibility).textContent==="Only members of your waiting room can see your total score.", "score visibility help copy");
+    check(getComputedStyle(tooltipFor(shared)).visibility==="hidden" && getComputedStyle(tooltipFor(visibility)).visibility==="hidden", "tooltips hidden by default");
+    check(getComputedStyle(shared).borderRadius==="50%" && getComputedStyle(shared).backgroundColor!=="rgba(0, 0, 0, 0)", "solid round help buttons");
+    shared.focus();
+    check(getComputedStyle(tooltipFor(shared)).visibility==="visible", "keyboard focus opens tooltip");
+    shared.blur();
+    const checkbox = visibility.parentElement?.parentElement?.querySelector("input");
+    click("About score visibility");
+    check(getComputedStyle(tooltipFor(visibility)).visibility==="visible" && checkbox?.matches(":checked"), "tap opens tooltip without toggling settings");
+    visibility.blur();
+    document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));
+    await tick();
+    check(getComputedStyle(tooltipFor(visibility)).visibility==="hidden", "outside tap dismisses");
+    shared.focus();
+    const bounds=tooltipFor(shared).getBoundingClientRect(), dialog=find('dialog[open]')!.getBoundingClientRect();
+    check(bounds.left>=dialog.left && bounds.right<=dialog.right, "tooltip fits dialog");
+    document.body.dataset.check = "passed";
+    return;
+  }
   await reply(events.SYNC, { games, lobby, room: bigTwo });
   click("Big Two");
   const art = Array.from(document.querySelectorAll<HTMLImageElement>('[data-game-artwork]'));
@@ -212,6 +240,8 @@ async function verify() {
   checkLayout(felt);
   click("Settings");
   const settings = find('dialog[open]')!;
+  const scoreHelp = settings.querySelector<HTMLElement>('[aria-label="About score visibility"]');
+  check(scoreHelp && getComputedStyle(document.getElementById(scoreHelp.getAttribute("aria-describedby")!)!).visibility==="hidden", "room settings use compact score visibility tooltip");
   check(settings.querySelector('button:last-child') && settings.textContent.includes("Credits"), "credits entry in personal settings");
   click("Credits");
   const credits = find('dialog[open]')!;
