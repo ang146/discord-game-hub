@@ -640,7 +640,12 @@ export function BlackjackTable({
               data-seat={seatNumber}
               data-self={self}
               data-active={active}
+              data-ready={!!member?.ready}
+              role="group"
+              aria-label={member ? (hk?"座位 ":"Seat ")+seatNumber+" · "+member.displayName+(self?(hk?" · 自己":" · You"):"") : (hk?"座位 ":"Seat ")+seatNumber}
+              title={member?.displayName}
             >
+              {waiting && member && <span className={styles.compactReady} aria-label={member.ready?t.readyStatus:t.notReady}>{member.ready?"✓":"○"}</span>}
               {self && canChange && <button type="button" className={styles.leaveSeat} data-leave-seat={seatNumber}
                 aria-label={(hk ? "離開座位 " : "Leave seat ") + seatNumber} title={hk ? "離開座位" : "Leave seat"}
                 disabled={busy} onClick={() => void onLeaveSeat(seatNumber)}>×</button>}
@@ -728,7 +733,7 @@ export function BlackjackTable({
                 </strong>
               )}
               {member && (!player || member.userId === player.userId) ? (
-                <div className={styles.badge}>
+                <div className={styles.badge} data-player-banner>
                   <V2Avatar
                     userId={member.userId}
                     className={styles.avatar}
@@ -748,7 +753,7 @@ export function BlackjackTable({
                   {game && member.disconnected && <small>{t.reconnecting}</small>}
                 </div>
               ) : player ? (
-                <div className={styles.badge}>
+                <div className={styles.badge} data-player-banner>
                   {session}
                   <small>{hk ? "已離座" : "Left seat"}</small>
                 </div>

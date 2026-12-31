@@ -215,6 +215,50 @@ let socket;
   await evalCheck('document.querySelectorAll("[data-seat=\\"3\\"] [data-wager=\\"200\\"]").length===4');
   await select("side-bets","off");
   await evalCheck('document.querySelector("[data-side-bet-zone]")===null');
+  // The compact experiment hides banners, identifies all owned seats with
+  // a visual-only pulse, and keeps the ordinary desktop banners as before.
+  await select("side-bets","on");
+  await click('[data-mode=multi]');
+  await select("viewport","640x320");
+  const compact='(()=>{const banners=[...document.querySelectorAll("[data-player-banner]")];const zones=[...document.querySelectorAll("[data-self=true] > [data-side-bet-zone]")];const others=[...document.querySelectorAll("[data-self=false] > [data-side-bet-zone]")];return banners.length>0&&banners.every(b=>getComputedStyle(b).display==="none")&&zones.length===3&&zones.every(z=>getComputedStyle(z,"::after").animationName!=="none")&&others.every(z=>getComputedStyle(z,"::after").animationName==="none");})()';
+  await evalCheck(compact);
+  // Fixed mirrored betting ring positions: a previously vacant seat becomes
+  // owned and gains the control row, without moving its betting target.
+  const rectFor=(seat)=>evalJs('(()=>{const seat=document.querySelector("[data-seat=\\"'+seat+'\\"]");const r=(seat.querySelector(":scope > [data-side-bet-zone]")??seat.querySelector(":scope > button")).getBoundingClientRect();return [r.top,r.width,r.height];})()');
+  const left=await rectFor(3),right=await rectFor(4);
+  if(left.some((v,i)=>Math.abs(v-right[i])>1))throw Error("Symmetric rings not aligned: "+JSON.stringify([left,right]));
+  await click('[data-seat="4"] button');
+  await evalCheck('document.querySelector("[data-seat-tools=\\"4\\"]")!==null');
+  const ownedRight=await rectFor(4);
+  if(right.some((v,i)=>Math.abs(v-ownedRight[i])>1))throw Error("Adding seat tools moved the wager target: "+JSON.stringify([right,ownedRight]));
+  await click('[data-leave-seat="4"]');
+  await evalCheck('document.querySelector("[data-seat-tools=\\"4\\"]")===null');
+  await screen("compact-owned-seats");
+  await call("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await evalCheck('(()=>{const z=document.querySelector("[data-self=true] > [data-side-bet-zone]");return getComputedStyle(z,"::after").animationName==="none" && getComputedStyle(z,"::after").borderTopWidth==="2px";})()');
+  await call("Emulation.setEmulatedMedia",{features:[]});
+  await select("viewport","auto");
+  await evalCheck('[...document.querySelectorAll("[data-player-banner]")].every(b=>getComputedStyle(b).display!=="none")');
+  await screen("desktop-owned-seats");
+  // Footer content changes must not shrink or shift the table at any size.
+  for(const size of ["500x500","640x320"]){
+    await select("viewport",size);
+    await click('[data-mode="side"]');
+    await evalCheck('document.querySelector("[data-phase=betting]")!==null');
+    await button("Spectate");
+    await evalCheck('[...document.querySelectorAll("[data-self=true]")].length===0');
+    const dimensions=()=>evalJs('(()=>{const t=document.querySelector("[data-phase]").getBoundingClientRect();return [t.left,t.top,t.width,t.height];})()');
+    const before=await dimensions();
+    await click('[data-seat="3"] button');
+    await evalCheck('document.querySelector("[data-seat-tools=\\"3\\"]")!==null');
+    const seated=await dimensions();
+    if(before.some((v,i)=>Math.abs(v-seated[i])>.5))throw Error("Taking a seat resized table: "+JSON.stringify([size,before,seated]));
+    await click('[data-mode=split]');
+    await evalCheck('document.querySelector("[data-phase=playerTurns]")!==null');
+    const action=await dimensions();
+    if(before.some((v,i)=>Math.abs(v-action[i])>.5))throw Error("Action footer resized table: "+JSON.stringify([size,before,action]));
+    await screen("fixed-footer-"+size);
+  }
   console.log("Audio checks: all 45 clips decoded, eight randomized pools without adjacent duplicates, mute, live deal/bet and three timed ticks passed.");
   console.log("Local UI lab checks passed:",dir);
   await call("Browser.close").catch(()=>{});
