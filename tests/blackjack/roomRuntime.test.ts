@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { SUITS, type Rank } from "../../shared/games/big-two/types";
 import {
-  BLACKJACK_GAME_ID, blackjackDealMs, blackjackDealerStepMs, blackjackSettlementMs,
+  BLACKJACK_GAME_ID, blackjackDealMs, blackjackDealerCheckMs, blackjackDealerStepMs, blackjackSettlementMs, blackjackCollectMs,
   type BlackjackGameSnapshot, type BlackjackBetAction, type BlackjackAction,
 } from "../../shared/games/blackjack/types";
 import { BlackjackGame, blackjackRegistration, type BlackjackScoreRounds } from "../../server/src/games/blackjack/runtime/blackjackGame";
@@ -51,7 +51,15 @@ function fixture(ranks: Rank[] = ["10", "10", "8", "7"], scores = scoreRounds())
     kind: "act", action, turnId: view(person).activeTurn!.turnId,
   })).game!;
   const lock = () => { vi.advanceTimersByTime(8000); };
-  const deal = () => { lock(); vi.advanceTimersByTime(blackjackDealMs); };
+  const deal = () => {
+    lock();
+    while (view().phase === "dealing") vi.advanceTimersByTime(blackjackDealMs);
+    expect(view().phase).toBe("dealerCheck");
+    vi.advanceTimersByTime(blackjackDealerCheckMs);
+    if (view().phase === "dealerTurn" && view().dealer.value?.total === 21 && view().dealer.cards.length === 2) {
+      vi.advanceTimersByTime(blackjackDealerStepMs);
+    }
+  };
   const finishDealer = (person = host) => {
     for (let i = 0; i < 15 && view(person).phase === "dealerTurn"; i++) vi.advanceTimersByTime(blackjackDealerStepMs);
     expect(view(person).phase).toBe("settlement");
@@ -87,6 +95,26 @@ describe("Blackjack Room/runtime lifecycle", () => {
       expect(view(viewer).canBet).toBe(false);
       expect(vi.getTimerCount()).toBe(0);
     } finally { app.dispose(); }
+  });
+
+  test("deck count is host-only while waiting and starts the selected shoe",()=>{
+    const {app,get,view,start}=fixture();
+    try {
+      expect(get().preGameConfiguration).toEqual({deckCount:6});
+      app.joinRoom({...viewer,preference:"SPECTATE"});
+      expect(()=>app.updatePreGameConfig({...viewer,configuration:{deckCount:2}})).toThrow();
+      for(const deckCount of [0,1,3,5,7,10,"6",null]) {
+        expect(()=>app.updatePreGameConfig({...host,configuration:{deckCount}})).toThrow("Invalid Blackjack settings");
+      }
+      app.setReady({...host,ready:true});
+      app.updatePreGameConfig({...host,configuration:{deckCount:8}});
+      expect(get().preGameConfiguration).toEqual({deckCount:8});
+      expect(get().readyUserIds).toEqual([]);
+      start();
+      expect(view().deckCount).toBe(8);
+      expect(view().equipment).toEqual({shoe:100,discard:0,cutReached:false});
+      expect(()=>app.updatePreGameConfig({...host,configuration:{deckCount:2}})).toThrow();
+    } finally {app.dispose();}
   });
 
   test("betting permits named vacant seats, direct seat change, voluntary spectate and AUTO_SEAT joins", () => {
@@ -186,25 +214,25 @@ describe("Blackjack Room/runtime lifecycle", () => {
       expect(view(viewer).dealer.hiddenCards).toBe(1);
       expect(JSON.stringify(view(viewer))).not.toContain('"rank":"K"');
       expect(view(viewer).players.map(player => player.hands[0].cards.map(card => card.rank))).toEqual([["10", "8"], ["4", "6"]]);
-      expect(view().activeTurn?.actions).toEqual(["hit", "stand", "double"]);
-      expect(view(second).activeTurn?.actions).toEqual([]);
+      expect(view(second).activeTurn?.actions).toEqual(["hit", "stand", "double"]);
+      expect(view().activeTurn?.actions).toEqual([]);
       expect(view(viewer).activeTurn?.actions).toEqual([]);
       const payload = { kind: "act", action: "stand", turnId: view().activeTurn!.turnId };
       expect(() => app.gameAction(request(viewer, payload))).toThrow();
-      expect(() => app.gameAction(request(second, payload))).toThrow();
+      expect(() => app.gameAction(request(host, payload))).toThrow();
       for (const patch of [{ seat: 0 }, { userId: "host" }, { roundId: "old" }, { runtimeId: "old" }, { roomId: "wrong" }, { turnId: 0 }]) {
-        expect(() => app.gameAction(request(host, { ...payload, ...patch }))).toThrow();
+        expect(() => app.gameAction(request(second, { ...payload, ...patch }))).toThrow();
       }
       app.joinRoom(newcomer);
       expect(view(newcomer).mySeat).toBeNull();
       expect(() => app.takeSeat(newcomer)).toThrow("Seats are locked");
-      app.gameAction(request(host, payload));
-      expect(view().activeTurn?.userId).toBe(second.userId);
-      expect(() => app.gameAction(request(host, payload))).toThrow();
+      app.gameAction(request(second, payload));
+      expect(view().activeTurn?.userId).toBe(host.userId);
+      expect(() => app.gameAction(request(second, payload))).toThrow();
     } finally { app.dispose(); }
   });
 
-  test("dealer reveal is paced, result holds for three seconds, next betting phase reopens seats", () => {
+  test("dealer reveal is paced, result holds for four seconds, collection then reopens seats", () => {
     const { app, start, view, bet, deal, act, finishDealer, scores } = fixture(["10", "4", "8", "6", "7"]);
     try {
       start(); bet(); deal();
@@ -224,6 +252,8 @@ describe("Blackjack Room/runtime lifecycle", () => {
       vi.advanceTimersByTime(blackjackSettlementMs - 1);
       expect(view().phase).toBe("settlement");
       vi.advanceTimersByTime(1);
+      expect(view()).toMatchObject({ phase: "collecting", roundNumber: 1, canChangeSeats: false });
+      vi.advanceTimersByTime(blackjackCollectMs);
       expect(view()).toMatchObject({ phase: "betting", roundNumber: 2, canChangeSeats: true, bets: [], dealer: { cards: [] }, settlement: null });
       expect(view().roundId).not.toBe(roundId);
       expect(scores.settle).toHaveBeenCalledOnce();
@@ -307,7 +337,7 @@ describe("Blackjack Room/runtime lifecycle", () => {
         settlement: { entries: [{ userId: "host", netPoints: "100" }] },
       });
       expect(scores.settle).toHaveBeenCalledOnce();
-      vi.advanceTimersByTime(blackjackSettlementMs);
+      vi.advanceTimersByTime(blackjackSettlementMs + blackjackCollectMs);
       expect(view(second).phase).toBe("betting");
       expect(view(second).mySeat).toBe(1);
       expect(view(second).sessionScores).toEqual({ second: "0" });
@@ -359,7 +389,7 @@ describe("Blackjack Room/runtime lifecycle", () => {
       expect(view().settlementPending).toBe(false);
       expect(view().sessionScores).toEqual({ host: "100" });
       expect(view().nextAt).toBe(Date.now() + blackjackSettlementMs);
-      vi.advanceTimersByTime(blackjackSettlementMs);
+      vi.advanceTimersByTime(blackjackSettlementMs + blackjackCollectMs);
       expect(view().roundNumber).toBe(2);
       expect(view().sessionScores).toEqual({ host: "100" });
       expect(scores.settle).toHaveBeenCalledTimes(2);
@@ -387,6 +417,48 @@ describe("Blackjack Room/runtime lifecycle", () => {
       expect(vi.getTimerCount()).toBe(0);
     } finally { app.dispose(); }
   });
+  test("initial deal steps are paced, hit disables actions until arrival, and the same-seat rebet uses the prior stake", () => {
+    const { app, start, view, bet, lock, act, finishDealer, request } = fixture(["4", "10", "5", "7", "2"]);
+    try {
+      start(); bet(host, {kind: "add", amount: 200}); lock();
+      expect(view()).toMatchObject({ phase: "dealing", lastDeal: null, activeTurn: null });
+      for (let sequence = 1; sequence <= 4; sequence++) {
+        vi.advanceTimersByTime(blackjackDealMs - 1);
+        expect(view().lastDeal?.sequence ?? 0).toBe(sequence - 1);
+        vi.advanceTimersByTime(1);
+        expect(view().lastDeal?.sequence).toBe(sequence);
+        expect(view().activeTurn).toBeNull();
+      }
+      expect(view().phase).toBe("dealerCheck");
+      expect(view().dealer.hiddenCards).toBe(1);
+      vi.advanceTimersByTime(blackjackDealerCheckMs);
+      const first = view().activeTurn!;
+      expect(first.deadline).toBe(Date.now() + 15000);
+      act(host, "hit");
+      expect(view().activeTurn).toBeNull();
+      expect(view().lastDeal?.sequence).toBe(5);
+      expect(() => app.gameAction(request(host,{ kind:"act", action:"hit",turnId:first.turnId }))).toThrow();
+      vi.advanceTimersByTime(blackjackDealMs);
+      expect(view().activeTurn!.deadline).toBe(Date.now() + 15000);
+      act(host, "stand");
+      finishDealer();
+      vi.advanceTimersByTime(blackjackSettlementMs + blackjackCollectMs);
+      expect(view().rebetAmount).toBe(200);
+      expect(view().bettingDeadline).toBeNull();
+      bet(host,{kind:"rebet"});
+      expect(view().bets[0].amount).toBe(200);
+      expect(view().rebetAmount).toBe(0);
+      expect(view().bettingDeadline).toBe(Date.now() + 8000);
+      bet(host,{kind:"clear"});
+      expect(view().rebetAmount).toBe(200);
+      app.takeSeat({...host,seatNumber:3});
+      expect(view().rebetAmount).toBe(0);
+      app.takeSeat({...host,seatNumber:1});
+      expect(view().rebetAmount).toBe(0);
+      expect(() => bet(host,{kind:"rebet"})).toThrow();
+    } finally { app.dispose(); }
+  });
+
 });
 
 describe("Blackjack request guard", () => {
@@ -394,7 +466,7 @@ describe("Blackjack request guard", () => {
   test("strictly accepts only bounded chips or exact decision actions", () => {
     expect(readBlackjackRequest({ ...base, kind: "bet", action: { kind: "add", amount: 5000 } }))
       .toEqual({ ...base, kind: "bet", action: { kind: "add", amount: 5000 } });
-    for (const kind of ["clear", "undo", "double"]) expect(readBlackjackRequest({ ...base, kind: "bet", action: { kind } })).not.toBeNull();
+    for (const kind of ["clear", "undo", "double", "rebet"]) expect(readBlackjackRequest({ ...base, kind: "bet", action: { kind } })).not.toBeNull();
     expect(readBlackjackRequest({ ...base, kind: "act", turnId: 1, action: "split" })).not.toBeNull();
     for (const invalid of [
       null, [], { ...base, kind: "bet", action: null }, { ...base, kind: "bet", action: { kind: "add", amount: 50001 } },

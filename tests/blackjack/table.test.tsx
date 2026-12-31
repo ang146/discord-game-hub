@@ -129,7 +129,7 @@ test("split results show both hand deltas even when the net is zero", () => {
   });
   expect(html).toContain("Chips returned 1,200");
   expect(html).toContain("Net points 0");
-  expect(html).toContain("Loss -6");
+  expect(html).toContain("Lose -6");
   expect(html).toContain("Win +6");
 });
 

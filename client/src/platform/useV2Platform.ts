@@ -1,4 +1,4 @@
-import { maximumBet, type BlackjackCommand } from "../../../shared/games/blackjack/types";
+import { maximumBet, type BlackjackCommand, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
 import type { BigTwoAction } from "../../../shared/games/big-two/v2BigTwo";
 import type { BotLevel } from "../../../shared/platform/types";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -39,6 +39,7 @@ export type V2PlatformState = Readonly<{
   addingChips: boolean;
   play: (action: BigTwoAction) => Promise<void>;
   setBotLevel: (level: BotLevel) => Promise<void>;
+  setBlackjackDeckCount: (deckCount: BlackjackDeckCount) => Promise<void>;
   retry: () => void;
   createRoom: (request: V2CreateRoomRequest) => Promise<void>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;
@@ -331,6 +332,7 @@ export function useV2Platform(
     blackjack, addingChips,
     play,
     setBotLevel: botLevel => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { botLevel })),
+    setBlackjackDeckCount: deckCount => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { deckCount })),
     retry,
     createRoom,
     joinRoom,

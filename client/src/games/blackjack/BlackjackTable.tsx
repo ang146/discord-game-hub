@@ -14,10 +14,12 @@ import {
   type BlackjackGameSnapshot,
   type BlackjackSettlementHand,
   type BlackjackPublicHand,
+  type BlackjackEquipment,
 } from "../../../../shared/games/blackjack/types";
 import { formatAccountScore } from "../../../../shared/platform/scoreUnits";
 import { chipDenomination } from "./chipDenomination";
 import styles from "./BlackjackTable.module.css";
+import { blackjackCardTarget, useBlackjackMotion } from "./useBlackjackMotion";
 
 export type BlackjackTableSnapshot = BlackjackGameSnapshot;
 
@@ -56,7 +58,7 @@ const outcomes = {
   blackjack: ["Blackjack", "Blackjack"],
   win: ["勝", "Win"],
   push: ["和", "Push"],
-  loss: ["負", "Loss"],
+  loss: ["負", "Lose"],
   bust: ["爆煲", "Bust"],
 } as const;
 
@@ -110,21 +112,29 @@ function Chips({ amount }: { amount: number }) {
 
 function Hand({
   hand,
+  seat,
+  handIndex,
   current,
   result,
   hk,
+  serverTime,
 }: {
   hand: BlackjackPublicHand;
+  seat: number;
+  handIndex: number;
   current: boolean;
   result?: BlackjackSettlementHand;
   hk: boolean;
+  serverTime: number;
 }) {
   if (!hand.cards.length) return null;
+  const event = hand.lastAction;
+  const recent = event && event.action !== "stand" && serverTime - event.at < 1600 ? event : undefined;
   return (
     <div className={styles.hand} data-active={current} data-status={hand.status}>
       <div className={styles.cardFan} data-stack="" style={{ "--steps": hand.cards.length - 1 } as CSSProperties}>
         {hand.cards.map((card, index) => (
-          <span key={index} style={{ "--index": index } as CSSProperties}>
+          <span key={index} data-card-target={blackjackCardTarget(seat, handIndex, index)} style={{ "--index": index } as CSSProperties}>
             <Card card={card} stacked />
           </span>
         ))}
@@ -133,10 +143,19 @@ function Hand({
         {hand.value.total}
         {hand.value.soft && hand.value.total !== 21 && "/" + (hand.value.total - 10)}
         {!result && hand.status === "stood" && hand.value.total < 21 && (
-          <span role="img" aria-label={actions.stand[hk ? 0 : 1]} className={styles.stood} />
+          <span role="img" aria-label={actions.stand[hk ? 0 : 1]} className={styles.standIndicator} data-indicator="stand">
+            <span className={styles.stood} aria-hidden="true" />{actions.stand[hk ? 0 : 1]}
+          </span>
+        )}
+        {!result && recent && (
+          <span key={recent.at + ":" + hand.cards.length} className={styles.actionIndicator}
+            data-indicator={recent.action} role="img" aria-label={actions[recent.action][hk ? 0 : 1]}
+            style={{ animationDuration: Math.max(100, 1600 - Math.max(0, serverTime - recent.at)) + "ms" }}>
+            {recent.action === "hit" ? "+ " : recent.action === "double" ? "×2 " : ""}{actions[recent.action][hk ? 0 : 1]}
+          </span>
         )}
       </div>
-      {result && <span className={styles.outcome}>{outcomes[result.outcome][hk ? 0 : 1]} {signed(result.netPoints)}</span>}
+      {result && <span className={styles.outcome} data-outcome={result.outcome}>{outcomes[result.outcome][hk ? 0 : 1]} {signed(result.netPoints)}</span>}
     </div>
   );
 }
@@ -179,6 +198,80 @@ function TableSurface() {
   );
 }
 
+
+/** Fixed physical equipment with four coarse pile stages. */
+function CardEquipment({ equipment }: { equipment: BlackjackEquipment }) {
+  const id = useId();
+  const { shoe, discard, cutReached } = equipment;
+  const fraction = shoe / 100;
+  const rearRight = [75+(134-75)*fraction,57+(18-57)*fraction];
+  const rearLeft = [20+(79-20)*fraction,40+(2-40)*fraction];
+  const shoeTop = "M20 40 L75 57 L"+rearRight.join(" ")+" L"+rearLeft.join(" ")+" Z";
+  const stackHeight = discard === 0 ? 0 : 3 + discard / 100 * 16;
+  const rackTop = "M20 "+(35-stackHeight)+" L61 "+(58-stackHeight)+" L101 "+(37-stackHeight)+" L61 "+(20-stackHeight)+" Z";
+  return (
+    <>
+      <svg className={styles.shoe} data-blackjack-shoe data-pile-level={shoe} viewBox="0 0 154 94" aria-hidden="true">
+        <defs>
+          <linearGradient id={id + "-side"} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#b6ccbd" stopOpacity=".8" />
+            <stop offset="1" stopColor="#5e776e" stopOpacity=".68" />
+          </linearGradient>
+          <linearGradient id={id + "-base"} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#b59766" />
+            <stop offset=".5" stopColor="#705739" />
+            <stop offset="1" stopColor="#d4b787" />
+          </linearGradient>
+          <pattern id={id + "-edges"} width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+            <path d="M0 1 H3.5" stroke="#928a71" strokeOpacity=".66" strokeWidth=".5" />
+          </pattern>
+        </defs>
+        <path d="M5 67 L76 91 L148 41 L148 31 L77 10 L5 58 Z" fill="#041d1a" opacity=".6" />
+        <path d="M8 58 L77 82 L147 32 L77 9 L8 48 Z" fill={`url(#${id}-base)`} stroke="#e1c28b" strokeWidth="1.2" />
+        <path d="M8 46 L77 70 L147 20 L78 0 L8 36 Z" fill="#18342d" stroke="#d4ded0" strokeOpacity=".65" />
+        <path d={shoeTop} fill="#f2e8cd" stroke="#b4ac96" />
+        <path d={shoeTop} fill={`url(#${id}-edges)`} />
+        <path d="M20 40 L75 57 L75 65 L20 48 Z" fill="#d4cbb0" stroke="#9c967e" strokeWidth=".8" />
+        <path d="M8 36 L8 60 L77 84 L77 65 L22 46 L22 39 Z" fill={`url(#${id}-side)`} stroke="#dcf1e6" strokeOpacity=".72" strokeWidth="1.5" />
+        <path d="M77 65 L77 84 L147 34 L147 20 L134 18 L75 58 Z" fill={`url(#${id}-side)`} stroke="#dcefe5" strokeOpacity=".7" strokeWidth="1.5" />
+        <path d="M18 46 L64 62 L55 74 L28 64 L23 67 L14 63 Z" fill="#332e24" stroke="#d0b487" strokeWidth=".9" />
+        <path d="M22 48 L61 61 L52 69 L20 58 Z" fill="#6e1424" stroke="#eee2ce" strokeWidth=".9" />
+        <path d="M28 52 L55 61 L50 66 L25 57 Z" fill="none" stroke="#f1e5d1" strokeOpacity=".72" strokeWidth=".7" />
+        {cutReached && <g data-cut-card="">
+          <path d="M20 43 L66 57 L62 67 L16 53 Z" fill="#f6c537" stroke="#fff0a2" strokeWidth="1.4" />
+          <path d="M25 48 L60 59" stroke="#785719" strokeWidth="1.2" />
+        </g>}
+        <circle data-shoe-origin cx="32" cy="63" r="1" fill="transparent" />
+      </svg>
+      <svg className={styles.discardRack} data-blackjack-discard data-pile-level={discard} viewBox="0 0 121 80" aria-hidden="true">
+        <defs>
+          <linearGradient id={id + "-rack"} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#bdcfc2" stopOpacity=".88" />
+            <stop offset="1" stopColor="#4a6d60" stopOpacity=".62" />
+          </linearGradient>
+        </defs>
+        <path d="M2 43 L59 78 L119 49 L119 43 L60 10 L2 36 Z" fill="#051e1b" opacity=".5" />
+        <path d="M5 34 L60 67 L115 40 L59 7 Z" fill="#9b8b6c" stroke="#d6b77c" strokeWidth="1.2" />
+        <path d="M15 35 L61 61 L105 39 L59 14 Z" fill="#193a31" stroke="#b3c4ac" />
+        {discard > 0 && (
+          <g stroke="#cfc4aa" strokeWidth=".8">
+            <path d={"M20 "+(35-stackHeight)+" L61 "+(58-stackHeight)+" L101 "+(37-stackHeight)+" L101 37 L61 58 L20 35 Z"} fill="#e1dac2" />
+            {Array.from({length: discard / 25}, (_, i) => {
+              const y = (i+1)*stackHeight/(discard/25+1);
+              return <path key={i} d={"M20 "+(35-y)+" L61 "+(58-y)+" L101 "+(37-y)} fill="none" stroke="#9f9077" strokeWidth=".8" />;
+            })}
+            <path d={rackTop} fill="#691b27" />
+            <path d={"M28 "+(35-stackHeight)+" L61 "+(52-stackHeight)+" L93 "+(37-stackHeight)+" L61 "+(25-stackHeight)+" Z"} fill="none" stroke="#f3dfc3" strokeWidth="1.1" />
+          </g>
+        )}
+        <path d="M5 34 L5 43 L60 76 L60 67 Z M60 67 L60 76 L115 49 L115 40 Z" fill={`url(#${id}-rack)`} stroke="#c9e5d5" strokeOpacity=".8" />
+        <path d="M5 33 L5 18 L59 2 L60 7 L15 35 L15 42 Z M59 2 L115 24 L115 40 L105 45 L105 38 L59 14 Z" fill={`url(#${id}-rack)`} stroke="#e2f0dc" strokeOpacity=".62" />
+        <circle data-discard-origin cx="62" cy="35" r="1" fill="transparent" />
+      </svg>
+    </>
+  );
+}
+
 function FeltRules() {
   const id = useId();
   return (
@@ -218,8 +311,13 @@ export function BlackjackTable({
   const t = useMessages(),
     hk = t === zhHK;
   const [chip, setChip] = useState<Denomination>(100);
+  const [queued, setQueued] = useState<{ key: string; action: BlackjackAction } | null>(null);
+  const consumed = useRef<typeof queued>(null);
   const chipRow = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
   const me = room.members.find((member) => member.userId === userId);
+  useBlackjackMotion(game, !!me?.disconnected, tableRef, layerRef);
   const seated =
     me?.role === "SEATED_PLAYER" &&
     me.seatNumber != null &&
@@ -250,7 +348,41 @@ export function BlackjackTable({
   const bettingOpen = betting && game.canBet && mine && seconds !== 0;
   const canBet = bettingOpen && !busy;
   const canAdd = bettingOpen && (!busy || addingChips);
+  const rebetAmount = game?.rebetAmount ?? 0;
   const turn = mine && offer?.userId === userId && offer.seat === game.mySeat ? offer : null;
+  // Preselect only the player's fully dealt, not-yet-offered initial hand.
+  // No socket request is sent until a real, matching server turn arrives.
+  const ownPlayer = mine && !me?.disconnected && game?.players.find(p => p.seat === game.mySeat && p.userId === userId && !p.departed);
+  const handIndex = turn?.handIndex ?? 0;
+  const ownHand = ownPlayer ? ownPlayer.hands[handIndex] : undefined;
+  const selectionKey = phase === "playerTurns" && ownHand && game && ownHand.cards.length >= 2 &&
+    !ownHand.value.bust && ownHand.value.total < 21 &&
+    (ownHand.status === "pending" || ownHand.status === "playing")
+    ? JSON.stringify([game.runtimeId, game.roundId, game.mySeat, userId, handIndex, ownHand.cards])
+    : null;
+  const preselect = !turn && selectionKey !== null && ownHand?.status === "pending" && ownPlayer && ownPlayer.hands.length === 1 && ownHand.cards.length === 2;
+  const pip = (rank: string) => ["J", "Q", "K"].includes(rank) ? "10" : rank;
+  const allowed: BlackjackAction[] = turn?.actions ?? (preselect && ownHand
+    ? ["hit", "stand", "double", ...(pip(ownHand.cards[0].rank) === pip(ownHand.cards[1].rank) ? ["split" as const] : [])]
+    : []);
+  const selected = queued?.key === selectionKey ? queued : null;
+  useEffect(() => {
+    if (!queued) return;
+    // An asynchronous callback avoids setting state during the effect itself;
+    // cleanup cancels it if a newer snapshot or selection supersedes this one.
+    if (!selectionKey || queued.key !== selectionKey || (turn && !turn.actions.includes(queued.action))) {
+      const timer = window.setTimeout(() => setQueued(previous => previous === queued ? null : previous), 0);
+      return () => window.clearTimeout(timer);
+    }
+    if (!turn || busy || seconds === 0 || consumed.current === queued) return;
+    const timer = window.setTimeout(() => {
+      if (consumed.current === queued) return;
+      consumed.current = queued;
+      setQueued(previous => previous === queued ? null : previous);
+      void onAct(turn.turnId, queued.action);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [queued, selectionKey, turn, busy, seconds, onAct]);
   const heading =
     !game && !waiting
       ? hk
@@ -268,7 +400,13 @@ export function BlackjackTable({
             ? hk
               ? "買定離手 · 派牌"
               : "NO MORE BETS · DEALING"
-            : phase === "dealerTurn"
+            : phase === "dealerCheck"
+              ? hk ? "莊家檢查 Blackjack" : "Checking for Blackjack"
+              : phase === "collecting"
+                ? hk ? "收牌" : "Collecting cards"
+                : phase === "playerTurns" && !offer
+                  ? hk ? "派牌" : "Dealing"
+                  : phase === "dealerTurn"
               ? hk
                 ? "莊家回合"
                 : "Dealer's turn"
@@ -285,7 +423,7 @@ export function BlackjackTable({
                     : "Player's turn";
   const names = offer && room.members.find((member) => member.userId === offer.userId)?.displayName;
   const status = (
-    <div className={styles.status} aria-live="polite">
+    <div className={styles.status} data-betting={betting} aria-live="polite">
       <span>{heading}</span>
       {seconds != null && (
         <span className={styles.countdown} role="timer">
@@ -294,25 +432,33 @@ export function BlackjackTable({
       )}
       {betting && amount > 0 && <small>{hk ? "先清除注碼才可離座" : "Clear to move or spectate"}</small>}
       {!turn && names && <small>{names}</small>}
+      {preselect && <small>{selected ? (hk ? "已預選：再撳取消" : "Queued · tap again to cancel") : (hk ? "可預選操作" : "Preselect action")}</small>}
     </div>
   );
   return (
     <section className={styles.shell} aria-label={hk ? "Blackjack 枱" : "Blackjack table"}>
-      <div className={styles.table} data-phase={phase ?? "waiting"}>
+      <div ref={tableRef} className={styles.table} data-phase={phase ?? "waiting"}>
         <TableSurface />
         <FeltRules />
+        <CardEquipment equipment={game?.equipment ?? { shoe: 100, discard: 0, cutReached: false }} />
         <div className={styles.dealer}>
           <div className={styles.dealerName}>{hk ? "莊家" : "DEALER"}</div>
           {game && (
-            <div className={styles.dealerCards} data-dealer-cards="">
+            <div className={styles.dealerCards} data-dealer-cards="" style={{ "--dealer-count": game.dealer.cards.length + game.dealer.hiddenCards } as CSSProperties}>
               {game.dealer.cards.slice(0, game.dealer.hiddenCards ? 1 : undefined).map((card, index) => (
-                <Card key={index} card={card} stacked />
-              ))}
-              {Array.from({ length: game.dealer.hiddenCards }, (_, index) => (
-                <span key={"hidden" + index} role="img" aria-label={hk ? "暗牌" : "Hole card"}>
-                  <Card faceUp={false} />
+                <span key={index} data-card-target={blackjackCardTarget(null, 0, index)}>
+                  <Card card={card} stacked />
                 </span>
               ))}
+              {Array.from({ length: game.dealer.hiddenCards }, (_, index) => {
+                const slot = game.dealer.cards.length + index;
+                return (
+                  <span key={slot} data-card-target={blackjackCardTarget(null, 0, slot)}
+                    role="img" aria-label={hk ? "暗牌" : "Hole card"}>
+                    <Card faceUp={false} />
+                  </span>
+                );
+              })}
             </div>
           )}
           {dealerTotal != null && (
@@ -322,6 +468,7 @@ export function BlackjackTable({
             </span>
           )}
         </div>
+        {game?.equipment?.cutReached && <span className={styles.cutNotice}>{hk ? "到達 Cut Card · 下局洗牌" : "CUT CARD · Shuffle next round"}</span>}
         {(waiting || betting) && status}
         {positions.map(([x, y], index) => {
           const seatNumber = index + 1;
@@ -381,7 +528,10 @@ export function BlackjackTable({
                     <Hand
                       key={i}
                       hand={hand}
+                      seat={index}
+                      handIndex={i}
                       hk={hk}
+                      serverTime={game?.serverTime ?? 0}
                       current={active && offer?.handIndex === i}
                       result={result?.hands.find((entry) => entry.handIndex === i)}
                     />
@@ -422,13 +572,14 @@ export function BlackjackTable({
             </div>
           );
         })}
+        <div ref={layerRef} className={styles.flightLayer} aria-hidden="true" />
       </div>
       <div className={styles.controls}>
         {!waiting && !betting && !personal && status}
         {personal && returned != null && (
-          <div className={styles.banner} role="status">
-            <strong>{hk ? "收回籌碼" : "Chips returned"} {format(returned)}</strong>
-            <span>{hk ? "淨積分" : "Net points"} {signed(personal.netPoints)}</span>
+          <div className={styles.banner} data-win={BigInt(personal.netPoints) > 0n} role="status">
+            <strong className={styles.netResult}>{hk ? "淨分數" : "Net points"} {signed(personal.netPoints)}</strong>
+            <span>{hk ? "收回籌碼" : "Chips returned"} {format(returned)}</span>
           </div>
         )}
         {waiting ? (
@@ -516,6 +667,13 @@ export function BlackjackTable({
                 >
                   {hk ? "清除" : "Clear"}
                 </button>
+                {rebetAmount > 0 && amount === 0 && (
+                  <button type="button" className={styles.rebet}
+                    disabled={!canBet} aria-label={hk ? "重新下注" : "Rebet"}
+                    onClick={() => void onBet({ kind: "rebet" })}>
+                    {hk ? "重複下注" : "Rebet"} {format(rebetAmount)}
+                  </button>
+                )}
                 <button type="button" disabled={!canMove} onClick={() => void onSpectate()}>
                   {t.spectate}
                 </button>
@@ -524,9 +682,9 @@ export function BlackjackTable({
           ) : (
             <span>{hk ? "撳空位入座落注" : "Choose a vacant seat to bet"}</span>
           )
-        ) : turn ? (
-          <div className={styles.actionPanel}>
-            <div
+        ) : turn || preselect ? (
+          <div className={styles.actionPanel} data-preselect={!!preselect}>
+            {turn && <div
               className={styles.progressTrack}
               role="progressbar"
               aria-label={hk ? "剩餘秒數" : "Seconds left"}
@@ -535,16 +693,21 @@ export function BlackjackTable({
               aria-valuenow={seconds ?? 0}
             >
               <span style={{ width: Math.min(100, ((seconds ?? 0) * 100) / actionSeconds) + "%" }} />
-            </div>
+            </div>}
             <div>
-              {actionOrder.filter(action => turn.actions.includes(action)).map((action) => (
+              {actionOrder.filter(action => allowed.includes(action)).map((action) => (
                 <button
                   data-action={action}
                   aria-label={actions[action][hk ? 0 : 1]}
                   type="button"
                   key={action}
-                  disabled={busy || seconds === 0}
-                  onClick={() => void onAct(turn.turnId, action)}
+                  aria-pressed={!!preselect && selected?.action === action}
+                  disabled={busy || (!!turn && (seconds === 0 || !!selected))}
+                  onClick={() => {
+                    if (turn) void onAct(turn.turnId, action);
+                    else if (selectionKey) setQueued(previous => previous?.key === selectionKey && previous.action === action
+                      ? null : { key: selectionKey, action });
+                  }}
                 >
                   <span aria-hidden="true" />
                   {actions[action][hk ? 0 : 1]}

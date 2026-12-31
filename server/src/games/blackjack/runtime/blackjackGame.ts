@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  BLACKJACK_GAME_ID, blackjackSeats, blackjackDealMs, blackjackDealerStepMs, blackjackSettlementMs,
+  BLACKJACK_GAME_ID, defaultBlackjackDeckCount, isBlackjackDeckCount, blackjackSeats, blackjackDealMs, blackjackDealerCheckMs, blackjackDealerStepMs, blackjackSettlementMs, blackjackCollectMs,
   type BlackjackSeat, type BlackjackCard, type BlackjackGameSnapshot, type BlackjackPhase,
 } from "../../../../../shared/games/blackjack/types";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
@@ -32,7 +32,9 @@ export const BLACKJACK_GAME_DEFINITION: GameDefinition = Object.freeze({
 export function blackjackRegistration(options: BlackjackRegistrationOptions = {}): GameRegistration<BlackjackGameSnapshot> {
   return {
     definition: BLACKJACK_GAME_DEFINITION,
-    configurationError: configuration => Object.keys(configuration).length ? "Invalid Blackjack settings" : undefined,
+    defaultConfiguration: { deckCount: defaultBlackjackDeckCount },
+    configurationError: configuration => Object.keys(configuration).some(key => key !== "deckCount") ||
+      ("deckCount" in configuration && !isBlackjackDeckCount(configuration.deckCount)) ? "Invalid Blackjack settings" : undefined,
     create: room => new BlackjackGame(room, options),
   };
 }
@@ -54,7 +56,9 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
   private disposed = false;
 
   constructor(private readonly room: GameRoom, private readonly options: BlackjackRegistrationOptions = {}) {
-    this.engine = new BlackjackEngine({ gameId: this.runtimeId, shoeFactory: options.shoeFactory });
+    const selectedDeckCount = room.preGameConfiguration.deckCount;
+    this.engine = new BlackjackEngine({ gameId: this.runtimeId, shoeFactory: options.shoeFactory,
+      deckCount: isBlackjackDeckCount(selectedDeckCount) ? selectedDeckCount : defaultBlackjackDeckCount });
     for (const [seat, userId] of this.seatRoster()) this.knownSeats.set(seat, userId);
   }
 
@@ -133,11 +137,20 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
 
     switch (view.phase) {
       case "betting":
-      case "playerTurns":
         this.clearSchedule();
+        return;
+      case "playerTurns":
+        if (view.activeTurn) this.clearSchedule();
+        else this.schedule(view.phase, blackjackDealMs);
         return;
       case "dealing":
         this.schedule(view.phase, blackjackDealMs);
+        return;
+      case "dealerCheck":
+        this.schedule(view.phase, blackjackDealerCheckMs);
+        return;
+      case "collecting":
+        this.schedule(view.phase, blackjackCollectMs);
         return;
       case "dealerTurn":
         this.schedule(view.phase, blackjackDealerStepMs);
@@ -173,16 +186,25 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
     this.clearSchedule();
     switch (view.phase) {
       case "betting":
-      case "playerTurns":
         this.engine.tick();
+        break;
+      case "playerTurns":
+        if (view.activeTurn) this.engine.tick();
+        else this.engine.stepPlayer();
         break;
       case "dealing":
         if (this.roundStarted) this.engine.deal();
+        break;
+      case "dealerCheck":
+        this.engine.checkDealer();
         break;
       case "dealerTurn":
         this.engine.stepDealer();
         break;
       case "settlement":
+        if (this.roundCommitted) this.engine.collect();
+        break;
+      case "collecting":
         if (this.roundCommitted) {
           this.engine.nextRound();
           this.roundStarted = false;
@@ -258,6 +280,7 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
         [id, (this.sessionScores.get(id) ?? 0n).toString()])),
       serverTime: Date.now(), nextAt: this.nextAt,
       canChangeSeats, canBet: connected && canChangeSeats, mySeat,
+      rebetAmount: connected && mySeat !== null ? this.engine.rebetAmount(mySeat, viewerId) : 0,
       activeTurn: turn ? { ...turn, actions: connected && turn.userId === viewerId ? turn.actions : [] } : null,
       settlement: this.roundCommitted ? view.settlement : null,
       settlementPending: this.scoreBlocked,

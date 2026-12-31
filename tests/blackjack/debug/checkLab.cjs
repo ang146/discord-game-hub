@@ -1,0 +1,103 @@
+
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const {spawn} = require("node:child_process");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blackjack-lab-cdp-"));
+const browser = spawn(process.env.CHROME_BIN || "C:/Program Files/Google/Chrome/Application/chrome.exe", [
+  "--headless=new", "--mute-audio", "--disable-background-networking", "--disable-sync", "--disable-extensions",
+  "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0",
+  "--user-data-dir="+path.join(dir,"profile"), "--window-size=1280,800", "about:blank"
+], {windowsHide:true,stdio:"ignore"});
+const wait = ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label,timeout=10000) {
+  const end=Date.now()+timeout;
+  do { try{const v=await fn();if(v)return v;}catch{} await wait(75); } while(Date.now()<end);
+  throw Error("Timed out: "+label);
+}
+let socket;
+(async()=>{
+  const port=await until(()=>fs.readFileSync(path.join(dir,"profile","DevToolsActivePort"),"utf8").split("\n")[0],"debug port");
+  const target=await until(async()=> (await (await fetch("http://127.0.0.1:"+port+"/json")).json()).find(t=>t.type==="page"),"tab");
+  socket=new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
+  let id=0;const pending=new Map();
+  socket.onmessage=event=>{
+    const r=JSON.parse(event.data),p=pending.get(r.id);if(p){pending.delete(r.id);r.error?p.reject(Error(JSON.stringify(r.error))):p.resolve(r.result);}
+  };
+  const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params}));});
+  const evalJs=async expression=>{const result=await call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(result.exceptionDetails.text);return result.result.value;};
+  const evalCheck=expression=>until(()=>evalJs(expression),expression);
+  await call("Page.enable");
+  await call("Page.navigate",{url:"http://127.0.0.1:5174/tests/blackjack/debug/"});
+  await evalCheck('document.querySelector("[data-phase=betting]") !== null');
+  await evalCheck('document.querySelector("[data-blackjack-shoe]") !== null');
+  const click=async selector=>evalJs('document.querySelector('+JSON.stringify(selector)+').click()');
+  const screen=async name=>{const r=await call("Page.captureScreenshot",{format:"png"});fs.writeFileSync(path.join(dir,name+".png"),Buffer.from(r.data,"base64"));};
+  const button=async name=>evalJs('Array.from(document.querySelectorAll("button")).find(b=>b.ariaLabel==='+JSON.stringify(name)+'||b.textContent==='+JSON.stringify(name)+').click()');
+  const select=async(id,value)=>evalJs('(()=>{const e=document.getElementById('+JSON.stringify(id)+');e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("change"));})()');
+  for(const [shoe,discard] of [["75","25"],["50","50"],["25","75"],["100","0"]]){
+    await select("shoe-stage",shoe);
+    await evalCheck('document.querySelector("[data-blackjack-shoe]").dataset.pileLevel==='+JSON.stringify(shoe)+' && document.querySelector("[data-blackjack-discard]").dataset.pileLevel==='+JSON.stringify(discard));
+    await screen("shoe-"+shoe);
+  }
+  await screen("betting");
+  await button("Rebet");
+  await evalCheck(`document.querySelector('[data-wager="600"]') !== null`);
+  await click('[data-mode="deal"]');
+  await evalCheck('document.querySelector("[data-phase=dealing]") !== null');
+  await evalCheck('document.querySelector("[data-animation=deal]") !== null'); await screen("dealing");
+  await evalCheck('document.querySelector("[data-phase=playerTurns]") !== null && document.querySelector("[data-action=stand]") !== null');
+  await evalCheck('document.querySelector("[data-preselect=true]") !== null');
+  await click('[data-action="stand"]');
+  await evalCheck('document.querySelector("[data-action=stand][aria-pressed=true]") !== null');
+  await click('[data-action="stand"]');
+  await evalCheck('document.querySelector("[data-action=stand][aria-pressed=false]") !== null');
+  await click('[data-action="hit"]');
+  await evalCheck('document.querySelector("[data-action=hit][aria-pressed=true]") !== null');
+  await evalCheck('document.querySelector("[data-indicator=hit]") !== null');
+  await screen("opponent-hit");
+  await evalCheck('document.querySelector("[data-indicator=stand]") !== null');
+  await screen("preselect");
+  await until(()=>evalJs('document.querySelectorAll("[data-seat=\\\"3\\\"] [data-card-target]").length===3 && document.querySelector("[data-preselect=false]") !== null'),"queued hit executes once",18000);
+  await screen("actions");
+  await click('[data-mode="reconnect"]'); await wait(60); if(await evalJs('document.querySelector("[data-animation]") !== null')) throw Error("Reconnection replayed old animation");
+  await evalCheck('document.querySelector("[data-phase=playerTurns]") !== null && document.querySelector("[data-action=stand]") !== null');
+  await click('[data-mode="win"]');
+  await evalCheck('document.querySelector("[data-phase=settlement]") !== null');
+  await screen("settlement");
+  await click('[data-mode="collect"]');
+  await evalCheck('document.querySelector("[data-phase=collecting]") !== null && document.querySelector("[data-animation=collect]") !== null');
+  await evalCheck('document.querySelector("[data-phase=betting]") !== null');
+  await click('[data-mode="split"]');
+  await evalCheck('document.querySelector("[data-action=split]") !== null');
+  await click('[data-action="split"]');
+  await evalCheck(`document.querySelectorAll('[data-seat="3"] [data-stack]').length===2`);
+  await screen("split");
+  await click('[data-mode="long"]');
+  await evalCheck('document.querySelectorAll("[data-stack]").length===7 && document.querySelectorAll("[data-stack] [data-card-target]").length>=45');
+  await screen("long-hands");
+  for (const size of ["844x390", "500x500", "640x320"]) {
+    await evalJs('(()=>{const v=document.getElementById("viewport");v.value='+JSON.stringify(size)+';v.dispatchEvent(new Event("change"));})()');
+    await wait(100);
+    await screen("long-"+size);
+  }
+  const count=await evalJs('document.querySelectorAll("[data-card-target]").length');
+  if(count!==55)throw Error("Expected 55 cards in long scenario, got "+count);
+  await click('[data-mode="collect"]');
+  await evalCheck('document.querySelector("[data-phase=collecting]") !== null && document.querySelectorAll("[data-animation=collect]").length===55');
+  await screen("long-collect");
+  await evalCheck('document.querySelector("[data-phase=betting]") !== null && document.querySelectorAll("[data-card-target], [data-animation=collect]").length===0');
+  await select("deck-count","2");
+  await evalCheck('document.querySelector("[data-phase=waiting]")!==null');
+  await select("shoe-stage","near-cut");
+  await click('[data-mode="natural"]');
+  await evalCheck('document.querySelector("[data-cut-card]")!==null && document.querySelector("[data-phase=dealing]")!==null');
+  await screen("cut-card");
+  await evalCheck('document.querySelector("[data-phase=settlement]")!==null && document.querySelector("[data-cut-card]")!==null');
+  await click('[data-mode="collect"]');
+  await evalCheck('document.querySelector("[data-phase=betting]")!==null && document.querySelector("[data-blackjack-shoe]").dataset.pileLevel==="100" && document.querySelector("[data-blackjack-discard]").dataset.pileLevel==="0" && document.querySelector("[data-cut-card]")===null');
+  console.log("Local UI lab checks passed:",dir);
+  await call("Browser.close").catch(()=>{});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{if(socket)socket.close();browser.kill();});
+setTimeout(()=>{browser.kill();if(socket)socket.close();process.exit(2);},60000).unref();

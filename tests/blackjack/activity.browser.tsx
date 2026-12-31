@@ -126,7 +126,7 @@ function checkLayout(felt: Element) {
       check(corner.children.length === 2 && rect(corner).left >= box.left && rect(corner).bottom <= box.bottom,
         "missing index");
       for (const pip of [corner, card.firstElementChild!]) {
-        if (!rect(pip).width && pip !== corner && cards.length > 2) continue;
+        if (!rect(pip).width && pip !== corner && cards.length > 2 && parent.width <= (cards.length >= 6 ? 120 : cards.length === 5 ? 96 : cards.length === 4 ? 80 : 65)) continue;
         const [rank, suit] = Array.from(pip.children);
         check(rank.textContent && suit.textContent && rect(rank).width && rect(suit).width &&
           getComputedStyle(rank).color === getComputedStyle(suit).color, "rank and suit");
@@ -135,7 +135,7 @@ function checkLayout(felt: Element) {
           check(b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom,
             "index outside card");
           const above = cards[i + 1] && rect(cards[i + 1]);
-          check(!above || b.right <= above.left || b.top >= above.bottom, "covered " + part.textContent);
+          check(!above || b.right <= above.left || b.top >= above.bottom, "covered " + part.textContent + " " + (pip === corner ? "BR" : "TL") + " " + JSON.stringify([b,above,box]) + " stack " + cards.length);
         }
       }
       if (cards[i + 1]) {
@@ -161,7 +161,21 @@ async function verify() {
   find('[data-category="casino"] button')!.click();
   await reply(events.CHANGE_SELECTED_GAME, waiting, { roomId: "room", gameId: "blackjack" });
   const felt = find("[data-phase]");
-  check(felt && felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "waiting");
+  check(felt && felt.textContent.includes("123456") && document.body.textContent?.includes("Room settings"), "waiting");
+  click("Room settings");
+  const deckOptions=Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]'));
+  check(deckOptions.length===4 && deckOptions[2].checked, "default six decks");
+  flushSync(()=>deckOptions[1].click());
+  click("Save settings");
+  await reply(events.UPDATE_PRE_GAME_CONFIG,{...waiting,preGameConfiguration:{deckCount:4}},{roomId:"room",configuration:{deckCount:4}});
+  click("Room settings");
+  check(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')[1].checked, "selected four decks retained");
+  click("Cancel");
+  push({...waiting,hostUserId:"0"});
+  click("Room settings");
+  check(Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')).every(el=>el.matches(":disabled")), "nonhost read only");
+  click("Cancel");
+  push(waiting);
   click("Blackjack");
   check(find('[data-category="cards"] button'), "host switch");
   click("Close");
@@ -170,7 +184,7 @@ async function verify() {
     members: waiting.members.map(m => ({ ...m, ready: true })) }, { roomId: "room", ready: true });
   check(find('[role="timer"]')?.textContent === "5", "countdown");
   push(live(betting()));
-  check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456"), "start");
+  check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "start");
   click("200");
   for (let i = 0; i < 3; i++) { click("Place bet 200"); await tick(); }
   for (const amount of [200,400,600]) {
@@ -180,10 +194,19 @@ async function verify() {
     check(find('[data-seat="3"] [data-wager]')?.dataset.wager === String(amount), "amount " + amount);
   }
   check(find('[role="timer"]')?.textContent === "8", "bet timer");
+  const lines=Array.from(find('[data-betting="true"]')!.children).map(e=>e.getBoundingClientRect());
+  check(lines.length===3 && lines[0].bottom<=lines[1].top && lines[1].bottom<=lines[2].top,"three betting status rows");
   for (const [label, kind, amount] of [["Double bet","double",1200],["Undo","undo",600],["Clear","clear",0]] as const) {
     click(label);
     await reply(BLACKJACK_ACTION, live(betting(amount)), { ...target, kind: "bet", action: { kind } });
   }
+  push(live({...betting(), rebetAmount:600}));
+  click("Rebet");
+  await reply(BLACKJACK_ACTION,live({...betting(600),rebetAmount:600}),{...target,kind:"bet",action:{kind:"rebet"}});
+  check(find('[data-seat="3"] [data-wager]')?.dataset.wager === "600", "rebet amount");
+  click("Clear");
+  await reply(BLACKJACK_ACTION,live(betting()),{...target,kind:"bet",action:{kind:"clear"}});
+  check(felt.querySelector('[data-blackjack-shoe]')&&felt.querySelector('[data-blackjack-discard]'), "shoe and discard");
   const vacant = {
     ...live(betting()), members: room.members.slice(0, 5),
     seats: room.seats.map(s => s.seatNumber === 6 ? { ...s, userId: null } : s),
@@ -203,7 +226,7 @@ async function verify() {
     seats: vacant.seats.map(s => s.seatNumber === 6 ? { ...s, userId: "2" } : s.userId === "2" ? { ...s, userId: null } : s),
   }, { roomId: "room", seatNumber: 6 });
   check(find('[data-seat="6"] [aria-label="Place bet 200"]'), "moved bettor");
-  for (const phase of ["dealing", "playerTurns", "dealerTurn", "settlement"]) {
+  for (const phase of ["dealing", "dealerCheck", "playerTurns", "dealerTurn", "settlement", "collecting"]) {
     push({ ...vacant, game: { ...betting(), phase } });
     check(seat().disabled && !seat().textContent, "locked " + phase);
   }
@@ -223,6 +246,28 @@ async function verify() {
   push(live({ ...betting(200), phase: "dealing", canBet: false, canChangeSeats: false }));
   await reply(BLACKJACK_ACTION, live(betting(200)));
   check(find('[data-phase="dealing"]'), "late ack");
+  // A queued decision remains private until the exact authorised turn.
+  const prior = playing();
+  prior.players[2].hands[0] = {...prior.players[2].hands[0], status:"pending"};
+  prior.players[5].hands[0] = {...prior.players[5].hands[0], status:"stood"};
+  prior.activeTurn = {...prior.activeTurn!,seat:3,userId:"3",turnId:6};
+  push(live(prior));
+  check(find('[data-indicator="stand"]') && find('[data-preselect="true"]'), "stand and preselect available");
+  click("Hit");
+  check(find('[data-action="hit"][aria-pressed="true"]') && !requests.length, "queue private");
+  checkLayout(felt);
+  click("Stand");
+  check(find('[data-action="stand"][aria-pressed="true"]') && !requests.length, "replace queue");
+  click("Stand");
+  check(find('[data-action="stand"][aria-pressed="false"]') && !requests.length, "cancel queue");
+  click("Split");
+  check(!requests.length, "no early request");
+  push(live(playing()));
+  await tick();
+  check(requests.length === 1, "one automatic action on actual turn");
+  await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
+  check(!requests.length, "queued action consumed");
+  // Fresh snapshot for the existing normal-action fixture.
   push(live(playing()));
   check(find('[aria-label="Hole card"]')?.textContent === "" && find('[role="timer"]')?.textContent === "15", "offer");
   checkLayout(felt);
@@ -230,7 +275,7 @@ async function verify() {
   await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
   click("Hit");
   await reply(BLACKJACK_ACTION, live(settled), { ...target, kind: "act", turnId: 8, action: "hit" });
-  check(felt.textContent.includes("Loss -6") && felt.textContent.includes("Win +6") && !find('[aria-label="Hole card"]'), "results");
+  check(felt.textContent.includes("Lose -6") && felt.textContent.includes("Win +6") && !find('[aria-label="Hole card"]'), "results");
   push(watching({ ...playing(), players: playing().players.filter(p => p.seat !== 2) }));
   check(find('[data-seat="3"] button:disabled') && !find('[role="progressbar"]'), "spectator");
   // Stress both outer seats against the header and the centre seats against the dealer.

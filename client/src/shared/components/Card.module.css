@@ -229,6 +229,7 @@
 }
 .stacked .pipTL {
   display: var(--stack-index-display, flex);
+  font-size: var(--stack-index-size, var(--pip-size, 12px));
   flex-direction: var(--stack-index-direction, row);
   top: 2%;
   left: var(--stack-index-left, 7%);
