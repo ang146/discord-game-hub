@@ -1,4 +1,4 @@
-"""Original procedural Blackjack shuffle, chips and tick. Card movements use licensed Kenney recordings instead."""
+"""Original procedural Blackjack warning tick. Other effects use licensed Kenney recordings."""
 import math
 import random
 import struct
@@ -58,35 +58,14 @@ def write(name, samples, peak):
         f.writeframes(b"".join(struct.pack("<h", round(v * scale * 32767)) for v in samples))
 
 
-# Preserve the original random stream for the four retained effects after
-# retiring synthesized card movement cues.
-for _ in range(sum(round(d*RATE) for d in (.135,.12,.038)+(.17,)*5+(.038,)*3)):
-    rng.uniform(-1,1)
-
-# Riffled paper interleaving, then a brief squaring tap.
-x = blank(.74)
-for i in range(24):
-    at = .055 + i * .021 + rng.uniform(-.008, .008)
-    texture(x, at, .052, rng.uniform(.23,.50), 620, 9200, .002, .012)
-    clack(x, at + .008, rng.uniform(.09,.19), pitch=rng.uniform(1.05,1.35))
-texture(x, .53, .128, .45, 330, 5400, .012, .042)
-clack(x, .665, .40, pitch=.75)
-write("blackjack-shuffle", x, .53)
-
-# Two or three short hard rim impacts, without a ringing metallic coin tone.
-x = blank(.24)
-for at,g,pitch in [(0.008,.75,1.05),(.041,.52,.87),(.079,.27,1.15)]:
-    clack(x, at, g, pitch, hard=True)
-write("blackjack-chip", x, .55)
-
-# Chips pulled/slid away and picked up.
-x = blank(.30)
-texture(x, .006, .15, .48, 220, 4000, .018, .07)
-for at,g,pitch in [(.06,.34,.82),(.12,.52,1.0),(.17,.18,.95)]:
-    clack(x, at, g, pitch, hard=True)
-write("blackjack-chip-clear", x, .47)
-
-for _ in range(sum(round(d*RATE) for d in (.105,.079,.038))):
+# Preserve the original random stream for the retained countdown tick.
+# All card/chip/shuffle effects were replaced by licensed recordings.
+used = sum(round(d*RATE) for d in (.135,.12,.038)+(.17,)*5+(.038,)*3)
+used += 24*(4+round(.052*RATE)+round(.038*RATE))
+used += round(.128*RATE)+round(.038*RATE)
+used += 3*round(.056*RATE)+round(.15*RATE)+3*round(.056*RATE)
+used += sum(round(d*RATE) for d in (.105,.079,.038))
+for _ in range(used):
     rng.uniform(-1,1)
 
 # Quiet, brief dry tick, independent of the musical soundtrack.

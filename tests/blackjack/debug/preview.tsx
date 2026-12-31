@@ -12,13 +12,15 @@ import { PlatformAudio, createPlatformAudio, type AudioSettings, type Cue } from
 const root = createRoot(document.getElementById("game")!);
 let audioSettings: AudioSettings = { music: 0, effects: 45, musicMuted: true, effectsMuted: false };
 const audioPlayer = createPlatformAudio(audioSettings);
+audioPlayer.prepare("blackjack");
+audioPlayer.prepare("dice");
 function changeAudio(next: AudioSettings) { audioSettings = next; audioPlayer.apply(next); render(); }
 for (const event of ["pointerdown", "keydown", "click"]) window.addEventListener(event, audioPlayer.unlock, true);
 window.addEventListener("pagehide", audioPlayer.dispose, {once:true});
 document.getElementById("sfx-volume")!.addEventListener("input", e => changeAudio({...audioSettings,effects:(e.target as HTMLInputElement).valueAsNumber}));
 document.getElementById("sfx-mute")!.addEventListener("change", e => changeAudio({...audioSettings,effectsMuted:(e.target as HTMLInputElement).checked}));
 document.getElementById("sfx-play")!.addEventListener("click", () => {
-  audioPlayer.cue((document.getElementById("sfx-sample") as HTMLSelectElement).value as Cue);
+  void audioPlayer.preview((document.getElementById("sfx-sample") as HTMLSelectElement).value as Cue);
 });
 const order = blackjackPlayOrder;
 const card = (rank: BlackjackCard["rank"], suit = 0): BlackjackCard => ({ rank, suit: SUITS[suit % 4] });

@@ -1,13 +1,15 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import type { BlackjackGameSnapshot } from "../../../../shared/games/blackjack/types";
-import { useCue } from "../../platform/audio/audio";
+import { PlatformAudio } from "../../platform/audio/audio";
 import { blackjackCountdownCue, blackjackCues, type CountdownSample } from "./blackjackAudio";
 
 export function useBlackjackAudio(
   game: BlackjackGameSnapshot | undefined, disconnected: boolean, userId: string,
   actionKey: string | null, seconds: number | null,
 ) {
-  const cue = useCue();
+  const player = useContext(PlatformAudio)?.player;
+  const cue = player?.cue;
+  useEffect(() => { player?.prepare("blackjack"); }, [player]);
   const previous = useRef<{ game: BlackjackGameSnapshot | undefined; disconnected: boolean; userId: string } | null>(null);
   const countdown = useRef<CountdownSample | null>(null);
 

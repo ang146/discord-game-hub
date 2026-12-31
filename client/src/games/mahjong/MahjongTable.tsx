@@ -1,7 +1,7 @@
 import { botSeatName } from "../../../../shared/platform/botSeatNames";
 import { MahjongWall, type WallMotion } from "./MahjongWall";
 import { useCue } from "../../platform/audio/audio";
-import { mahjongCues } from "./mahjongAudio";
+import { mahjongCues, mahjongCueDelay } from "./mahjongAudio";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { MAHJONG_COLLECTION_MS, MAHJONG_CLAIM_WINDOW_MS, MAHJONG_FAN_HINT_MS, type MahjongAction, type MahjongRequest, type MahjongSnapshot } from "../../../../shared/games/mahjong/v2Mahjong";
 import { zhHK } from "../../shared/i18n/messages";
@@ -222,10 +222,10 @@ export function MahjongTable(props: Props) {
   const cue = useCue();
   const previous = useRef<MahjongSnapshot | undefined>(undefined);
   useEffect(() => {
-    const cues = mahjongCues(previous.current, game);
+    const cues = mahjongCues(previous.current, game, props.room.serverTime);
     previous.current = game;
-    cues.forEach((name, index) => cue?.(name, index * 0.12));
-  }, [game, cue]);
+    cues.forEach((name, index) => cue?.(name, mahjongCueDelay(cues, index)));
+  }, [game, cue, props.room.serverTime]);
   const previousWall = useRef<WallMotion | undefined>(undefined);
   const viewer = props.room.seats.findIndex(seat => seat.userId === props.userId);
   const callouts = useMahjongActionCallouts(game,viewer);

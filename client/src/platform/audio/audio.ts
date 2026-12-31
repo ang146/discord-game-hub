@@ -1,10 +1,30 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
-const clips = ["deal", "select", "play", "turn", "win", "egg",
-  "blackjack-deal", "blackjack-collect", "blackjack-shuffle",
-  "blackjack-chip", "blackjack-chip-clear", "blackjack-flip", "blackjack-tick"] as const;
-type Clip = typeof clips[number];
-export type Cue = Clip | "pass";
+const sharedClips = ["deal", "select", "play", "turn", "win", "egg"] as const;
+const numbered = (name: string, count: number) => Array.from({length:count}, (_, i) => name + "-" + (i + 1));
+export const audioVariants = {
+  "blackjack-deal": numbered("blackjack-deal", 8),
+  "blackjack-collect": numbered("blackjack-collect", 4),
+  "blackjack-shuffle": numbered("blackjack-shuffle", 3),
+  "blackjack-chip": numbered("blackjack-chip", 7),
+  "blackjack-chip-clear": numbered("blackjack-chip-clear", 6),
+  "blackjack-flip": numbered("blackjack-flip", 4),
+  "dice-shake": numbered("dice-shake", 3),
+  "dice-throw": numbered("dice-throw", 3),
+} as const;
+export type Cue = typeof sharedClips[number] | keyof typeof audioVariants | "blackjack-tick" | "pass";
+type AudioBank = "blackjack" | "dice";
+const banks: Record<AudioBank, string[]> = {
+  blackjack: [...Object.entries(audioVariants).filter(([name]) => name.startsWith("blackjack-")).flatMap(([, clips]) => clips), "blackjack-tick"],
+  dice: [...audioVariants["dice-shake"], ...audioVariants["dice-throw"]],
+};
+function clipsFor(name: Cue): readonly string[] {
+  return name in audioVariants ? audioVariants[name as keyof typeof audioVariants] : [name === "pass" ? "play" : name];
+}
+export function chooseAudioVariant(loaded: readonly string[], previous: string | undefined, random = Math.random): string | undefined {
+  const choices = loaded.length > 1 ? loaded.filter(clip => clip !== previous) : loaded;
+  return choices[Math.floor(random() * choices.length)];
+}
 export type AudioSettings = {
   music: number;
   effects: number;
@@ -31,13 +51,17 @@ export function readAudioSettings(userId: string): AudioSettings {
 }
 
 // One streaming loop for the Activity. Only the short effects are decoded into memory.
-export function createPlatformAudio(initial: AudioSettings) {
+export function createPlatformAudio(initial: AudioSettings, random = Math.random) {
   let settings = initial;
   let context: AudioContext | undefined;
   let music: HTMLAudioElement | undefined;
   let musicGain: GainNode;
   let effectsGain: GainNode;
-  const buffers = new Map<Clip, AudioBuffer>();
+  const buffers = new Map<string, AudioBuffer>();
+  const requested = new Set<string>(sharedClips);
+  const loading = new Map<string, Promise<void>>();
+  const lastVariant = new Map<Cue, string>();
+  let previewGeneration = 0;
   const playing = new Set<AudioBufferSourceNode>();
 
   function apply(next: AudioSettings) {
@@ -48,6 +72,27 @@ export function createPlatformAudio(initial: AudioSettings) {
     if (!musicGain.gain.value) music.pause();
     else if (music.paused) void music.play().catch(() => { /* Retry on the next gesture. */ });
     if (!effectsGain.gain.value) stopEffects();
+  }
+
+  function load(clip: string, ctx: AudioContext) {
+    if (buffers.has(clip)) return Promise.resolve();
+    const pending = loading.get(clip);
+    if (pending) return pending;
+    const work = fetch("/audio/" + clip + ".wav")
+      .then(response => response.arrayBuffer())
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .then(buffer => { if (context === ctx) buffers.set(clip, buffer); })
+      .catch(() => { /* A missing sound must not interrupt play. */ })
+      .finally(() => { if (context === ctx) loading.delete(clip); });
+    loading.set(clip, work);
+    return work;
+  }
+
+  function prepare(bank: AudioBank) {
+    for (const clip of banks[bank]) {
+      requested.add(clip);
+      if (context) void load(clip, context);
+    }
   }
 
   function unlock() {
@@ -63,13 +108,7 @@ export function createPlatformAudio(initial: AudioSettings) {
         effectsGain.connect(ctx.destination);
         context = ctx;
         music = track;
-        for (const clip of clips) {
-          void fetch(`/audio/${clip}.wav`)
-            .then(response => response.arrayBuffer())
-            .then(bytes => ctx.decodeAudioData(bytes))
-            .then(buffer => { if (context === ctx) buffers.set(clip, buffer); })
-            .catch(() => { /* A missing sound must not interrupt play. */ });
-        }
+        for (const clip of requested) void load(clip, ctx);
       }
       if (context.state !== "running") void context.resume().catch(() => {});
       if (music?.paused) apply(settings);
@@ -79,15 +118,20 @@ export function createPlatformAudio(initial: AudioSettings) {
   }
 
   function stopEffects() {
+    previewGeneration++;
     for (const source of playing) source.stop();
     playing.clear();
   }
 
   function cue(name: Cue, delay = 0) {
-    const buffer = buffers.get(name === "pass" ? "play" : name);
-    if (!context || context.state !== "running" || !buffer || !effectsGain.gain.value) return;
+    if (!context || context.state !== "running" || !effectsGain.gain.value) return;
+    const available = clipsFor(name).filter(clip => buffers.has(clip));
+    const clip = chooseAudioVariant(available, lastVariant.get(name), random);
+    if (!clip) return;
     if (name === "win") stopEffects();
     if (playing.size >= 3) return;
+    const buffer = buffers.get(clip)!;
+    lastVariant.set(name, clip);
     const source = context.createBufferSource();
     source.buffer = buffer;
     const level = context.createGain();
@@ -99,6 +143,20 @@ export function createPlatformAudio(initial: AudioSettings) {
     source.start(context.currentTime + delay);
   }
 
+  /** A deliberate preview can wait for the first gesture/decode; game cues
+   * never queue or replay when a client has not unlocked audio. */
+  async function preview(name: Cue) {
+    if (name.startsWith("blackjack-")) prepare("blackjack");
+    if (name.startsWith("dice-")) prepare("dice");
+    unlock();
+    const ctx = context;
+    if (!ctx) return;
+    const generation = ++previewGeneration;
+    await Promise.all(clipsFor(name).map(clip => load(clip, ctx)));
+    if (ctx.state !== "running") await ctx.resume().catch(() => {});
+    if (context === ctx && generation === previewGeneration) cue(name);
+  }
+
   function dispose() {
     stopEffects();
     music?.pause();
@@ -107,9 +165,11 @@ export function createPlatformAudio(initial: AudioSettings) {
     void context?.close().catch(() => {});
     context = undefined;
     buffers.clear();
+    loading.clear();
+    lastVariant.clear();
   }
 
-  return { apply, unlock, cue, stopEffects, dispose };
+  return { apply, unlock, cue, prepare, preview, stopEffects, dispose };
 }
 
 export function saveAudioSettings(userId: string, settings: AudioSettings) {

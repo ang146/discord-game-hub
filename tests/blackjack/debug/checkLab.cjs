@@ -34,7 +34,7 @@ let socket;
     const decode=AudioContext.prototype.decodeAudioData;
     AudioContext.prototype.decodeAudioData=function(...args){return decode.apply(this,args).then(b=>{window.decodedClips++;return b;});};
     const start=AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start=function(...args){window.audioStarts.push({seconds:this.buffer?.duration,at:performance.now()});return start.apply(this,args);};
+    AudioBufferSourceNode.prototype.start=function(...args){let signature=2166136261;if(this.buffer)for(const v of this.buffer.getChannelData(0))signature=Math.imul(signature^(Math.round(v*32767)&65535),16777619);window.audioStarts.push({seconds:this.buffer?.duration,at:performance.now(),signature});return start.apply(this,args);};
   `});
   await call("Page.navigate",{url:"http://127.0.0.1:5174/tests/blackjack/debug/"});
   await evalCheck('document.querySelector("[data-phase=betting]") !== null');
@@ -47,14 +47,21 @@ let socket;
   const {x,y}=await evalJs('(()=>{const b=document.getElementById("sfx-play").getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};})()');
   await call("Input.dispatchMouseEvent",{type:"mousePressed",x,y,button:"left",clickCount:1});
   await call("Input.dispatchMouseEvent",{type:"mouseReleased",x,y,button:"left",clickCount:1});
-  await evalCheck("window.decodedClips===13");
+  await evalCheck("window.decodedClips===45");
   const near=(duration)=>'Math.abs(s.seconds-'+duration+')<0.002';
   const soundCount=duration=>evalJs('window.audioStarts.filter(s=>'+near(duration)+').length');
-  for (const [name,duration] of [["blackjack-deal",.21],["blackjack-collect",.49],["blackjack-shuffle",.74],["blackjack-chip",.24],["blackjack-chip-clear",.30],["blackjack-flip",.26],["blackjack-tick",.10]]) {
-    const before=await soundCount(duration);
-    await select("sfx-sample",name);await click("#sfx-play");
-    await evalCheck('window.audioStarts.filter(s=>'+near(duration)+').length==='+ (before+1));
-    await wait((duration+.04)*1000);
+  await evalCheck('window.audioStarts.some(s=>'+near(.21)+')');
+  await wait(250);
+  for (const [name,duration,count] of [["blackjack-deal",.21,8],["blackjack-collect",.49,4],["blackjack-shuffle",.74,3],["blackjack-chip",.24,7],["blackjack-chip-clear",.30,6],["blackjack-flip",.26,4],["blackjack-tick",.10,1],["dice-shake",1.45,3],["dice-throw",.56,3]]) {
+    const signatures=[];
+    for(let i=0;i<(count>1?2:1);i++){
+      const before=await soundCount(duration);
+      await select("sfx-sample",name);await click("#sfx-play");
+      await evalCheck('window.audioStarts.filter(s=>'+near(duration)+').length==='+ (before+1));
+      signatures.push(await evalJs('window.audioStarts.filter(s=>'+near(duration)+').at(-1).signature'));
+      await wait((duration+.07)*1000);
+    }
+    if(count>1 && signatures[0]===signatures[1])throw Error("Adjacent repeated audio variant: "+name);
   }
   await click("#sfx-mute");
   const muted=await evalJs("window.audioStarts.length");
@@ -173,8 +180,8 @@ let socket;
   if(times.slice(1).some((t,i)=>t-times[i]<750||t-times[i]>1250))throw Error("Warning ticks not spaced roughly one second apart: "+times);
   await wait(1500);
   if(await soundCount(.10)!==3)throw Error("Unexpected warning replay");
-  console.log("Audio checks: seven decoded foley assets, mute, live deal/bet and three timed ticks passed.");
+  console.log("Audio checks: all 45 clips decoded, eight randomized pools without adjacent duplicates, mute, live deal/bet and three timed ticks passed.");
   console.log("Local UI lab checks passed:",dir);
   await call("Browser.close").catch(()=>{});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{if(socket)socket.close();browser.kill();});
-setTimeout(()=>{browser.kill();if(socket)socket.close();process.exit(2);},110000).unref();
+setTimeout(()=>{browser.kill();if(socket)socket.close();process.exit(2);},125000).unref();
