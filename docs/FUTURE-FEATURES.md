@@ -5,7 +5,7 @@ This is the outstanding product and development backlog, not a changelog. Deferr
 ## Mahjong closeout
 - Native Discord acceptance of packet dealing, round-robin opening flower replacement, and competing claim priority remains optional after automated coverage; the physical deal is implemented.
 - During deployment, validate the bundled pinned Mahjong Bot on Pi, retain its MIT notice, and record any model-author clarification.
-- Both Big Two and Mahjong are accepted; complete the deployment and release checks below before publication.
+- Both Big Two and Mahjong were accepted and released; validate newer integrated DEV changes before the next production release.
 ## Deployment & Infrastructure Strategy
 - **Environment Separation**: Distinct Discord DEV/PROD applications, stable hostnames and native PROD authentication verified. Keep Discovery off until the owner requests otherwise.
 - **Stability Controls**: First release and five-minute signed-digest pull deployment are active. Consider idle-room deployment; validate live rollback when needed (no persistent staging environment).

@@ -1,6 +1,12 @@
 # Deployment
 
-The release path is feature branches into dev, native Discord acceptance with testing-dev, then dev -> prod. No persistent staging environment is required. Production deployment will be automated only after acceptance.
+The release path is feature branches into dev, native Discord acceptance with testing-dev, then dev -> prod. No persistent staging environment is required. Production deployments follow the approved, signed-image pull workflow after acceptance.
+
+## Current release status
+
+The first production release (v1.0.0, production branch `fdd4e21`) serves Big Two and Hong Kong Mahjong on the Raspberry Pi. The five-minute production pull timer was enabled after the first deployment. DEV now includes Blackjack and the shared platform/UI updates; the GitHub DEV branch may be newer than the currently running test container. Keep DEV and PROD credentials, image tags and persistent volumes separate.
+
+The dated baseline and provisioning sections below retain the procedure and historical verification, not the live deployment state.
 
 ## Local Docker acceptance
 
@@ -46,10 +52,9 @@ Native container health, compiled JavaScript/CSS, public config and Socket.IO po
 
 - Recheck the upstream browser SDK advisory before public release. The 2026-12-29 dependency update cleared all eight server advisories; both AMD64 and ARM64 production containers report zero server vulnerabilities. The qs override pins 6.16.3 (a patched compatible 6.x release); Vitest 5.1.2 is patched and all 520 tests passed. The full workspace audit still flags two high package entries for [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5): official Discord Embedded SDK 2.5.0 still depends on Zod 3, while the fix is Zod 4.6.6+. [Upstream migration](https://github.com/discord/embedded-app-sdk/pull/398) is pending. Do not force the incompatible Zod major or install an unreviewed SDK fork.
 
-- Native Discord acceptance on the Docker build, including both games, OAuth, reconnect and preferences.
+- Native Discord acceptance of the latest three-game DEV Docker build, including Blackjack multiplayer, reconnect, virtual scores and preferences.
 - Verify physical Pi host reboot recovery and concurrent-room performance when needed. Native image startup, single-table model benchmarks and container recreation passed.
-- Verify the separate PROD Discord application against the first authorized deployment.
-- First authorized CI publish, signing and real PROD deployment; enable the five-minute pull timer after validation.
+- Verify the separate PROD Discord application after each authorized production update.
 
 ## Pull a tested DEV image on Windows
 
@@ -64,7 +69,7 @@ This uses the tested image without rebuilding locally. Clear GAME_HUB_IMAGE to r
 
 ## CI and pull-based production CD
 
-The existing DEV tunnel maps activity-dev.icytalenty.uk to the Windows host on 5173; the separate PROD tunnel maps activity.icytalenty.uk to Pi loopback 18080. Both connectors and DNS routes were verified. The game origin is intentionally stopped until release; a 502 is expected before deployment. No inbound router port is required. The PROD cloudflared connector runs separately from the game, with its token in a private file outside Git.
+The existing DEV tunnel maps activity-dev.icytalenty.uk to the Windows host on 5173; the separate PROD tunnel maps activity.icytalenty.uk to Pi loopback 18080. Both connectors and DNS routes were verified. The production origin is deployed; the DEV origin runs on demand for testing. No inbound router port is required. The PROD cloudflared connector runs separately from the game, with its token in a private file outside Git.
 
 The public repository uses GitHub-hosted runners, not a self-hosted runner on the Pi. The workflow in .github/workflows/ci.yml checks PRs and dev/prod pushes. Only a successful push to dev or prod in the owner's repository can publish that environment's image. PRs and manual CI dispatch do not publish:
 
@@ -93,4 +98,4 @@ Updates restart in-memory rooms and games; graceful drain/idle-only deployment i
 
 ### CI/CD verification status
 
-525 gameplay tests, typecheck, lint, build, workflow actionlint and native Pi ARM64 smoke script passed. The CD regression harness covers initial install, unchanged digest, invalid/unsigned image rejection, pull failure, missing rollback image, failed deployment rollback, failed-digest suppression, manual retry, new release and failed initial deployment. Production Compose and systemd user unit syntax were verified on Pi, and the pinned Cosign v3.1.7 ARM64 image runs. The registry publish/sign/verify chain and live deployment await the first authorized GitHub Actions production release; the Pi scripts and user timer files are prepared, the real PROD Compose config validates without printing secrets, and the timer is disabled/inactive. Neither a production image nor the auto-deploy timer has been activated yet.
+525 gameplay tests, typecheck, lint, build, workflow actionlint and native Pi ARM64 smoke script passed. The CD regression harness covers initial install, unchanged digest, invalid/unsigned image rejection, pull failure, missing rollback image, failed deployment rollback, failed-digest suppression, manual retry, new release and failed initial deployment. Production Compose and systemd user unit syntax were verified on Pi, and the pinned Cosign v3.1.7 ARM64 image runs. This was the pre-release verification baseline. The first authorized production publish, signature verification and Pi deployment subsequently completed, and the five-minute timer was enabled. The production release was confirmed healthy; further changes still require DEV acceptance and explicit production approval.
