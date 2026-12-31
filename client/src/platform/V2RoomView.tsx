@@ -231,6 +231,7 @@ function RoomContent({
       {dialog === "personal" && <Modal title={t.settings} variant="personal-settings" close={()=>setDialog(null)}>
         <div className={styles.personalSettings}>
               <h3>{hk?"個人設定":"Personal preferences"}</h3>
+          <section className={styles.settingsSection} data-settings-section="general">
               <h4>{hk?"通用":"General"}</h4>
               {!blackjack && <label className={styles.sharing}>
                 <input type="checkbox" checked={room.spectatorSharing ?? false} disabled={isBusy}
@@ -243,14 +244,16 @@ function RoomContent({
                 {t.language}
                 <LanguageSelect />
               </label>
-              {(blackjack || room.game) && spectators}
               <AudioControls />
-              <LegalLinks openExternalLink={openExternalLink} />
-              {mahjong && <section><h4>{hk?"遊戲專屬設定":"Game-specific preferences"}: {t.mahjong}</h4>
+          </section>
+              {mahjong && <section className={styles.settingsSection} data-settings-section="game"><h4>{hk?"遊戲專屬設定":"Game-specific preferences"}: {t.mahjong}</h4>
                 <RadioGroup title={t.autoDraw} value={autoDraw} options={[[true,hk?"自動":"Automatic"],[false,hk?"手動":"Manual"]]} onChange={auto=>{
                   setAutoDraw(auto); try {localStorage.setItem(drawKey,auto?"auto":"manual");} catch { /* Session only. */ }
                 }}/>
               </section>}
+          <section className={styles.settingsSection} data-settings-section="room">
+              <h4>{hk?"房間資訊":"Room information"}</h4>
+              {(blackjack || room.game) && spectators}
               <dl className={styles.roomDetails}>
                 <div><dt>{t.host}</dt><dd>{hostName}</dd></div>
                 <div><dt>{t.players}</dt><dd>{seatedCount} / {room.seats.length}</dd></div>
@@ -287,7 +290,11 @@ function RoomContent({
               {isHost && otherMembers.length === 0 && (
                 <p className={styles.menuNote}>{t.hostNote}</p>
               )}
-          <CreditsLink open={()=>setDialog("credits")}/>
+          </section>
+          <footer className={styles.settingsFooter} data-settings-section="links">
+            <LegalLinks openExternalLink={openExternalLink}/>
+            <CreditsLink open={()=>setDialog("credits")}/>
+          </footer>
         </div>
       </Modal>}
       {dialog === "credits" && <CreditsDialog openExternalLink={openExternalLink} close={()=>setDialog("personal")}/>}
