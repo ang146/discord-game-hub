@@ -560,8 +560,8 @@ export function BlackjackTable({
                     : "Player's turn";
   const names = offer && room.members.find((member) => member.userId === offer.userId)?.displayName;
   const status = (
-    <div className={styles.status} data-betting={betting} aria-live="polite">
-      <span>{heading}</span>
+    <div className={styles.status} data-betting={betting} data-table-countdown={waiting || betting} aria-live="polite">
+      <span data-status-title>{heading}</span>
       {seconds != null && (
         <span className={styles.countdown} role="timer">
           {seconds}

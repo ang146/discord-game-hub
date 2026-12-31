@@ -85,7 +85,7 @@ const settled = {
 function checkLayout(felt: Element) {
   const rect = (el: Element) => el.getBoundingClientRect();
   const boxes = Array.from(document.querySelectorAll(
-    "header > *, [data-seat] > *, [data-dealer-cards], [data-dealer-cards] + span, [aria-live=polite], [role=progressbar], [data-action], [role=status]",
+    "header > *, [data-seat] > *, [data-dealer-cards], [data-dealer-cards] + span, [aria-live=polite], [data-table-countdown=true] > [role=timer], [role=progressbar], [data-action], [role=status]",
   )).filter(el => rect(el).height && rect(el).width);
   for (const [i, el] of boxes.entries()) {
     const a = rect(el);
@@ -337,10 +337,19 @@ async function verify() {
   click("Blackjack");
   check(find('[data-category="cards"] button'), "host switch");
   click("Close");
+  const titleRect = () => find('[data-table-countdown="true"]')!.getBoundingClientRect();
+  const assertTimerBelow = (before:DOMRect) => {
+    const after=titleRect(), timer=find('[role="timer"]')!.getBoundingClientRect();
+    check(["x","y","width","height"].every(key=>Math.abs(after[key as "x"|"y"|"width"|"height"]-before[key as "x"|"y"|"width"|"height"])<=1), "countdown does not shift or resize title");
+    check(timer.top >= after.bottom && Math.abs(timer.left+timer.right-after.left-after.right)<2, "countdown centered on separate row below title pill");
+  };
+  const waitingTitle=titleRect();
   click("Ready");
   await reply(events.SET_READY, { ...waiting, serverTime: 1000, startsAt: 6000,
     members: waiting.members.map(m => ({ ...m, ready: true })) }, { roomId: "room", ready: true });
   check(find('[role="timer"]')?.textContent === "5", "countdown");
+  assertTimerBelow(waitingTitle);
+  checkLayout(felt);
   push(live(betting()));
   const liveInfo = find('[data-blackjack-room-info="playing"]')!;
   const playingPanelSize = liveInfo.getBoundingClientRect();
@@ -352,6 +361,7 @@ async function verify() {
   check(find('dialog[open]')?.getAttribute("aria-label")==="Blackjack rules", "Blackjack rules during play");
   click("Close");
   check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "start");
+  const bettingTitle=titleRect();
   const betActions = Array.from(felt.querySelectorAll<HTMLButtonElement>("[data-bet-action]"));
   check(betActions.length===4 && betActions.every(b=>b.childElementCount===1 && b.firstElementChild?.getAttribute("aria-hidden")==="true" && !!b.ariaLabel && !!b.title), "icon-only betting controls with accessible labels");
   click("2");
@@ -363,6 +373,8 @@ async function verify() {
     check(find('[data-seat="3"] [data-wager]')?.dataset.wager === String(amount), "amount " + amount);
   }
   check(find('[role="timer"]')?.textContent === "8", "bet timer");
+  assertTimerBelow(bettingTitle);
+  checkLayout(felt);
   const lines=Array.from(find('[data-betting="true"]')!.children).map(e=>e.getBoundingClientRect());
   check(lines.length===2 && lines[0].bottom<=lines[1].top,"two betting status rows");
   for (const [label, kind, amount] of [["Double bet","double",1200],["Undo","undo",600],["Clear","clear",0]] as const) {
@@ -375,6 +387,7 @@ async function verify() {
   check(find('[data-seat="3"] [data-wager]')?.dataset.wager === "600", "rebet amount");
   click("Clear");
   await reply(BLACKJACK_ACTION,live(betting()),{...target,kind:"bet",seat:2,action:{kind:"clear"}});
+  check(!find('[role="timer"]') && Math.abs(titleRect().y-bettingTitle.y)<1 && Math.abs(titleRect().height-bettingTitle.height)<1, "clearing all bets leaves title in place");
   check(felt.querySelector('[data-blackjack-shoe]')&&felt.querySelector('[data-blackjack-discard]'), "shoe and discard");
   const vacant = {
     ...live(betting()), members: room.members.slice(0, 5),
