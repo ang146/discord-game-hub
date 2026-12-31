@@ -19,6 +19,7 @@ import { ScoreVisibilityPreference } from "./ScoreVisibilityPreference";
 import { WaitingTotalScore } from "./WaitingTotalScore";
 import { V2RoomPreview } from "./V2RoomPreview";
 import { GameSelector, Modal, RadioGroup, RulesDialog } from "./GameDialogs";
+import { CreditsDialog, CreditsLink } from "./CreditsDialog";
 import { gameName } from "./gameName";
 import { zhHK } from "../shared/i18n/messages";
 import type { V2GameDefinitionSnapshot } from "./types";
@@ -109,7 +110,7 @@ function RoomContent({
   const t = useMessages();
   const title = gameName(room.selectedGame,t);
   const hk = t === zhHK;
-  const [dialog,setDialog] = useState<"game"|"settings"|"rules"|"personal"|null>(null);
+  const [dialog,setDialog] = useState<"game"|"settings"|"rules"|"personal"|"credits"|null>(null);
   const [botLevel,setBotLevelDraft] = useState<BotLevel>("easy");
   const [deckCount,setDeckCountDraft] = useState<BlackjackDeckCount>(defaultBlackjackDeckCount);
   const [sideBets,setSideBetsDraft] = useState(true);
@@ -288,8 +289,10 @@ function RoomContent({
               {isHost && otherMembers.length === 0 && (
                 <p className={styles.menuNote}>{t.hostNote}</p>
               )}
+          <CreditsLink open={()=>setDialog("credits")}/>
         </div>
       </Modal>}
+      {dialog === "credits" && <CreditsDialog openExternalLink={openExternalLink} close={()=>setDialog("personal")}/>}
       {room.status === "WAITING" && dialog === "game" && <GameSelector games={games ?? [room.selectedGame]} selected={room.selectedGame.gameId}
         choose={id=>{if(id!==room.selectedGame.gameId) void onChangeGame?.(id);}} close={()=>setDialog(null)}/>}
       {dialog === "rules" && <RulesDialog mahjong={!!mahjong} close={()=>setDialog(null)}/>}

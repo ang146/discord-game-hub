@@ -7,6 +7,7 @@ import { betting, playing, room } from "./tableFixture";
 
 const games = [
   { ...room.selectedGame, gameId: "big-two", displayName: "Big Two", maxPlayers: 4 },
+  { ...room.selectedGame, gameId: "mahjong", displayName: "Hong Kong Mahjong", maxPlayers: 4 },
   room.selectedGame,
 ];
 const lobby = { guildId: "offline", rooms: [] };
@@ -158,6 +159,14 @@ async function verify() {
   const bigTwo = { ...waiting, selectedGame: games[0], seats: room.seats.slice(0,4), members: room.members.slice(0,4) };
   await reply(events.SYNC, { games, lobby, room: bigTwo });
   click("Big Two");
+  const art = Array.from(document.querySelectorAll<HTMLImageElement>('[data-game-artwork]'));
+  check(art.length===3, "registered artwork only");
+  await tick();
+  check(art.every(img=>img.complete && img.naturalWidth>0), "all three photographs load");
+  const options = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-category] button'));
+  check(options.every(b=>b.offsetWidth===144 && b.offsetHeight===112), "fixed game card geometry");
+  check(options.filter(b=>b.getAttribute("aria-pressed")==="false").every(b=>getComputedStyle(b).opacity==="0.8"), "unselected alpha");
+
   find('[data-category="casino"] button')!.click();
   await reply(events.CHANGE_SELECTED_GAME, waiting, { roomId: "room", gameId: "blackjack" });
   const felt = find("[data-phase]");
@@ -182,6 +191,15 @@ async function verify() {
   check(!Array.from(document.querySelectorAll("header > div:last-child button")).some(b=>b.textContent==="Room settings"), "room settings removed from right actions");
   check(infoPanel.getBoundingClientRect().left < width/2 && infoPanel.getBoundingClientRect().right < width/2, "left panel clear of dealer centre");
   checkLayout(felt);
+  click("Settings");
+  const settings = find('dialog[open]')!;
+  check(settings.querySelector('button:last-child') && settings.textContent.includes("Credits"), "credits entry in personal settings");
+  click("Credits");
+  const credits = find('dialog[open]')!;
+  check(credits.getAttribute("aria-label")==="Credits" && credits.textContent.includes("Gaspar Zaldo") && credits.textContent.includes("Kenney Vleugels"), "credits dialog");
+  click("Close");
+  check(find('dialog[open]')?.getAttribute("aria-label")==="Settings", "credits close returns to personal settings");
+  click("Close");
   click("Room settings");
   const deckOptions=Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]'));
   check(deckOptions.length===4 && deckOptions[2].checked, "default six decks");
@@ -365,6 +383,16 @@ async function verify() {
     check(b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height, "overflow " + el.textContent + JSON.stringify(b));
   }
   checkLayout(felt);
+  if (stage === "selector" || stage === "credits") {
+    push(waiting);
+    if (stage === "selector") {
+      click("Blackjack");
+      check(find('dialog[open]')?.getAttribute("aria-label")==="Choose game", "selector screenshot");
+    } else {
+      click("Settings"); click("Credits");
+      check(find('dialog[open]')?.getAttribute("aria-label")==="Credits", "credits screenshot");
+    }
+  }
   document.body.dataset.check = "passed";
 }
 verify().catch(error => { document.body.dataset.check = String(error); });

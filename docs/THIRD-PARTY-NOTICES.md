@@ -11,3 +11,7 @@ The new rules and platform are original. Only the pinned Mahjong Bot runtime and
 ## Existing Big Two model
 
 See [Big Two training](BIG-TWO-TRAINING.md) and the [packaged MIT notice](../server/src/games/big-two/bot/professional/LICENSE).
+
+## Game selection artwork and audio
+
+See [game selector photographs and avatar effect credits](../client/src/platform/assets/README.md) for author/source/licence information. Each photo retains its original licence instead of the application's MIT licence. See [Activity audio](AUDIO.md) for music and casino Foley credits. The in-app Credits dialog is available at the bottom of personal settings.

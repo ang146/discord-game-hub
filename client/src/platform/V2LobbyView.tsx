@@ -3,6 +3,7 @@ import type { LobbyPerson } from "../../../shared/platform/v2SocketEvents";
 import { V2Avatar } from "./V2Avatar";
 import { AudioControls } from "./audio/AudioControls";
 import { GameSelector, Modal } from "./GameDialogs";
+import { CreditsDialog, CreditsLink } from "./CreditsDialog";
 import { gameName } from "./gameName";
 import { zhHK } from "../shared/i18n/messages";
 import type { V2GameDefinitionSnapshot, V2LobbySnapshot } from "./types";
@@ -60,6 +61,7 @@ export function V2LobbyView({
   const t = useMessages();
   const [picking,setPicking] = useState(false);
   const [settings,setSettings] = useState(false);
+  const [credits,setCredits] = useState(false);
   const [sharingReset,setSharingReset] = useState(false);
   const selected = games?.find(game=>game.gameId===gameId);
   function submitCreate(event: FormEvent<HTMLFormElement>) {
@@ -104,8 +106,10 @@ export function V2LobbyView({
             liveAccount={accountScore} setScoreVisibility={onSetScoreVisibility}
             disabled={isBusy || connectionState !== "READY"}/>}
           <LegalLinks openExternalLink={openExternalLink} />
+          <CreditsLink open={()=>{setSettings(false);setCredits(true);}}/>
         </div>
       </Modal>}
+      {credits && <CreditsDialog openExternalLink={openExternalLink} close={()=>{setCredits(false);setSettings(true);}}/>}
       {people.length > 1 && (
         <div className={styles.lobbyPeople}>
           {people.map(person => (

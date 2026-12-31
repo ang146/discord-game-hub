@@ -4,6 +4,9 @@ import { zhHK } from "../shared/i18n/messages";
 import type { V2GameDefinitionSnapshot } from "./types";
 import { gameName } from "./gameName";
 import styles from "./V2Platform.module.css";
+import bigTwoArtwork from "./assets/game-bigtwo.jpg";
+import mahjongArtwork from "./assets/game-mahjong.jpg";
+import blackjackArtwork from "./assets/game-blackjack.jpg";
 
 export function Modal({ title, close, children, variant }: { title: string; close: () => void; children: ReactNode; variant?: "game-selector" }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -33,15 +36,12 @@ function gameCategory(gameId: string): GameCategory {
   return "other";
 }
 
-// The artwork slot has fixed geometry so future illustrations won't change the grid.
-function gameArtwork(gameId: string) {
-  switch (gameId) {
-    case "big-two": return "♠";
-    case "mahjong": return "🀄";
-    case "blackjack": return "21";
-    default: return "♣";
-  }
-}
+// Only known games have artwork; unregistered/future games retain a fixed placeholder.
+const gameArtwork: Readonly<Record<string, string | undefined>> = {
+  "big-two": bigTwoArtwork,
+  mahjong: mahjongArtwork,
+  blackjack: blackjackArtwork,
+};
 
 export function GameSelector({ games, selected, choose, close }: {
   games: readonly V2GameDefinitionSnapshot[]; selected?: string; choose: (id:string)=>void; close:()=>void;
@@ -62,7 +62,8 @@ export function GameSelector({ games, selected, choose, close }: {
           <div className={styles.gameOptions}>
             {options.map(game => <button key={game.gameId} type="button" className={styles.gameOption}
               aria-pressed={selected === game.gameId} onClick={() => { choose(game.gameId); close(); }}>
-              <span className={styles.gameOptionArtwork} aria-hidden="true">{gameArtwork(game.gameId)}</span>
+              <span className={styles.gameOptionArtwork} aria-hidden="true">{gameArtwork[game.gameId] ?
+                <img src={gameArtwork[game.gameId]} data-game-artwork={game.gameId} alt="" /> : "?"}</span>
               <span className={styles.gameOptionLabel}>{gameName(game,t)}</span>
             </button>)}
           </div>
