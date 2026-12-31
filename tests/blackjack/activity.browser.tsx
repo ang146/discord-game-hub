@@ -167,6 +167,7 @@ async function verify() {
   check(art.length===3, "registered artwork only");
   await tick();
   check(art.every(img=>img.complete && img.naturalWidth>0), "all three photographs load");
+  check(art.every(img=>img.offsetWidth === img.parentElement!.clientWidth && img.offsetHeight === img.parentElement!.clientHeight), "photographs fill full artwork width and height");
   const options = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-category] button'));
   check(options.every(b=>b.offsetWidth===144 && b.offsetHeight===112), "fixed game card geometry");
   check(options.filter(b=>b.getAttribute("aria-pressed")==="false").every(b=>getComputedStyle(b).opacity==="0.8"), "unselected alpha");
