@@ -8,7 +8,7 @@ Local development, 2026-12-29 (HKT): Mahjong opponent action bubbles and latest-
 
 ## Local Blackjack milestone
 
-On `feat/blackjack-activity-integration` from `blackjack-dev` at `df31ced`, the Activity now uses the [six-seat Blackjack table](games/BLACKJACK.md) from waiting through settlement. All 616 tests, typecheck, lint and build passed locally. Muted offline checks exercised the actual platform page at 500×500, 640×320, 844×390 and 1280×720. Native Discord acceptance is pending. The feature remains local and unmerged.
+On local `blackjack-dev`, the [six-seat Blackjack table](games/BLACKJACK.md) is implemented from waiting through settlement. The perspective tabletop was accepted by the owner on 2026-12-31 (HKT) and merged at `2fee23f`. The exact feature tree passed 638 tests, typecheck, lint, build and 18 muted offline Activity browser checks. Native DEV uses a local Docker image; complete gameplay acceptance remains separate from the accepted view. No merge into ordinary `dev` and no PROD deployment.
 
 ## Local account score feature
 
