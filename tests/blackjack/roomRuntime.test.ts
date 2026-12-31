@@ -101,7 +101,7 @@ describe("Blackjack Room/runtime lifecycle", () => {
   test("deck count is host-only while waiting and starts the selected shoe",()=>{
     const {app,get,view,start}=fixture();
     try {
-      expect(get().preGameConfiguration).toEqual({deckCount:6,sideBets:true});
+      expect(get().preGameConfiguration).toEqual({deckCount:6,sideBets:true,insurance:true});
       app.joinRoom({...viewer,preference:"SPECTATE"});
       expect(()=>app.updatePreGameConfig({...viewer,configuration:{deckCount:2}})).toThrow();
       for(const deckCount of [0,1,3,5,7,10,"6",null]) {
@@ -498,6 +498,33 @@ describe("Blackjack Room/runtime lifecycle", () => {
       expect(get().preGameConfiguration).toEqual({deckCount:6,sideBets:false});
       start();expect(view().sideBetsEnabled).toBe(false);
       bet();expect(()=>bet(host,{kind:"add",amount:100,area:"playerPair"})).toThrow();
+    } finally {app.dispose();}
+  });
+
+  test("only host can disable insurance while waiting, dealer natural still settles before any player turn", () => {
+    const {app,get,start,view,bet,lock,request,scores}=fixture(["8","A","9","K"]);
+    try {
+      app.joinRoom({...viewer,preference:"SPECTATE"});
+      expect(get().preGameConfiguration.insurance).toBe(true);
+      expect(()=>app.updatePreGameConfig({...viewer,configuration:{deckCount:6,sideBets:true,insurance:false}})).toThrow();
+      for(const insurance of ["false",0,null]) expect(()=>app.updatePreGameConfig({...host,configuration:{insurance}})).toThrow("Invalid Blackjack settings");
+      app.setReady({...host,ready:true});
+      app.updatePreGameConfig({...host,configuration:{deckCount:6,sideBets:true,insurance:false}});
+      expect(get().preGameConfiguration).toEqual({deckCount:6,sideBets:true,insurance:false});
+      expect(get().readyUserIds).toEqual([]);
+      start();
+      expect(view().insuranceEnabled).toBe(false);
+      expect(()=>app.updatePreGameConfig({...host,configuration:{insurance:true}})).toThrow();
+      bet();lock();
+      while(view().phase==="dealing")vi.advanceTimersByTime(blackjackDealMs);
+      expect(view().phase).toBe("dealerCheck");
+      vi.advanceTimersByTime(blackjackDealerCheckMs);
+      expect(view()).toMatchObject({phase:"dealerTurn",insurance:[],insuranceDeadline:null,activeTurn:null,dealer:{hiddenCards:0,value:{total:21}}});
+      expect(()=>app.gameAction(request(host,{kind:"insurance",seat:0,action:"insurance"}))).toThrow();
+      vi.advanceTimersByTime(blackjackDealerStepMs);
+      expect(view().settlement?.entries[0]).toMatchObject({netPoints:"-100",hands:[{outcome:"loss"}]});
+      expect(view().settlement?.entries[0].insurance).toBeUndefined();
+      expect(scores.settle).toHaveBeenCalledExactlyOnceWith(view().runtimeId,1,new Map([["host",-100n]]));
     } finally {app.dispose();}
   });
 

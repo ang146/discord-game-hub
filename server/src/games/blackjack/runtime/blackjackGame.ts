@@ -33,9 +33,10 @@ export const BLACKJACK_GAME_DEFINITION: GameDefinition = Object.freeze({
 export function blackjackRegistration(options: BlackjackRegistrationOptions = {}): GameRegistration<BlackjackGameSnapshot> {
   return {
     definition: BLACKJACK_GAME_DEFINITION,
-    defaultConfiguration: { deckCount: defaultBlackjackDeckCount, sideBets:true },
-    configurationError: configuration => Object.keys(configuration).some(key => key !== "deckCount" && key !== "sideBets") ||
+    defaultConfiguration: { deckCount: defaultBlackjackDeckCount, sideBets:true, insurance:true },
+    configurationError: configuration => Object.keys(configuration).some(key => key !== "deckCount" && key !== "sideBets" && key !== "insurance") ||
       ("sideBets" in configuration && typeof configuration.sideBets !== "boolean") ||
+      ("insurance" in configuration && typeof configuration.insurance !== "boolean") ||
       ("deckCount" in configuration && !isBlackjackDeckCount(configuration.deckCount)) ? "Invalid Blackjack settings" : undefined,
     create: room => new BlackjackGame(room, options),
   };
@@ -60,7 +61,8 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
   constructor(private readonly room: GameRoom, private readonly options: BlackjackRegistrationOptions = {}) {
     const selectedDeckCount = room.preGameConfiguration.deckCount;
     this.engine = new BlackjackEngine({ gameId: this.runtimeId, shoeFactory: options.shoeFactory,
-      deckCount: isBlackjackDeckCount(selectedDeckCount) ? selectedDeckCount : defaultBlackjackDeckCount, sideBetsEnabled:room.preGameConfiguration.sideBets !== false });
+      deckCount: isBlackjackDeckCount(selectedDeckCount) ? selectedDeckCount : defaultBlackjackDeckCount, sideBetsEnabled:room.preGameConfiguration.sideBets !== false,
+      insuranceEnabled:room.preGameConfiguration.insurance !== false });
     for (const [seat, userId] of this.seatRoster()) this.knownSeats.set(seat, userId);
   }
 

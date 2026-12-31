@@ -40,6 +40,7 @@ export type BlackjackEngineOptions = {
   gameId?: string;
   deckCount?: BlackjackDeckCount;
   sideBetsEnabled?: boolean;
+  insuranceEnabled?: boolean;
 };
 
 const copyCard = (card: BlackjackCard): BlackjackCard => ({ ...card });
@@ -108,6 +109,7 @@ export class BlackjackEngine {
   #shoe: BlackjackCard[] = [];
   #deckCount: BlackjackDeckCount;
   #sideBetsEnabled: boolean;
+  #insuranceEnabled: boolean;
   #shoeCapacity: number;
   #shoeInitialized = false;
   #shuffleSequence = 0;
@@ -135,6 +137,7 @@ export class BlackjackEngine {
     this.#now = options.now ?? Date.now;
     this.#deckCount = options.deckCount ?? defaultBlackjackDeckCount;
     this.#sideBetsEnabled = options.sideBetsEnabled !== false;
+    this.#insuranceEnabled = options.insuranceEnabled !== false;
     this.#shoeCapacity = this.#deckCount * 52;
     this.#shoeFactory = options.shoeFactory ?? (() => createShuffledShoe(this.#deckCount));
     this.gameId = options.gameId ?? randomUUID();
@@ -313,8 +316,8 @@ export class BlackjackEngine {
   checkDealer(): boolean {
     if (this.#phase !== "dealerCheck") return false;
     // The first check is paced after the final card arrives; an Ace upcard
-    // opens simultaneous seat-specific insurance BEFORE any hole-card check.
-    if (!this.#insuranceOffered && this.#dealer[0]?.rank === "A") {
+    // opens simultaneous seat-specific insurance BEFORE any hole-card check, if enabled.
+    if (this.#insuranceEnabled && !this.#insuranceOffered && this.#dealer[0]?.rank === "A") {
       this.#openInsurance();
       return true;
     }
@@ -621,7 +624,7 @@ export class BlackjackEngine {
       activeTurn: this.#turn ? { ...this.#turn, actions: [...this.#turn.actions] } : null,
       lastDeal: this.#lastDeal ? { ...this.#lastDeal } : null,
       shuffleSequence: this.#shuffleSequence,
-      deckCount: this.#deckCount, sideBetsEnabled:this.#sideBetsEnabled,
+      deckCount: this.#deckCount, sideBetsEnabled:this.#sideBetsEnabled, insuranceEnabled:this.#insuranceEnabled,
       equipment: {
         shoe: (blackjackPileLevel(this.#shoeInitialized ? this.#shoe.length : this.#shoeCapacity, this.#shoeCapacity) || 25),
         discard: blackjackPileLevel(this.#discardCount, this.#shoeCapacity),

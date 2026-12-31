@@ -39,7 +39,7 @@ export type V2PlatformState = Readonly<{
   addingChips: boolean;
   play: (action: BigTwoAction) => Promise<void>;
   setBotLevel: (level: BotLevel) => Promise<void>;
-  setBlackjackDeckCount: (deckCount: BlackjackDeckCount, sideBets?: boolean) => Promise<void>;
+  setBlackjackDeckCount: (deckCount: BlackjackDeckCount, sideBets?: boolean, insurance?: boolean) => Promise<void>;
   retry: () => void;
   createRoom: (request: V2CreateRoomRequest) => Promise<void>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;
@@ -361,7 +361,7 @@ export function useV2Platform(
     blackjack, addingChips,
     play,
     setBotLevel: botLevel => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { botLevel })),
-    setBlackjackDeckCount: (deckCount,sideBets) => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { deckCount, sideBets: sideBets ?? state.room?.preGameConfiguration.sideBets !== false })),
+    setBlackjackDeckCount: (deckCount,sideBets,insurance) => updateRoom(roomId => activeClient.updatePreGameConfig(roomId, { deckCount, sideBets: sideBets ?? (state.room?.preGameConfiguration.sideBets !== false), insurance: insurance ?? (state.room?.preGameConfiguration.insurance !== false) })),
     retry,
     createRoom,
     joinRoom,
