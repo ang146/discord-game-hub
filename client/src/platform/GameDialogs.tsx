@@ -8,7 +8,7 @@ import bigTwoArtwork from "./assets/game-bigtwo.jpg";
 import mahjongArtwork from "./assets/game-mahjong.jpg";
 import blackjackArtwork from "./assets/game-blackjack.jpg";
 
-export function Modal({ title, close, children, variant }: { title: string; close: () => void; children: ReactNode; variant?: "game-selector" }) {
+export function Modal({ title, close, children, variant }: { title: string; close: () => void; children: ReactNode; variant?: "game-selector" | "personal-settings" }) {
   const ref = useRef<HTMLDialogElement>(null);
   const backdropDown = useRef(false);
   function outside(event: {currentTarget:HTMLDialogElement;target:EventTarget;clientX:number;clientY:number}) {
@@ -19,7 +19,7 @@ export function Modal({ title, close, children, variant }: { title: string; clos
   }
   const hk = useMessages() === zhHK;
   useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog ref={ref} className={styles.modal + (variant === "game-selector" ? " " + styles.gameSelectorModal : "")} aria-label={title}
+  return <dialog ref={ref} className={styles.modal + (variant === "game-selector" ? " " + styles.gameSelectorModal : variant === "personal-settings" ? " " + styles.personalSettingsModal : "")} aria-label={title}
     onCancel={event => { event.preventDefault(); close(); }}
     onPointerDown={event=>{backdropDown.current=outside(event);}}
     onClick={event=>{if(backdropDown.current && outside(event)) close(); backdropDown.current=false;}}>

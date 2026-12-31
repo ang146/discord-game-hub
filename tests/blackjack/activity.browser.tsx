@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
+import { LanguageProvider } from "../../client/src/shared/i18n/Language";
 import { V2PlatformPage } from "../../client/src/platform/V2PlatformPage";
 import { V2_SNAPSHOT_EVENT, V2_SOCKET_EVENTS as events } from "../../shared/platform/v2SocketEvents";
 import { BLACKJACK_ACTION, type BlackjackGameSnapshot } from "../../shared/games/blackjack/types";
@@ -159,8 +160,41 @@ async function verify() {
   const [width, height] = location.search.slice(1).split("x").map(Number);
   Object.assign(container.style, { width: width + "px", height: height + "px", transform: "translateZ(0)" });
   const root = createRoot(container);
-  flushSync(() => root.render(<V2PlatformPage sdk={{ channelId: null } as never} userId="2" displayName="Alex" />));
+  const page = <V2PlatformPage sdk={{ channelId: null } as never} userId="2" displayName="Alex" />;
+  flushSync(() => root.render(location.hash === "#locale-layout" ? <LanguageProvider>{page}</LanguageProvider> : page));
   const bigTwo = { ...waiting, selectedGame: games[0], seats: room.seats.slice(0,4), members: room.members.slice(0,4) };
+  if (location.hash === "#locale-layout") {
+    const accountScore = {score:"150",canReset:true,scorePublic:true};
+    await reply(events.SYNC, { games, lobby, room:null, accountScore });
+    click("Settings");
+    await reply(events.GET_SCORE, accountScore, {});
+    const selectors = [
+      '[class*=lobbyIntro]', '[class*=createCard]', '#v2-room-name', '[class*=createCard] > button',
+      '[class*=lobbyControls] > button', 'dialog[open]', 'dialog[open] > header',
+      '[class*=personalSettings] > h3', '[class*=personalSettings] > h4', 'dialog select',
+      '[class*=audioControls] input[type="range"]', '[class*=helpTooltipButton]'
+    ];
+    const measure = () => selectors.map(selector=>{
+      const el = find(selector)!;
+      check(el, "locale layout element "+selector);
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return {selector,x,y,width,height};
+    });
+    const english=measure();
+    const select=find('dialog select') as HTMLSelectElement;
+    flushSync(()=>{select.value="zh-HK";select.dispatchEvent(new Event("change",{bubbles:true}));});
+    await tick();
+    check(document.documentElement.lang==="zh-HK", "switched language in live settings");
+    const chinese=measure();
+    for(let i=0;i<english.length;i++){
+      const a=english[i],b=chinese[i];
+      // The little help button follows the translated label horizontally; its dimensions must stay fixed.
+      const axis=a.selector.includes("helpTooltipButton")?["width","height"] as const:["x","y","width","height"] as const;
+      check(axis.every(k=>Math.abs(a[k]-b[k])<=1), "language layout shift "+JSON.stringify([a,b]));
+    }
+    document.body.dataset.check="passed";
+    return;
+  }
   if (location.hash === "#score-tooltips") {
     const accountScore = {score:"150",canReset:true,scorePublic:true};
     await reply(events.SYNC, { games, lobby, room:null, accountScore });
@@ -196,6 +230,7 @@ async function verify() {
   await tick();
   check(art.every(img=>img.complete && img.naturalWidth>0), "all three photographs load");
   check(art.every(img=>img.offsetWidth === img.parentElement!.clientWidth && img.offsetHeight === img.parentElement!.clientHeight), "photographs fill full artwork width and height");
+  check(art.every(img=>img.parentElement!.clientWidth === img.closest("button")!.clientWidth), "artwork reaches card edges at desktop widths");
   const options = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-category] button'));
   check(options.every(b=>b.offsetWidth===144 && b.offsetHeight===112), "fixed game card geometry");
   check(options.every(b=>getComputedStyle(b).userSelect==="none" && getComputedStyle(b.lastElementChild!).userSelect==="none"), "game selector controls do not select text");
