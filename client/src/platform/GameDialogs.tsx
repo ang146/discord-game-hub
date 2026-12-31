@@ -82,8 +82,31 @@ export function RadioGroup<T extends string | number | boolean>({ title, value, 
     </label>)}</div></fieldset>;
 }
 
-export function RulesDialog({ mahjong, close }: { mahjong:boolean; close:()=>void }) {
+export function RulesDialog({ mahjong, blackjack = false, close }: { mahjong:boolean; blackjack?:boolean; close:()=>void }) {
   const t = useMessages(), hk = t === zhHK;
+  if (blackjack) return <Modal title={hk?"Blackjack 遊戲規則":"Blackjack rules"} close={close}>
+    <p>{hk?"目標係令手牌點數接近 21 而唔超過 21，並高過莊家。2–10 按牌面計，J、Q、K 為 10，A 為 1 或 11。所有分數只屬虛擬積分。":"Get closer to 21 than the dealer without going over. Cards 2–10 count at face value, J/Q/K count as 10, and A as 1 or 11. All points are virtual."}</p>
+    <h3>{hk?"入座及下注":"Seats and betting"}</h3>
+    <p>{hk?"可以同時坐多個座位。選擇 1、2、5、10 或 50 籌碼，再點擊各座位嘅下注區。主注最多 500 分，每項額外注碼最多 50 分，額外下注必須有主注。第一個下注開始 8 秒倒數。":"You can occupy multiple seats. Select a 1, 2, 5, 10 or 50 chip, then tap a seat's betting zone. Main bet maximum 500 points, each side bet maximum 50; side bets require a main bet. The first wager starts an eight-second countdown."}</p>
+    <dl className={styles.ruleRows+" "+styles.blackjackRuleRows}>
+      <div><dt>↶ {hk?"復原":"Undo"}</dt><dd>{hk?"復原該座位上一次下注操作，包括額外下注。":"Undo the last betting action for this seat, including side bets."}</dd></div>
+      <div><dt>✕ {hk?"清除":"Clear"}</dt><dd>{hk?"清除該座位所有下注。":"Clear every wager on this seat."}</dd></div>
+      <div><dt>↻ {hk?"重複下注":"Rebet"}</dt><dd>{hk?"無下注時，重複同一玩家同一座位上一局嘅原始下注（包括額外下注）。":"When empty, repeat the preceding round's initial wagers for the same player and seat, including side bets."}</dd></div>
+      <div><dt>×2 {hk?"加倍":"Double"}</dt><dd>{hk?"將該座位所有下注加倍；超出任何上限就唔可以加倍。":"Double all wagers for this seat, provided none exceeds its limit."}</dd></div>
+      <div><dt>✕ {hk?"離座":"Leave seat"}</dt><dd>{hk?"下注區上方嘅掣會離開該座位並清除未鎖定注碼。":"The button above the betting zone leaves that seat and clears its unlocked wagers."}</dd></div>
+    </dl>
+    <h3>{hk?"牌局及賠率":"Playing and payouts"}</h3>
+    <p>{hk?"由右至左派牌及行動。Hit 摸牌；Stand 停牌；Double 加倍主注後只摸一張；Split 將兩張同點數牌分成兩手，只可分一次，分 A 每手只摸一張。每次行動限 15 秒，超時自動 Stand。":"Cards and turns proceed right to left. Hit draws a card; Stand ends your hand; Double doubles the main wager and draws exactly one card; Split separates two equal-value cards into two hands once, with one further card per split Ace. Each turn has 15 seconds before automatic Stand."}</p>
+    <p>{hk?"莊家 16 或以下摸牌，任何 17 停牌。兩張牌 21 為 Blackjack，淨賠 3:2；普通勝出 1:1；同點數退回原注；超過 21 即輸。分牌後嘅 21 唔算 Blackjack。":"The dealer hits below 17 and stands on all 17s. A natural Blackjack pays 3:2 net; a normal win pays 1:1; a push returns the stake; going over 21 loses. A split 21 is not a natural Blackjack."}</p>
+    <h3>Insurance / Even Money</h3>
+    <p>{hk?"莊家明牌為 A 時，每個有主注嘅座位有 8 秒獨立選擇。Insurance 為原主注一半，莊家 Blackjack 賠 2:1，否則輸。自己有 Blackjack 可以揀 Even Money，保證淨贏原主注 1:1。無選擇即拒絕。":"When the dealer shows an Ace, each wagering seat has eight seconds to choose. Insurance costs half the initial main bet and pays 2:1 if the dealer has a natural, otherwise it loses. A player natural may instead choose Even Money for a guaranteed 1:1 net win. No response declines."}</p>
+    <h3>{hk?"額外下注":"Side bets"}</h3>
+    <dl className={styles.ruleRows+" "+styles.blackjackRuleRows}>
+      <div><dt>PP</dt><dd>{hk?"玩家首兩張牌成對：同點數同花色 25:1；同點數同色不同花 12:1；同點數不同色 6:1。":"Player's first two cards: identical rank and suit 25:1; same rank and colour, different suits 12:1; same rank, different colours 6:1."}</dd></div>
+      <div><dt>21+3</dt><dd>{hk?"玩家首兩張牌加莊家明牌：同花三條 100:1、同花順 40:1、三條 30:1、順子 10:1、同花 5:1。":"Player's first two cards plus dealer upcard: suited triple 100:1, straight flush 40:1, three of a kind 30:1, straight 10:1, flush 5:1."}</dd></div>
+      <div><dt>Buster</dt><dd>{hk?"莊家爆牌：3–4 張 2:1；5 張 4:1；6 張 18:1；7 張 50:1；8 張或以上 250:1。":"Dealer bust: 3–4 cards 2:1; 5 cards 4:1; 6 cards 18:1; 7 cards 50:1; 8+ cards 250:1."}</dd></div>
+    </dl>
+  </Modal>;
   const rows = [
     ["1","平糊、門前清、自摸、中發白、門風、圈風、搶槓、槓上自摸、河底撈魚、海底撈月、無花、正花","All chows, concealed hand, self draw, dragon/wind pung or kong, rob kong, kong draw bonus, last tile, no flowers, matching flower"],
     ["2","一台花","Complete flower set"],["3","對對糊、混一色、七花糊","All pungs, half flush, seven flowers"],

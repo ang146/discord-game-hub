@@ -197,6 +197,14 @@ async function verify() {
 
   const infoPanel = find('[data-blackjack-room-info="waiting"]')!;
   check(infoPanel.firstElementChild?.textContent === waiting.name, "room name first");
+  const waitingPanelSize = infoPanel.getBoundingClientRect();
+  const infoButtons = Array.from(infoPanel.querySelectorAll("button"));
+  const settingsButton = infoButtons.find(b=>b.textContent==="Room settings")!;
+  const ruleButton = infoButtons.find(b=>b.ariaLabel==="Game rules")!;
+  check(ruleButton && settingsButton.getBoundingClientRect().top >= ruleButton.getBoundingClientRect().bottom, "settings on separate row below game and rules");
+  click("Game rules");
+  check(find('dialog[open]')?.getAttribute("aria-label")==="Blackjack rules" && find('dialog[open]')?.textContent.includes("Side bets") && find('dialog[open]')?.textContent.includes("Rebet"), "Blackjack rules in waiting room");
+  click("Close");
   check(Array.from(infoPanel.querySelectorAll("button")).some(b=>b.textContent==="Room settings"), "room settings in left panel");
   check(!Array.from(document.querySelectorAll("header > div:last-child button")).some(b=>b.textContent==="Room settings"), "room settings removed from right actions");
   check(infoPanel.getBoundingClientRect().left < width/2 && infoPanel.getBoundingClientRect().right < width/2, "left panel clear of dealer centre");
@@ -233,6 +241,13 @@ async function verify() {
     members: waiting.members.map(m => ({ ...m, ready: true })) }, { roomId: "room", ready: true });
   check(find('[role="timer"]')?.textContent === "5", "countdown");
   push(live(betting()));
+  const liveInfo = find('[data-blackjack-room-info="playing"]')!;
+  const playingPanelSize = liveInfo.getBoundingClientRect();
+  check(liveInfo.firstElementChild?.textContent===waiting.name && liveInfo.textContent.includes("Blackjack") && liveInfo.textContent.includes("Round"), "room name then game and round in play");
+  check(Math.abs(playingPanelSize.width-waitingPanelSize.width)<1 && Math.abs(playingPanelSize.height-waitingPanelSize.height)<1, "same information panel dimensions across phases");
+  click("Game rules");
+  check(find('dialog[open]')?.getAttribute("aria-label")==="Blackjack rules", "Blackjack rules during play");
+  click("Close");
   check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "start");
   click("2");
   for (let i = 0; i < 3; i++) { click("Place bet 2"); await tick(); }
