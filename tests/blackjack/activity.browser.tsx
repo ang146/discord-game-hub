@@ -249,6 +249,8 @@ async function verify() {
   check(find('dialog[open]')?.getAttribute("aria-label")==="Blackjack rules", "Blackjack rules during play");
   click("Close");
   check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "start");
+  const betActions = Array.from(felt.querySelectorAll<HTMLButtonElement>("[data-bet-action]"));
+  check(betActions.length===4 && betActions.every(b=>b.childElementCount===1 && b.firstElementChild?.getAttribute("aria-hidden")==="true" && !!b.ariaLabel && !!b.title), "icon-only betting controls with accessible labels");
   click("2");
   for (let i = 0; i < 3; i++) { click("Place bet 2"); await tick(); }
   for (const amount of [200,400,600]) {

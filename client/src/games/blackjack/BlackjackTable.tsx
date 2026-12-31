@@ -685,7 +685,7 @@ export function BlackjackTable({
                 ] as const).map(([kind, icon, label, unavailable]) => <button key={kind} type="button"
                   data-bet-action={kind} aria-label={label} title={label + (kind === "rebet" && rebetAmount ? " " + format(rebetTotal) : "")}
                   disabled={!canBet || unavailable} onClick={() => void onBet(seatKey, { kind })}>
-                  <span aria-hidden="true">{icon}</span><small>{label === "Double bet" ? "Double" : label}</small>
+                  <span aria-hidden="true">{icon}</span>
                 </button>)}
               </div>}
               {player?.hands.some(hand => hand.cards.length) ? (
