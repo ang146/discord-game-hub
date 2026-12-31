@@ -141,6 +141,44 @@ function Hand({
   );
 }
 
+
+function TableSurface() {
+  const id = useId();
+  // The short rear rail and expanding sides give a shallow, player-facing
+  // perspective. Keep screen-space cards and controls outside this projection.
+  const outline = "M160 19 Q500 7 840 19 Q879 21 898 66 L978 278 C1024 439 843 573 500 573 C157 573 -24 439 22 278 L102 66 Q121 21 160 19 Z";
+  const felt = "M170 37 Q500 25 830 37 Q862 39 880 80 L953 281 C991 416 813 547 500 547 C187 547 9 416 47 281 L120 80 Q138 39 170 37 Z";
+  return (
+    <svg className={styles.tableSurface} viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={id + "-rail"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#d3a66e" />
+          <stop offset=".12" stopColor="#855131" />
+          <stop offset=".52" stopColor="#563523" />
+          <stop offset=".86" stopColor="#9b6742" />
+          <stop offset="1" stopColor="#c08b54" />
+        </linearGradient>
+        <linearGradient id={id + "-edge"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#6a412d" />
+          <stop offset="1" stopColor="#2b160f" />
+        </linearGradient>
+        <radialGradient id={id + "-felt"} cx=".5" cy=".28" r=".8">
+          <stop offset="0" stopColor="#2c704a" />
+          <stop offset=".63" stopColor="#155139" />
+          <stop offset="1" stopColor="#08342b" />
+        </radialGradient>
+        <pattern id={id + "-weave"} width="4" height="4" patternUnits="userSpaceOnUse">
+          <path d="M0 0L4 4M4 0L0 4" stroke="#e7ebca" strokeOpacity=".055" strokeWidth=".6" />
+        </pattern>
+      </defs>
+      <path d={outline} fill={`url(#${id}-edge)`} transform="translate(0 15)" />
+      <path d={outline} fill={`url(#${id}-rail)`} stroke="#3b2019" strokeWidth="3" />
+      <path d={felt} fill={`url(#${id}-felt)`} stroke="#d2ad70" strokeWidth="2" />
+      <path d={felt} fill={`url(#${id}-weave)`} stroke="#112f24" strokeOpacity=".4" />
+    </svg>
+  );
+}
+
 function FeltRules() {
   const id = useId();
   return (
@@ -261,6 +299,7 @@ export function BlackjackTable({
   return (
     <section className={styles.shell} aria-label={hk ? "Blackjack 枱" : "Blackjack table"}>
       <div className={styles.table} data-phase={phase ?? "waiting"}>
+        <TableSurface />
         <FeltRules />
         <div className={styles.dealer}>
           <div className={styles.dealerName}>{hk ? "莊家" : "DEALER"}</div>
