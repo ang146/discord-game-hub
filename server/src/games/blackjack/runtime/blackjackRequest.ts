@@ -25,7 +25,7 @@ export function readBlackjackRequest(value: unknown): BlackjackRequest | null {
       return { ...target, kind, action: { kind: "add", amount: action.amount } };
     }
     if (exactKeys(action, ["kind"]) &&
-        (action.kind === "clear" || action.kind === "undo" || action.kind === "double")) {
+        (action.kind === "clear" || action.kind === "undo" || action.kind === "double" || action.kind === "rebet")) {
       return { ...target, kind, action: { kind: action.kind } };
     }
     return null;

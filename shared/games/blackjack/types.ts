@@ -4,13 +4,15 @@ import type { Card } from "../big-two/types";
 export type BlackjackCard = Card;
 export const blackjackSeats = [0, 1, 2, 3, 4, 5] as const;
 export type BlackjackSeat = (typeof blackjackSeats)[number];
+/** Physical right-to-left game order (visual seats 6, 4, 2, 1, 3, 5). */
+export const blackjackPlayOrder = [5, 3, 1, 0, 2, 4] as const;
 export const betDenominations = [100, 200, 500, 1000, 5000] as const;
 export const maximumBet = 50_000;
 export const bettingTimeMs = 8_000;
 export const decisionTimeMs = 15_000;
 
-export type BlackjackPhase = "betting" | "dealing" | "playerTurns" | "dealerTurn" | "settlement";
-export type BlackjackBetAction = { kind: "add"; amount: number } | { kind: "undo" | "clear" | "double" };
+export type BlackjackPhase = "betting" | "dealing" | "dealerCheck" | "playerTurns" | "dealerTurn" | "settlement" | "collecting";
+export type BlackjackBetAction = { kind: "add"; amount: number } | { kind: "undo" | "clear" | "double" | "rebet" };
 export type BlackjackAction = "hit" | "stand" | "double" | "split";
 export type BlackjackHandStatus = "pending" | "playing" | "stood" | "bust" | "blackjack";
 export type BlackjackOutcome = "blackjack" | "win" | "push" | "loss" | "bust";
@@ -54,6 +56,14 @@ export type BlackjackSettlement = {
   roundId: string;
   entries: BlackjackSettlementEntry[];
 };
+/** Public address of the newest card, never includes a hidden card face. */
+export type BlackjackDealEvent = {
+  sequence: number;
+  seat: BlackjackSeat | null;
+  handIndex: number;
+  cardIndex: number;
+  faceUp: boolean;
+};
 export type BlackjackSnapshot = {
   gameId: string;
   roundId: string;
@@ -64,15 +74,18 @@ export type BlackjackSnapshot = {
   players: BlackjackPublicPlayer[];
   dealer: { cards: BlackjackCard[]; hiddenCards: number; value: BlackjackHandValue | null };
   activeTurn: BlackjackTurn | null;
+  lastDeal?: BlackjackDealEvent | null;
   settlement: BlackjackSettlement | null;
 };
 
 
 export const BLACKJACK_GAME_ID = "blackjack";
 export const BLACKJACK_ACTION = "v2:blackjack:action";
-export const blackjackDealMs = 700;
+export const blackjackDealMs = 250;
+export const blackjackDealerCheckMs = 250;
+export const blackjackCollectMs = 500;
 export const blackjackDealerStepMs = 650;
-export const blackjackSettlementMs = 3_000;
+export const blackjackSettlementMs = 4_000;
 
 type BlackjackRequestTarget = { roomId: string; runtimeId: string; roundId: string };
 export type BlackjackRequest = BlackjackRequestTarget & BlackjackCommand;
@@ -92,6 +105,8 @@ export type BlackjackGameSnapshot = Omit<BlackjackSnapshot, "gameId"> & {
   canChangeSeats: boolean;
   canBet: boolean;
   mySeat: BlackjackSeat | null;
+  /** Previous completed round initial stake, only for this viewer at their unchanged seat. */
+  rebetAmount?: number;
   // True while durable score registration or settlement is being retried.
   settlementPending: boolean;
 };

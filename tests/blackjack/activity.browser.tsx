@@ -184,6 +184,13 @@ async function verify() {
     click(label);
     await reply(BLACKJACK_ACTION, live(betting(amount)), { ...target, kind: "bet", action: { kind } });
   }
+  push(live({...betting(), rebetAmount:600}));
+  click("Rebet");
+  await reply(BLACKJACK_ACTION,live({...betting(600),rebetAmount:600}),{...target,kind:"bet",action:{kind:"rebet"}});
+  check(find('[data-seat="3"] [data-wager]')?.dataset.wager === "600", "rebet amount");
+  click("Clear");
+  await reply(BLACKJACK_ACTION,live(betting()),{...target,kind:"bet",action:{kind:"clear"}});
+  check(felt.querySelector('[data-blackjack-shoe]')&&felt.querySelector('[data-blackjack-discard]'), "shoe and discard");
   const vacant = {
     ...live(betting()), members: room.members.slice(0, 5),
     seats: room.seats.map(s => s.seatNumber === 6 ? { ...s, userId: null } : s),
@@ -203,7 +210,7 @@ async function verify() {
     seats: vacant.seats.map(s => s.seatNumber === 6 ? { ...s, userId: "2" } : s.userId === "2" ? { ...s, userId: null } : s),
   }, { roomId: "room", seatNumber: 6 });
   check(find('[data-seat="6"] [aria-label="Place bet 200"]'), "moved bettor");
-  for (const phase of ["dealing", "playerTurns", "dealerTurn", "settlement"]) {
+  for (const phase of ["dealing", "dealerCheck", "playerTurns", "dealerTurn", "settlement", "collecting"]) {
     push({ ...vacant, game: { ...betting(), phase } });
     check(seat().disabled && !seat().textContent, "locked " + phase);
   }
@@ -230,7 +237,7 @@ async function verify() {
   await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
   click("Hit");
   await reply(BLACKJACK_ACTION, live(settled), { ...target, kind: "act", turnId: 8, action: "hit" });
-  check(felt.textContent.includes("Loss -6") && felt.textContent.includes("Win +6") && !find('[aria-label="Hole card"]'), "results");
+  check(felt.textContent.includes("Lose -6") && felt.textContent.includes("Win +6") && !find('[aria-label="Hole card"]'), "results");
   push(watching({ ...playing(), players: playing().players.filter(p => p.seat !== 2) }));
   check(find('[data-seat="3"] button:disabled') && !find('[role="progressbar"]'), "spectator");
   // Stress both outer seats against the header and the centre seats against the dealer.

@@ -18,6 +18,7 @@ import {
 import { formatAccountScore } from "../../../../shared/platform/scoreUnits";
 import { chipDenomination } from "./chipDenomination";
 import styles from "./BlackjackTable.module.css";
+import { blackjackCardTarget, useBlackjackMotion } from "./useBlackjackMotion";
 
 export type BlackjackTableSnapshot = BlackjackGameSnapshot;
 
@@ -56,7 +57,7 @@ const outcomes = {
   blackjack: ["Blackjack", "Blackjack"],
   win: ["勝", "Win"],
   push: ["和", "Push"],
-  loss: ["負", "Loss"],
+  loss: ["負", "Lose"],
   bust: ["爆煲", "Bust"],
 } as const;
 
@@ -110,11 +111,15 @@ function Chips({ amount }: { amount: number }) {
 
 function Hand({
   hand,
+  seat,
+  handIndex,
   current,
   result,
   hk,
 }: {
   hand: BlackjackPublicHand;
+  seat: number;
+  handIndex: number;
   current: boolean;
   result?: BlackjackSettlementHand;
   hk: boolean;
@@ -124,7 +129,7 @@ function Hand({
     <div className={styles.hand} data-active={current} data-status={hand.status}>
       <div className={styles.cardFan} data-stack="" style={{ "--steps": hand.cards.length - 1 } as CSSProperties}>
         {hand.cards.map((card, index) => (
-          <span key={index} style={{ "--index": index } as CSSProperties}>
+          <span key={index} data-card-target={blackjackCardTarget(seat, handIndex, index)} style={{ "--index": index } as CSSProperties}>
             <Card card={card} stacked />
           </span>
         ))}
@@ -136,7 +141,7 @@ function Hand({
           <span role="img" aria-label={actions.stand[hk ? 0 : 1]} className={styles.stood} />
         )}
       </div>
-      {result && <span className={styles.outcome}>{outcomes[result.outcome][hk ? 0 : 1]} {signed(result.netPoints)}</span>}
+      {result && <span className={styles.outcome} data-outcome={result.outcome}>{outcomes[result.outcome][hk ? 0 : 1]} {signed(result.netPoints)}</span>}
     </div>
   );
 }
@@ -176,6 +181,65 @@ function TableSurface() {
       <path d={felt} fill={`url(#${id}-felt)`} stroke="#d2ad70" strokeWidth="2" />
       <path d={felt} fill={`url(#${id}-weave)`} stroke="#112f24" strokeOpacity=".4" />
     </svg>
+  );
+}
+
+
+/** Quiet table props; no count, shoe state or card face is inferred here. */
+function CardEquipment({ discardFull }: { discardFull: boolean }) {
+  const id = useId();
+  return (
+    <>
+      <svg className={styles.shoe} data-blackjack-shoe viewBox="0 0 154 94" aria-hidden="true">
+        <defs>
+          <linearGradient id={id + "-side"} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#b6ccbd" stopOpacity=".8" />
+            <stop offset="1" stopColor="#5e776e" stopOpacity=".68" />
+          </linearGradient>
+          <linearGradient id={id + "-base"} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#b59766" />
+            <stop offset=".5" stopColor="#705739" />
+            <stop offset="1" stopColor="#d4b787" />
+          </linearGradient>
+          <pattern id={id + "-edges"} width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+            <path d="M0 1 H3.5" stroke="#928a71" strokeOpacity=".66" strokeWidth=".5" />
+          </pattern>
+        </defs>
+        <path d="M5 67 L76 91 L148 41 L148 31 L77 10 L5 58 Z" fill="#041d1a" opacity=".6" />
+        <path d="M8 58 L77 82 L147 32 L77 9 L8 48 Z" fill={`url(#${id}-base)`} stroke="#e1c28b" strokeWidth="1.2" />
+        <path d="M8 46 L77 70 L147 20 L78 0 L8 36 Z" fill="#18342d" stroke="#d4ded0" strokeOpacity=".65" />
+        <path d="M20 40 L75 57 L134 18 L79 2 Z" fill="#f2e8cd" stroke="#b4ac96" />
+        <path d="M20 40 L75 57 L134 18 L79 2 Z" fill={`url(#${id}-edges)`} />
+        <path d="M20 40 L75 57 L75 65 L20 48 Z" fill="#d4cbb0" stroke="#9c967e" strokeWidth=".8" />
+        <path d="M8 36 L8 60 L77 84 L77 65 L22 46 L22 39 Z" fill={`url(#${id}-side)`} stroke="#dcf1e6" strokeOpacity=".72" strokeWidth="1.5" />
+        <path d="M77 65 L77 84 L147 34 L147 20 L134 18 L75 58 Z" fill={`url(#${id}-side)`} stroke="#dcefe5" strokeOpacity=".7" strokeWidth="1.5" />
+        <path d="M18 46 L64 62 L55 74 L28 64 L23 67 L14 63 Z" fill="#332e24" stroke="#d0b487" strokeWidth=".9" />
+        <path d="M22 48 L61 61 L52 69 L20 58 Z" fill="#6e1424" stroke="#eee2ce" strokeWidth=".9" />
+        <path d="M28 52 L55 61 L50 66 L25 57 Z" fill="none" stroke="#f1e5d1" strokeOpacity=".72" strokeWidth=".7" />
+        <circle data-shoe-origin cx="32" cy="63" r="1" fill="transparent" />
+      </svg>
+      <svg className={styles.discardRack} data-blackjack-discard viewBox="0 0 121 80" aria-hidden="true">
+        <defs>
+          <linearGradient id={id + "-rack"} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#bdcfc2" stopOpacity=".88" />
+            <stop offset="1" stopColor="#4a6d60" stopOpacity=".62" />
+          </linearGradient>
+        </defs>
+        <path d="M2 43 L59 78 L119 49 L119 43 L60 10 L2 36 Z" fill="#051e1b" opacity=".5" />
+        <path d="M5 34 L60 67 L115 40 L59 7 Z" fill="#9b8b6c" stroke="#d6b77c" strokeWidth="1.2" />
+        <path d="M15 35 L61 61 L105 39 L59 14 Z" fill="#193a31" stroke="#b3c4ac" />
+        {discardFull && (
+          <g stroke="#cfc4aa" strokeWidth=".8">
+            <path d="M20 30 L61 54 L101 34 L101 40 L61 60 L20 37 Z" fill="#e1dac2" />
+            <path d="M20 30 L61 54 L101 34 L61 10 Z" fill="#691b27" />
+            <path d="M28 30 L61 49 L93 34 L61 15 Z" fill="none" stroke="#f3dfc3" strokeWidth="1.1" />
+          </g>
+        )}
+        <path d="M5 34 L5 43 L60 76 L60 67 Z M60 67 L60 76 L115 49 L115 40 Z" fill={`url(#${id}-rack)`} stroke="#c9e5d5" strokeOpacity=".8" />
+        <path d="M5 33 L5 18 L59 2 L60 7 L15 35 L15 42 Z M59 2 L115 24 L115 40 L105 45 L105 38 L59 14 Z" fill={`url(#${id}-rack)`} stroke="#e2f0dc" strokeOpacity=".62" />
+        <circle data-discard-origin cx="62" cy="35" r="1" fill="transparent" />
+      </svg>
+    </>
   );
 }
 
@@ -219,7 +283,10 @@ export function BlackjackTable({
     hk = t === zhHK;
   const [chip, setChip] = useState<Denomination>(100);
   const chipRow = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
   const me = room.members.find((member) => member.userId === userId);
+  useBlackjackMotion(game, !!me?.disconnected, tableRef, layerRef);
   const seated =
     me?.role === "SEATED_PLAYER" &&
     me.seatNumber != null &&
@@ -250,6 +317,7 @@ export function BlackjackTable({
   const bettingOpen = betting && game.canBet && mine && seconds !== 0;
   const canBet = bettingOpen && !busy;
   const canAdd = bettingOpen && (!busy || addingChips);
+  const rebetAmount = game?.rebetAmount ?? 0;
   const turn = mine && offer?.userId === userId && offer.seat === game.mySeat ? offer : null;
   const heading =
     !game && !waiting
@@ -268,7 +336,13 @@ export function BlackjackTable({
             ? hk
               ? "買定離手 · 派牌"
               : "NO MORE BETS · DEALING"
-            : phase === "dealerTurn"
+            : phase === "dealerCheck"
+              ? hk ? "莊家檢查 Blackjack" : "Checking for Blackjack"
+              : phase === "collecting"
+                ? hk ? "收牌" : "Collecting cards"
+                : phase === "playerTurns" && !offer
+                  ? hk ? "派牌" : "Dealing"
+                  : phase === "dealerTurn"
               ? hk
                 ? "莊家回合"
                 : "Dealer's turn"
@@ -298,21 +372,28 @@ export function BlackjackTable({
   );
   return (
     <section className={styles.shell} aria-label={hk ? "Blackjack 枱" : "Blackjack table"}>
-      <div className={styles.table} data-phase={phase ?? "waiting"}>
+      <div ref={tableRef} className={styles.table} data-phase={phase ?? "waiting"}>
         <TableSurface />
         <FeltRules />
+        <CardEquipment discardFull={!!game && (game.roundNumber > 1 || phase === "collecting")} />
         <div className={styles.dealer}>
           <div className={styles.dealerName}>{hk ? "莊家" : "DEALER"}</div>
           {game && (
-            <div className={styles.dealerCards} data-dealer-cards="">
+            <div className={styles.dealerCards} data-dealer-cards="" style={{ "--dealer-count": game.dealer.cards.length + game.dealer.hiddenCards } as CSSProperties}>
               {game.dealer.cards.slice(0, game.dealer.hiddenCards ? 1 : undefined).map((card, index) => (
-                <Card key={index} card={card} stacked />
-              ))}
-              {Array.from({ length: game.dealer.hiddenCards }, (_, index) => (
-                <span key={"hidden" + index} role="img" aria-label={hk ? "暗牌" : "Hole card"}>
-                  <Card faceUp={false} />
+                <span key={index} data-card-target={blackjackCardTarget(null, 0, index)}>
+                  <Card card={card} stacked />
                 </span>
               ))}
+              {Array.from({ length: game.dealer.hiddenCards }, (_, index) => {
+                const slot = game.dealer.cards.length + index;
+                return (
+                  <span key={slot} data-card-target={blackjackCardTarget(null, 0, slot)}
+                    role="img" aria-label={hk ? "暗牌" : "Hole card"}>
+                    <Card faceUp={false} />
+                  </span>
+                );
+              })}
             </div>
           )}
           {dealerTotal != null && (
@@ -381,6 +462,8 @@ export function BlackjackTable({
                     <Hand
                       key={i}
                       hand={hand}
+                      seat={index}
+                      handIndex={i}
                       hk={hk}
                       current={active && offer?.handIndex === i}
                       result={result?.hands.find((entry) => entry.handIndex === i)}
@@ -422,13 +505,14 @@ export function BlackjackTable({
             </div>
           );
         })}
+        <div ref={layerRef} className={styles.flightLayer} aria-hidden="true" />
       </div>
       <div className={styles.controls}>
         {!waiting && !betting && !personal && status}
         {personal && returned != null && (
-          <div className={styles.banner} role="status">
-            <strong>{hk ? "收回籌碼" : "Chips returned"} {format(returned)}</strong>
-            <span>{hk ? "淨積分" : "Net points"} {signed(personal.netPoints)}</span>
+          <div className={styles.banner} data-win={BigInt(personal.netPoints) > 0n} role="status">
+            <strong className={styles.netResult}>{hk ? "淨分數" : "Net points"} {signed(personal.netPoints)}</strong>
+            <span>{hk ? "收回籌碼" : "Chips returned"} {format(returned)}</span>
           </div>
         )}
         {waiting ? (
@@ -516,6 +600,13 @@ export function BlackjackTable({
                 >
                   {hk ? "清除" : "Clear"}
                 </button>
+                {rebetAmount > 0 && amount === 0 && (
+                  <button type="button" className={styles.rebet}
+                    disabled={!canBet} aria-label={hk ? "重新下注" : "Rebet"}
+                    onClick={() => void onBet({ kind: "rebet" })}>
+                    {hk ? "重複下注" : "Rebet"} {format(rebetAmount)}
+                  </button>
+                )}
                 <button type="button" disabled={!canMove} onClick={() => void onSpectate()}>
                   {t.spectate}
                 </button>

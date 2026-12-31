@@ -1,0 +1,62 @@
+
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const {spawn} = require("node:child_process");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blackjack-lab-cdp-"));
+const browser = spawn(process.env.CHROME_BIN || "C:/Program Files/Google/Chrome/Application/chrome.exe", [
+  "--headless=new", "--mute-audio", "--disable-background-networking", "--disable-sync", "--disable-extensions",
+  "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0",
+  "--user-data-dir="+path.join(dir,"profile"), "--window-size=1280,800", "about:blank"
+], {windowsHide:true,stdio:"ignore"});
+const wait = ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label,timeout=10000) {
+  const end=Date.now()+timeout;
+  do { try{const v=await fn();if(v)return v;}catch{} await wait(75); } while(Date.now()<end);
+  throw Error("Timed out: "+label);
+}
+let socket;
+(async()=>{
+  const port=await until(()=>fs.readFileSync(path.join(dir,"profile","DevToolsActivePort"),"utf8").split("\n")[0],"debug port");
+  const target=await until(async()=> (await (await fetch("http://127.0.0.1:"+port+"/json")).json()).find(t=>t.type==="page"),"tab");
+  socket=new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
+  let id=0;const pending=new Map();
+  socket.onmessage=event=>{
+    const r=JSON.parse(event.data),p=pending.get(r.id);if(p){pending.delete(r.id);r.error?p.reject(Error(JSON.stringify(r.error))):p.resolve(r.result);}
+  };
+  const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params}));});
+  const evalJs=async expression=>{const result=await call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(result.exceptionDetails.text);return result.result.value;};
+  const evalCheck=expression=>until(()=>evalJs(expression),expression);
+  await call("Page.enable");
+  await call("Page.navigate",{url:"http://127.0.0.1:5174/tests/blackjack/debug/"});
+  await evalCheck('document.querySelector("[data-phase=betting]") !== null');
+  await evalCheck('document.querySelector("[data-blackjack-shoe]") !== null');
+  const click=async selector=>evalJs('document.querySelector('+JSON.stringify(selector)+').click()');
+  const screen=async name=>{const r=await call("Page.captureScreenshot",{format:"png"});fs.writeFileSync(path.join(dir,name+".png"),Buffer.from(r.data,"base64"));};
+  const button=async name=>evalJs('Array.from(document.querySelectorAll("button")).find(b=>b.ariaLabel==='+JSON.stringify(name)+'||b.textContent==='+JSON.stringify(name)+').click()');
+  await screen("betting");
+  await button("Rebet");
+  await evalCheck(`document.querySelector('[data-wager="600"]') !== null`);
+  await click('[data-mode="deal"]');
+  await evalCheck('document.querySelector("[data-phase=dealing]") !== null');
+  await evalCheck('document.querySelector("[data-animation=deal]") !== null'); await screen("dealing");
+  await evalCheck('document.querySelector("[data-phase=playerTurns]") !== null && document.querySelector("[data-action=stand]") !== null');
+  await screen("actions");
+  await click('[data-mode="reconnect"]'); await wait(60); if(await evalJs('document.querySelector("[data-animation]") !== null')) throw Error("Reconnection replayed old animation");
+  await evalCheck('document.querySelector("[data-phase=playerTurns]") !== null && document.querySelector("[data-action=stand]") !== null');
+  await click('[data-mode="win"]');
+  await evalCheck('document.querySelector("[data-phase=settlement]") !== null');
+  await screen("settlement");
+  await click('[data-mode="collect"]');
+  await evalCheck('document.querySelector("[data-phase=collecting]") !== null && document.querySelector("[data-animation=collect]") !== null');
+  await evalCheck('document.querySelector("[data-phase=betting]") !== null');
+  await click('[data-mode="split"]');
+  await evalCheck('document.querySelector("[data-action=split]") !== null');
+  await click('[data-action="split"]');
+  await evalCheck(`document.querySelectorAll('[data-seat="3"] [data-stack]').length===2`);
+  await screen("split");
+  console.log("Local UI lab checks passed:",dir);
+  await call("Browser.close").catch(()=>{});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{if(socket)socket.close();browser.kill();});
+setTimeout(()=>{browser.kill();if(socket)socket.close();process.exit(2);},45000).unref();

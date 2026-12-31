@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  BLACKJACK_GAME_ID, blackjackSeats, blackjackDealMs, blackjackDealerStepMs, blackjackSettlementMs,
+  BLACKJACK_GAME_ID, blackjackSeats, blackjackDealMs, blackjackDealerCheckMs, blackjackDealerStepMs, blackjackSettlementMs, blackjackCollectMs,
   type BlackjackSeat, type BlackjackCard, type BlackjackGameSnapshot, type BlackjackPhase,
 } from "../../../../../shared/games/blackjack/types";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
@@ -133,11 +133,20 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
 
     switch (view.phase) {
       case "betting":
-      case "playerTurns":
         this.clearSchedule();
+        return;
+      case "playerTurns":
+        if (view.activeTurn) this.clearSchedule();
+        else this.schedule(view.phase, blackjackDealMs);
         return;
       case "dealing":
         this.schedule(view.phase, blackjackDealMs);
+        return;
+      case "dealerCheck":
+        this.schedule(view.phase, blackjackDealerCheckMs);
+        return;
+      case "collecting":
+        this.schedule(view.phase, blackjackCollectMs);
         return;
       case "dealerTurn":
         this.schedule(view.phase, blackjackDealerStepMs);
@@ -173,16 +182,25 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
     this.clearSchedule();
     switch (view.phase) {
       case "betting":
-      case "playerTurns":
         this.engine.tick();
+        break;
+      case "playerTurns":
+        if (view.activeTurn) this.engine.tick();
+        else this.engine.stepPlayer();
         break;
       case "dealing":
         if (this.roundStarted) this.engine.deal();
+        break;
+      case "dealerCheck":
+        this.engine.checkDealer();
         break;
       case "dealerTurn":
         this.engine.stepDealer();
         break;
       case "settlement":
+        if (this.roundCommitted) this.engine.collect();
+        break;
+      case "collecting":
         if (this.roundCommitted) {
           this.engine.nextRound();
           this.roundStarted = false;
@@ -258,6 +276,7 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
         [id, (this.sessionScores.get(id) ?? 0n).toString()])),
       serverTime: Date.now(), nextAt: this.nextAt,
       canChangeSeats, canBet: connected && canChangeSeats, mySeat,
+      rebetAmount: connected && mySeat !== null ? this.engine.rebetAmount(mySeat, viewerId) : 0,
       activeTurn: turn ? { ...turn, actions: connected && turn.userId === viewerId ? turn.actions : [] } : null,
       settlement: this.roundCommitted ? view.settlement : null,
       settlementPending: this.scoreBlocked,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SUITS, type Rank } from "../../shared/games/big-two/types";
-import { type BlackjackAction, type BlackjackCard, blackjackSeats, betDenominations } from "../../shared/games/blackjack/types";
+import { type BlackjackAction, type BlackjackCard, blackjackSeats, blackjackPlayOrder, betDenominations } from "../../shared/games/blackjack/types";
 import { BlackjackEngine, cardValue, createShuffledShoe, handValue, isNatural } from "../../server/src/games/blackjack/rules/engine";
 
 const cards = (...ranks: Rank[]): BlackjackCard[] => ranks.map((rank, index) => ({ rank, suit: SUITS[index % 4] }));
@@ -10,11 +10,21 @@ function fixture(...ranks: Rank[]) {
   const elapse = (ms: number) => { now += ms; };
   const add = (seat = 0, userId = "a", amount = 100) => engine.bet(seat, userId, { kind: "add", amount });
   const lock = () => { elapse(8_000); expect(engine.tick()).toBe(true); };
-  const deal = () => { lock(); expect(engine.deal()).toBe(true); };
+  const drainDeal = () => {
+    while (engine.snapshot().phase === "dealing") expect(engine.deal()).toBe(true);
+    expect(engine.checkDealer()).toBe(true);
+    if (engine.snapshot().phase === "dealerTurn" && isNatural(engine.snapshot().dealer.cards)) expect(engine.stepDealer()).toBe(true);
+  };
+  const deal = () => { lock(); drainDeal(); };
+  const arrive = () => {
+    while (engine.snapshot().phase === "playerTurns" && !engine.snapshot().activeTurn) expect(engine.stepPlayer()).toBe(true);
+  };
   const act = (action: BlackjackAction) => {
     const turn = engine.snapshot().activeTurn!;
     expect(turn).not.toBeNull();
-    return engine.act(turn.seat, turn.userId, turn.turnId, action);
+    const accepted = engine.act(turn.seat, turn.userId, turn.turnId, action);
+    arrive();
+    return accepted;
   };
   const finish = () => {
     for (let i = 0; i < 30 && engine.snapshot().phase === "dealerTurn"; i++) {
@@ -23,7 +33,7 @@ function fixture(...ranks: Rank[]) {
     expect(engine.snapshot().phase).toBe("settlement");
     return engine.snapshot().settlement!;
   };
-  return { engine, add, lock, deal, act, finish, elapse };
+  return { engine, add, lock, deal, drainDeal, arrive, act, finish, elapse };
 }
 
 describe("six-deck Blackjack rules", () => {
@@ -88,7 +98,7 @@ describe("six-deck Blackjack rules", () => {
   });
 
   test("any bet received at the exact deadline locks all bets and is rejected before a delayed timer", () => {
-    const { engine, add, elapse } = fixture("10", "9", "8", "7");
+    const { engine, add, elapse, drainDeal } = fixture("10", "9", "8", "7");
     expect(add()).toBe(true);
     elapse(7_999);
     expect(add()).toBe(true);
@@ -99,7 +109,7 @@ describe("six-deck Blackjack rules", () => {
     expect(engine.snapshot().players.map(player => player.userId)).toEqual(["a"]);
     expect(engine.snapshot().players[0].hands[0].bet).toBe(200);
     expect(engine.tick()).toBe(false);
-    expect(engine.deal()).toBe(true);
+    drainDeal();
     expect(engine.deal()).toBe(false);
     expect(add()).toBe(false);
   });
@@ -109,13 +119,13 @@ describe("six-deck Blackjack rules", () => {
     for (const seat of [...blackjackSeats].reverse()) expect(add(seat, `p${seat}`)).toBe(true);
     deal();
     const view = engine.snapshot();
-    expect(view.players.map(p => p.seat)).toEqual(blackjackSeats);
+    expect(view.players.map(p => p.seat)).toEqual(blackjackPlayOrder);
     expect(view.players.map(p => p.hands[0].cards.map(c => c.rank)))
       .toEqual([["2", "9"], ["3", "10"], ["4", "J"], ["5", "Q"], ["6", "K"], ["7", "A"]]);
     expect(view.dealer.cards.map(c => c.rank)).toEqual(["8"]);
     expect(view.dealer.hiddenCards).toBe(1);
     expect(view.dealer.value).toBeNull();
-    expect(view.activeTurn?.seat).toBe(0);
+    expect(view.activeTurn?.seat).toBe(5);
     expect(engine.canChangeSeats()).toBe(false);
   });
 
@@ -253,13 +263,13 @@ describe("six-deck Blackjack rules", () => {
 
   test("15-second decision expiry stands; a late action cannot act on the next player", () => {
     const { engine, add, deal, elapse } = fixture("9", "8", "10", "7", "8", "7");
-    add(0, "a"); add(1, "b"); deal();
+    add(1, "a"); add(0, "b"); deal();
     const first = engine.snapshot().activeTurn!;
     expect(first.deadline).toBe(24_000);
     elapse(15_000);
-    expect(engine.act(0, "a", first.turnId, "hit")).toBe(false);
+    expect(engine.act(1, "a", first.turnId, "hit")).toBe(false);
     expect(engine.snapshot().players[0].hands[0].status).toBe("stood");
-    expect(engine.snapshot().activeTurn).toMatchObject({ seat: 1, userId: "b", deadline: 39_000 });
+    expect(engine.snapshot().activeTurn).toMatchObject({ seat: 0, userId: "b", deadline: 39_000 });
     elapse(15_000);
     expect(engine.tick()).toBe(true);
     expect(engine.snapshot().phase).toBe("dealerTurn");
@@ -289,6 +299,7 @@ describe("six-deck Blackjack rules", () => {
     expect(engine.snapshot().settlement!.entries.map(entry => [entry.userId, entry.netPoints]))
       .toEqual([["a", "100"], ["b", "-100"]]);
     expect(engine.depart(0, "a")).toBe(false);
+    expect(engine.collect()).toBe(true);
     expect(engine.nextRound()).toBe(true);
     expect(engine.snapshot()).toMatchObject({ roundId: "fixture:2", phase: "betting", bets: [], players: [], settlement: null });
     expect(engine.nextRound()).toBe(false);
@@ -296,12 +307,13 @@ describe("six-deck Blackjack rules", () => {
   });
 
   test("depart while a split hand is pending auto-Stands both hands, preserves settlement for the departed user", () => {
-    const { engine, add, deal, act, finish } = fixture("8", "10", "10", "8", "7", "7", "3", "9");
-    add(0, "a"); add(1, "b"); deal();
+    const { engine, add, deal, act, arrive, finish } = fixture("8", "10", "10", "8", "7", "7", "3", "9");
+    add(1, "a"); add(0, "b"); deal();
     expect(act("split")).toBe(true);
-    expect(engine.depart(0, "a")).toBe(true);
+    expect(engine.depart(1, "a")).toBe(true);
+    arrive();
     expect(engine.snapshot().players[0].hands.map(hand => hand.status)).toEqual(["stood", "stood"]);
-    expect(engine.snapshot().activeTurn?.seat).toBe(1);
+    expect(engine.snapshot().activeTurn?.seat).toBe(0);
     expect(act("stand")).toBe(true);
     expect(finish().entries[0]).toMatchObject({ userId: "a", netPoints: "-100", hands: [{ netPoints: "-100" }, { netPoints: "0" }] });
   });
@@ -324,4 +336,109 @@ describe("six-deck Blackjack rules", () => {
     expect(engine.snapshot().settlement!.entries[0].hands[0].netPoints).toBe("150");
     expect(JSON.stringify(engine.snapshot())).toContain('"roundId":"fixture:1"');
   });
+  test("each deal event delivers one card in physical order, with a distinct hidden dealer check before decisions", () => {
+    const { engine, add, lock, elapse } = fixture("2", "3", "4", "5", "6", "7", "8", "9");
+    add(0, "a"); add(5, "b"); add(2, "c"); lock();
+    const order = [5, 0, 2, null, 5, 0, 2, null];
+    for (let i = 0; i < order.length; i++) {
+      expect(engine.deal()).toBe(true);
+      const view = engine.snapshot();
+      expect(view.lastDeal).toMatchObject({ sequence: i + 1, seat: order[i], cardIndex: i < 4 ? 0 : 1 });
+      expect(view.activeTurn).toBeNull();
+      expect(view.dealer.hiddenCards).toBe(i === 7 ? 1 : 0);
+    }
+    expect(engine.snapshot().phase).toBe("dealerCheck");
+    expect(engine.snapshot().lastDeal?.faceUp).toBe(false);
+    expect(JSON.stringify(engine.snapshot())).not.toContain('"rank":"9"');
+    expect(engine.deal()).toBe(false);
+    elapse(250);
+    expect(engine.checkDealer()).toBe(true);
+    expect(engine.snapshot().activeTurn).toMatchObject({ seat: 5, deadline: 24_250 });
+  });
+
+  test("all six players act in physical right-to-left order before dealer reveal", () => {
+    const { engine, add, deal, act, finish } = fixture(
+      "2", "2", "2", "2", "2", "2", "10", "3", "3", "3", "3", "3", "3", "7");
+    for (const seat of blackjackSeats) add(seat, "p" + seat);
+    deal();
+    for (const seat of blackjackPlayOrder) {
+      expect(engine.snapshot().activeTurn?.seat).toBe(seat);
+      expect(engine.snapshot().dealer.hiddenCards).toBe(1);
+      expect(act("stand")).toBe(true);
+    }
+    expect(engine.snapshot().phase).toBe("dealerTurn");
+    expect(engine.snapshot().dealer.value?.total).toBe(17);
+    expect(finish().entries.map(entry => entry.seat)).toEqual(blackjackPlayOrder);
+  });
+
+  test("dealer natural is checked only after all cards arrive, reveals without ever offering a player turn", () => {
+    const { engine, add, lock } = fixture("8", "A", "8", "K");
+    add(); lock();
+    for (let i=0;i<4;i++) expect(engine.deal()).toBe(true);
+    expect(engine.snapshot()).toMatchObject({
+      phase: "dealerCheck", activeTurn: null, dealer: {hiddenCards: 1, value: null},
+      lastDeal: {seat: null, cardIndex: 1, faceUp: false}
+    });
+    expect(JSON.stringify(engine.snapshot())).not.toContain('"rank":"K"');
+    expect(engine.checkDealer()).toBe(true);
+    expect(engine.snapshot()).toMatchObject({
+      phase: "dealerTurn", activeTurn: null, settlement: null,
+      dealer: {hiddenCards: 0, value: {total: 21}}
+    });
+    expect(engine.act(0,"a",1,"split")).toBe(false);
+    expect(engine.stepDealer()).toBe(true);
+    expect(engine.snapshot().settlement?.entries[0].netPoints).toBe("-100");
+  });
+
+  test("hit and split draw events lock action until card arrival and issue a fresh token", () => {
+    const { engine, add, deal, elapse } = fixture("8", "10", "8", "7", "2", "3", "4");
+    add(); deal();
+    const first = engine.snapshot().activeTurn!;
+    expect(engine.act(0, "a", first.turnId, "split")).toBe(true);
+    let view = engine.snapshot();
+    expect(view.activeTurn).toBeNull();
+    expect(view.lastDeal).toMatchObject({ seat: 0, handIndex: 0, cardIndex: 1, sequence: 5 });
+    expect(engine.act(0, "a", first.turnId, "hit")).toBe(false);
+    elapse(250);
+    expect(engine.stepPlayer()).toBe(true);
+    const second = engine.snapshot().activeTurn!;
+    expect(second.deadline).toBe(24_250);
+    expect(second.turnId).not.toEqual(first.turnId);
+    expect(engine.act(0, "a", second.turnId, "hit")).toBe(true);
+    view = engine.snapshot();
+    expect(view.activeTurn).toBeNull();
+    expect(view.lastDeal).toMatchObject({ seat: 0, handIndex: 0, cardIndex: 2, sequence: 6 });
+    elapse(250);
+    expect(engine.stepPlayer()).toBe(true);
+    expect(engine.snapshot().activeTurn?.deadline).toBe(24_500);
+  });
+
+  test("rebet preserves only immediately prior initial locked wager, never doubling from gameplay; resets if seat/round is skipped", () => {
+    const { engine, add, deal, act, finish } = fixture("5", "10", "6", "7", "10");
+    expect(engine.bet(0, "a", {kind: "rebet"})).toBe(false);
+    add(0, "a", 200); add(0, "a", 100); deal();
+    expect(act("double")).toBe(true);
+    finish();
+    expect(engine.rebetAmount(0, "a")).toBe(0);
+    expect(engine.collect()).toBe(true);
+    expect(engine.snapshot().phase).toBe("collecting");
+    expect(engine.nextRound()).toBe(true);
+    expect(engine.rebetAmount(0, "a")).toBe(300);
+    expect(engine.rebetAmount(0, "b")).toBe(0);
+    expect(engine.bet(0, "a", {kind: "rebet"})).toBe(true);
+    expect(engine.nextDeadline).not.toBeNull();
+    expect(engine.snapshot().bets[0].amount).toBe(300);
+    expect(engine.bet(0, "a", {kind: "rebet"})).toBe(false);
+    expect(engine.bet(0, "a", {kind: "undo"})).toBe(true);
+    expect(engine.snapshot().bets[0].amount).toBe(0);
+    // Another participant plays while a sits out.
+    add(1, "b", 100); deal(); act("stand"); finish();
+    engine.collect(); engine.nextRound();
+    expect(engine.rebetAmount(0, "a")).toBe(0);
+    expect(engine.rebetAmount(1, "b")).toBe(100);
+    expect(engine.depart(1, "b")).toBe(true);
+    expect(engine.rebetAmount(1, "b")).toBe(0);
+    expect(engine.rebetAmount(2, "b")).toBe(0);
+  });
+
 });
