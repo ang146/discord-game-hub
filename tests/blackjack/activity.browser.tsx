@@ -214,6 +214,10 @@ async function verify() {
     checkSettingsSections(["general","game","room","links"]);
     check(find('[data-settings-section="game"]')?.textContent.includes("Draw automatically"), "Mahjong preferences remain in game section");
     const dialog=find('dialog[open]')!;
+    const track=getComputedStyle(dialog,"::-webkit-scrollbar-track");
+    const thumb=getComputedStyle(dialog,"::-webkit-scrollbar-thumb");
+    check(track.marginTop==="12px" && track.marginBottom==="12px" && thumb.borderLeftWidth==="4px", "settings scrollbar inset from rounded panel corners");
+    check(dialog.scrollHeight>dialog.clientHeight, "settings uses native scrollbar");
     dialog.scrollTop=dialog.scrollHeight;
     await tick();
     check(find('[data-settings-section="links"]')!.getBoundingClientRect().bottom<=dialog.getBoundingClientRect().bottom, "footer accessible at end of settings scroll");
