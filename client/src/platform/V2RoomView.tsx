@@ -192,21 +192,19 @@ function RoomContent({
     <section className={blackjack || room.game ? styles.liveRoom : styles.roomView} aria-label={t.room(room.name)}>
       <header className={styles.roomHeading}>
         {blackjack ? (
-          <div className={styles.blackjackHeading + (!room.game ? " " + styles.blackjackWaitingHeading : "")} data-blackjack-room-info={room.game ? "playing" : "waiting"}>
-            {room.game ? <>
-              <strong>{title} · {t.round(room.game.roundNumber)}</strong>
-              <span>{room.name}</span>
-            </> : <>
-              <strong className={styles.blackjackRoomName} title={room.name}>{room.name}</strong>
-              <div className={styles.blackjackRoomControls}>
+          <div className={styles.blackjackHeading} data-blackjack-room-info={room.game ? "playing" : "waiting"}>
+            <strong className={styles.blackjackRoomName} title={room.name}>{room.name}</strong>
+            <div className={styles.blackjackRoomControls}>
+              {room.game ? <span className={styles.blackjackRound}>{title} · {t.round(room.game.roundNumber)}</span> :
                 <button type="button" className={styles.secondaryButton}
                   disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
-                  onClick={() => setDialog("game")}>{title} ▾</button>
-                {room.status === "WAITING" && <button type="button" className={styles.secondaryButton}
-                  onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setSideBetsDraft(room.preGameConfiguration.sideBets!==false);setDialog("settings");}}>
-                  {hk?"房間設定":"Room settings"}</button>}
-              </div>
-            </>}
+                  aria-label={title} onClick={() => setDialog("game")}>{title} ▾</button>}
+              <button type="button" className={styles.secondaryButton + " " + styles.rulesButton}
+                aria-label={hk?"遊戲規則":"Game rules"} onClick={()=>setDialog("rules")}>?</button>
+            </div>
+            {!room.game && room.status === "WAITING" && <button type="button" className={styles.secondaryButton}
+              onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setSideBetsDraft(room.preGameConfiguration.sideBets!==false);setDialog("settings");}}>
+              {hk?"房間設定":"Room settings"}</button>}
           </div>
         ) : room.game ? (
           <div className={styles.gameHeading} data-mahjong={mahjong}>
@@ -295,7 +293,7 @@ function RoomContent({
       {dialog === "credits" && <CreditsDialog openExternalLink={openExternalLink} close={()=>setDialog("personal")}/>}
       {room.status === "WAITING" && dialog === "game" && <GameSelector games={games ?? [room.selectedGame]} selected={room.selectedGame.gameId}
         choose={id=>{if(id!==room.selectedGame.gameId) void onChangeGame?.(id);}} close={()=>setDialog(null)}/>}
-      {dialog === "rules" && <RulesDialog mahjong={!!mahjong} close={()=>setDialog(null)}/>}
+      {dialog === "rules" && <RulesDialog mahjong={!!mahjong} blackjack={blackjack} close={()=>setDialog(null)}/>}
       {blackjack && room.status === "WAITING" && dialog === "settings" && <Modal title={hk?"房間設定":"Room settings"} close={()=>setDialog(null)}>
         <form onSubmit={async event=>{
           event.preventDefault();

@@ -965,65 +965,65 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   align-items: flex-start;
 }
 
+/* Identical three-row overlay in waiting and play; the settings row is reserved in play. */
 .blackjackHeading {
+  --bj-info-row: 20px;
   display: grid;
+  grid-template-rows: 1.05em var(--bj-info-row) var(--bj-info-row);
   justify-items: start;
-  gap: 2px;
-  font-size: clamp(11px, 1.3vw, 17px);
-  max-width: 29vw;
-}
-.blackjackHeading button {
-  pointer-events: auto;
-  min-height: 32px;
-  padding: 0 10px;
-  font-size: inherit;
-}
-.blackjackHeading span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #dbcfb2;
-}
-
-/* Waiting-room information remains an overlay: it never resizes the table. */
-.blackjackWaitingHeading {
+  align-items: center;
   box-sizing: border-box;
+  width: clamp(112px, 22vw, 190px);
   min-width: 0;
-  gap: 5px;
-  padding: 7px 9px;
+  gap: 2px;
+  padding: 3px 6px;
   border: 1px solid #dabe785e;
   border-radius: 9px;
   background: #15281fec;
   box-shadow: 0 2px 8px #0003;
   color: #f3e5c4;
-  max-width: 32vw;
+  font-size: clamp(11px, 1.15vw, 15px);
 }
-.blackjackRoomName {
-  width: 100%;
+.blackjackHeading button {
+  pointer-events: auto;
+  min-height: var(--bj-info-row);
+  max-width: 100%;
+  padding: 0 7px;
+  font-size: inherit;
+  white-space: nowrap;
+}
+.blackjackRoomName, .blackjackRound {
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.blackjackRoomName { width: 100%; }
+.blackjackRound { color: #dbcfb2; }
 .blackjackRoomControls {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
 }
-.blackjackWaitingHeading button {
-  min-height: 26px;
-  padding: 0 7px;
-  font-size: clamp(10px, 1.05vw, 14px);
-  white-space: nowrap;
+.blackjackRoomControls .rulesButton {
+  flex: none;
+  width: var(--bj-info-row);
+  height: var(--bj-info-row);
+  padding: 0;
+  border-radius: 50%;
 }
 @media (max-width: 760px), (max-height: 430px) {
-  .liveRoom .roomHeading:has(.blackjackWaitingHeading) { inset: 5px 8px auto; }
-  .blackjackWaitingHeading { gap: 3px; padding: 4px 5px; }
-  .blackjackWaitingHeading button { padding: 0 4px; min-height: 22px; }
+  .liveRoom .roomHeading:has(.blackjackHeading) { inset: 2px 8px auto; }
+  .blackjackHeading { --bj-info-row: 15px; gap: 1px; padding: 1px 4px; font-size: 10px; }
+  .blackjackHeading button { padding: 0 4px; }
+  .blackjackRoomControls .rulesButton { padding: 0; }
 }
-@media (max-width: 350px) {
-  .liveRoom .roomHeading:has(.blackjackWaitingHeading) { justify-content: space-between; }
+@media (max-height: 370px) {
+  .liveRoom .roomHeading:has(.blackjackHeading) { inset: 2px 8px auto; }
+  .blackjackHeading { width: 112px; }
 }
 .gameHeading {
   display: flex;
@@ -1305,6 +1305,8 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .modalActions {display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
 .ruleRows > div {display:grid;grid-template-columns:32px 1fr;gap:12px; padding:6px 0; border-top:1px solid #85946f44}
 .ruleRows dt {font-weight:600}
+.blackjackRuleRows > div {grid-template-columns:minmax(76px, 27%) 1fr;}
+.blackjackRuleRows dd {line-height:1.4;}
 .morePanel h3,.morePanel h4 {margin:10px 0;font-size:14px}
 @media (orientation:landscape) and (max-height:580px) {.roomMode{gap:5px;padding:4px}.roomMode button{min-height:25px;padding:0 6px}.modal{padding:10px}}
 
