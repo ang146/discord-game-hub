@@ -116,6 +116,7 @@ function Hand({
   current,
   result,
   hk,
+  serverTime,
 }: {
   hand: BlackjackPublicHand;
   seat: number;
@@ -123,8 +124,11 @@ function Hand({
   current: boolean;
   result?: BlackjackSettlementHand;
   hk: boolean;
+  serverTime: number;
 }) {
   if (!hand.cards.length) return null;
+  const event = hand.lastAction;
+  const recent = event && event.action !== "stand" && serverTime - event.at < 1600 ? event : undefined;
   return (
     <div className={styles.hand} data-active={current} data-status={hand.status}>
       <div className={styles.cardFan} data-stack="" style={{ "--steps": hand.cards.length - 1 } as CSSProperties}>
@@ -138,7 +142,16 @@ function Hand({
         {hand.value.total}
         {hand.value.soft && hand.value.total !== 21 && "/" + (hand.value.total - 10)}
         {!result && hand.status === "stood" && hand.value.total < 21 && (
-          <span role="img" aria-label={actions.stand[hk ? 0 : 1]} className={styles.stood} />
+          <span role="img" aria-label={actions.stand[hk ? 0 : 1]} className={styles.standIndicator} data-indicator="stand">
+            <span className={styles.stood} aria-hidden="true" />{actions.stand[hk ? 0 : 1]}
+          </span>
+        )}
+        {!result && recent && (
+          <span key={recent.at + ":" + hand.cards.length} className={styles.actionIndicator}
+            data-indicator={recent.action} role="img" aria-label={actions[recent.action][hk ? 0 : 1]}
+            style={{ animationDuration: Math.max(100, 1600 - Math.max(0, serverTime - recent.at)) + "ms" }}>
+            {recent.action === "hit" ? "+ " : recent.action === "double" ? "×2 " : ""}{actions[recent.action][hk ? 0 : 1]}
+          </span>
         )}
       </div>
       {result && <span className={styles.outcome} data-outcome={result.outcome}>{outcomes[result.outcome][hk ? 0 : 1]} {signed(result.netPoints)}</span>}
@@ -282,6 +295,8 @@ export function BlackjackTable({
   const t = useMessages(),
     hk = t === zhHK;
   const [chip, setChip] = useState<Denomination>(100);
+  const [queued, setQueued] = useState<{ key: string; action: BlackjackAction } | null>(null);
+  const consumed = useRef<typeof queued>(null);
   const chipRow = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
@@ -319,6 +334,39 @@ export function BlackjackTable({
   const canAdd = bettingOpen && (!busy || addingChips);
   const rebetAmount = game?.rebetAmount ?? 0;
   const turn = mine && offer?.userId === userId && offer.seat === game.mySeat ? offer : null;
+  // Preselect only the player's fully dealt, not-yet-offered initial hand.
+  // No socket request is sent until a real, matching server turn arrives.
+  const ownPlayer = mine && !me?.disconnected && game?.players.find(p => p.seat === game.mySeat && p.userId === userId && !p.departed);
+  const handIndex = turn?.handIndex ?? 0;
+  const ownHand = ownPlayer ? ownPlayer.hands[handIndex] : undefined;
+  const selectionKey = phase === "playerTurns" && ownHand && game && ownHand.cards.length >= 2 &&
+    !ownHand.value.bust && ownHand.value.total < 21 &&
+    (ownHand.status === "pending" || ownHand.status === "playing")
+    ? JSON.stringify([game.runtimeId, game.roundId, game.mySeat, userId, handIndex, ownHand.cards])
+    : null;
+  const preselect = !turn && selectionKey !== null && ownHand?.status === "pending" && ownPlayer && ownPlayer.hands.length === 1 && ownHand.cards.length === 2;
+  const pip = (rank: string) => ["J", "Q", "K"].includes(rank) ? "10" : rank;
+  const allowed: BlackjackAction[] = turn?.actions ?? (preselect && ownHand
+    ? ["hit", "stand", "double", ...(pip(ownHand.cards[0].rank) === pip(ownHand.cards[1].rank) ? ["split" as const] : [])]
+    : []);
+  const selected = queued?.key === selectionKey ? queued : null;
+  useEffect(() => {
+    if (!queued) return;
+    // An asynchronous callback avoids setting state during the effect itself;
+    // cleanup cancels it if a newer snapshot or selection supersedes this one.
+    if (!selectionKey || queued.key !== selectionKey || (turn && !turn.actions.includes(queued.action))) {
+      const timer = window.setTimeout(() => setQueued(previous => previous === queued ? null : previous), 0);
+      return () => window.clearTimeout(timer);
+    }
+    if (!turn || busy || seconds === 0 || consumed.current === queued) return;
+    const timer = window.setTimeout(() => {
+      if (consumed.current === queued) return;
+      consumed.current = queued;
+      setQueued(previous => previous === queued ? null : previous);
+      void onAct(turn.turnId, queued.action);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [queued, selectionKey, turn, busy, seconds, onAct]);
   const heading =
     !game && !waiting
       ? hk
@@ -359,7 +407,7 @@ export function BlackjackTable({
                     : "Player's turn";
   const names = offer && room.members.find((member) => member.userId === offer.userId)?.displayName;
   const status = (
-    <div className={styles.status} aria-live="polite">
+    <div className={styles.status} data-betting={betting} aria-live="polite">
       <span>{heading}</span>
       {seconds != null && (
         <span className={styles.countdown} role="timer">
@@ -368,6 +416,7 @@ export function BlackjackTable({
       )}
       {betting && amount > 0 && <small>{hk ? "先清除注碼才可離座" : "Clear to move or spectate"}</small>}
       {!turn && names && <small>{names}</small>}
+      {preselect && <small>{selected ? (hk ? "已預選：再撳取消" : "Queued · tap again to cancel") : (hk ? "可預選操作" : "Preselect action")}</small>}
     </div>
   );
   return (
@@ -465,6 +514,7 @@ export function BlackjackTable({
                       seat={index}
                       handIndex={i}
                       hk={hk}
+                      serverTime={game?.serverTime ?? 0}
                       current={active && offer?.handIndex === i}
                       result={result?.hands.find((entry) => entry.handIndex === i)}
                     />
@@ -615,9 +665,9 @@ export function BlackjackTable({
           ) : (
             <span>{hk ? "撳空位入座落注" : "Choose a vacant seat to bet"}</span>
           )
-        ) : turn ? (
-          <div className={styles.actionPanel}>
-            <div
+        ) : turn || preselect ? (
+          <div className={styles.actionPanel} data-preselect={!!preselect}>
+            {turn && <div
               className={styles.progressTrack}
               role="progressbar"
               aria-label={hk ? "剩餘秒數" : "Seconds left"}
@@ -626,16 +676,21 @@ export function BlackjackTable({
               aria-valuenow={seconds ?? 0}
             >
               <span style={{ width: Math.min(100, ((seconds ?? 0) * 100) / actionSeconds) + "%" }} />
-            </div>
+            </div>}
             <div>
-              {actionOrder.filter(action => turn.actions.includes(action)).map((action) => (
+              {actionOrder.filter(action => allowed.includes(action)).map((action) => (
                 <button
                   data-action={action}
                   aria-label={actions[action][hk ? 0 : 1]}
                   type="button"
                   key={action}
-                  disabled={busy || seconds === 0}
-                  onClick={() => void onAct(turn.turnId, action)}
+                  aria-pressed={!!preselect && selected?.action === action}
+                  disabled={busy || (!!turn && (seconds === 0 || !!selected))}
+                  onClick={() => {
+                    if (turn) void onAct(turn.turnId, action);
+                    else if (selectionKey) setQueued(previous => previous?.key === selectionKey && previous.action === action
+                      ? null : { key: selectionKey, action });
+                  }}
                 >
                   <span aria-hidden="true" />
                   {actions[action][hk ? 0 : 1]}

@@ -25,6 +25,8 @@ export type BlackjackPublicHand = {
   status: BlackjackHandStatus;
   split: boolean;
   value: BlackjackHandValue;
+  /** Only an accepted public action, never a client's queued choice. */
+  lastAction?: { action: BlackjackAction; at: number };
 };
 export type BlackjackPublicPlayer = {
   seat: BlackjackSeat;

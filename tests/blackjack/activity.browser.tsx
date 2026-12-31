@@ -126,7 +126,7 @@ function checkLayout(felt: Element) {
       check(corner.children.length === 2 && rect(corner).left >= box.left && rect(corner).bottom <= box.bottom,
         "missing index");
       for (const pip of [corner, card.firstElementChild!]) {
-        if (!rect(pip).width && pip !== corner && cards.length > 2) continue;
+        if (!rect(pip).width && pip !== corner && cards.length > 2 && parent.width <= (cards.length >= 6 ? 120 : cards.length === 5 ? 96 : cards.length === 4 ? 80 : 65)) continue;
         const [rank, suit] = Array.from(pip.children);
         check(rank.textContent && suit.textContent && rect(rank).width && rect(suit).width &&
           getComputedStyle(rank).color === getComputedStyle(suit).color, "rank and suit");
@@ -135,7 +135,7 @@ function checkLayout(felt: Element) {
           check(b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom,
             "index outside card");
           const above = cards[i + 1] && rect(cards[i + 1]);
-          check(!above || b.right <= above.left || b.top >= above.bottom, "covered " + part.textContent);
+          check(!above || b.right <= above.left || b.top >= above.bottom, "covered " + part.textContent + " " + (pip === corner ? "BR" : "TL") + " " + JSON.stringify([b,above,box]) + " stack " + cards.length);
         }
       }
       if (cards[i + 1]) {
@@ -180,6 +180,8 @@ async function verify() {
     check(find('[data-seat="3"] [data-wager]')?.dataset.wager === String(amount), "amount " + amount);
   }
   check(find('[role="timer"]')?.textContent === "8", "bet timer");
+  const lines=Array.from(find('[data-betting="true"]')!.children).map(e=>e.getBoundingClientRect());
+  check(lines.length===3 && lines[0].bottom<=lines[1].top && lines[1].bottom<=lines[2].top,"three betting status rows");
   for (const [label, kind, amount] of [["Double bet","double",1200],["Undo","undo",600],["Clear","clear",0]] as const) {
     click(label);
     await reply(BLACKJACK_ACTION, live(betting(amount)), { ...target, kind: "bet", action: { kind } });
@@ -230,6 +232,28 @@ async function verify() {
   push(live({ ...betting(200), phase: "dealing", canBet: false, canChangeSeats: false }));
   await reply(BLACKJACK_ACTION, live(betting(200)));
   check(find('[data-phase="dealing"]'), "late ack");
+  // A queued decision remains private until the exact authorised turn.
+  const prior = playing();
+  prior.players[2].hands[0] = {...prior.players[2].hands[0], status:"pending"};
+  prior.players[5].hands[0] = {...prior.players[5].hands[0], status:"stood"};
+  prior.activeTurn = {...prior.activeTurn!,seat:3,userId:"3",turnId:6};
+  push(live(prior));
+  check(find('[data-indicator="stand"]') && find('[data-preselect="true"]'), "stand and preselect available");
+  click("Hit");
+  check(find('[data-action="hit"][aria-pressed="true"]') && !requests.length, "queue private");
+  checkLayout(felt);
+  click("Stand");
+  check(find('[data-action="stand"][aria-pressed="true"]') && !requests.length, "replace queue");
+  click("Stand");
+  check(find('[data-action="stand"][aria-pressed="false"]') && !requests.length, "cancel queue");
+  click("Split");
+  check(!requests.length, "no early request");
+  push(live(playing()));
+  await tick();
+  check(requests.length === 1, "one automatic action on actual turn");
+  await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", turnId: 7, action: "split" });
+  check(!requests.length, "queued action consumed");
+  // Fresh snapshot for the existing normal-action fixture.
   push(live(playing()));
   check(find('[aria-label="Hole card"]')?.textContent === "" && find('[role="timer"]')?.textContent === "15", "offer");
   checkLayout(felt);

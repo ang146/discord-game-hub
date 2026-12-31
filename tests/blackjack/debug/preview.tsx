@@ -116,14 +116,50 @@ async function deal(natural=false, all=true) {
   if(g!==generation||!state)return;
   if(natural){void dealerRound(true);return;}
   if(seat===null||!state.players.some(p=>p.seat===seat)){void dealerRound(false);return;}
-  turn(0);
+  await otherTurns(true);
+  if(g===generation)turn(0);
+}
+// Mock opponents only: real server still controls all turns and decisions.
+async function otherTurns(before: boolean) {
+  if(!state || seat===null)return;
+  const g=generation;
+  const i=order.indexOf(seat);
+  const recipients=before ? order.slice(0,i) : order.slice(i+1);
+  for (const target of recipients) {
+    if(g!==generation || !state)return;
+    const player=state.players.find(p=>p.seat===target);
+    if(!player || player.hands[0].status!== "pending")continue;
+    let current=player.hands[0];
+    const offer=()=>set({...state!,phase:"playerTurns",players:state!.players.map(p=>p.seat===target?{...p,hands:[{...current,status:"playing"}]}:p),
+      activeTurn:{seat:target,userId:player.userId,handIndex:0,turnId:++turnId,deadline:Date.now()+15000,actions:["hit","stand","double"]}});
+    offer();
+    await pause(1700);
+    if(g!==generation || !state)return;
+    if(target===5 || target===1) {
+      const c=[...current.cards,card("3",target)];
+      current={...hand(c,current.bet,"playing"),lastAction:{action:"hit",at:Date.now()}};
+      set({...state,players:state.players.map(p=>p.seat===target?{...p,hands:[current]}:p),activeTurn:null,lastDeal:dealEvent(target,0,c.length-1,true)});
+      await pause(250);
+      if(g!==generation || !state)return;
+      offer();
+      await pause(1700);
+      if(g!==generation || !state)return;
+    }
+    current={...current,status:"stood",lastAction:{action:"stand",at:Date.now()}};
+    set({...state,players:state.players.map(p=>p.seat===target?{...p,hands:[current]}:p),activeTurn:null});
+  }
+}
+async function endPlayerTurns() {
+  const g=generation;
+  await otherTurns(false);
+  if(g===generation)void dealerRound(false);
 }
 function turn(index:number){
   if(!state||seat===null)return;
   const self=state.players.find(p=>p.seat===seat);
   const target=self?.hands[index];
   if(!target){void dealerRound(false);return;}
-  if(target.status==="bust"||target.status==="stood"){if(self&&index+1<self.hands.length)turn(index+1);else void dealerRound(false);return;}
+  if(target.status==="bust"||target.status==="stood"){if(self&&index+1<self.hands.length)turn(index+1);else void endPlayerTurns();return;}
   const actions:BlackjackAction[]=["hit","stand"];
   if(target.cards.length===2){actions.unshift("double");if(!target.split&&target.cards[0].rank===target.cards[1].rank)actions.push("split");}
   const id=++turnId;
@@ -147,6 +183,7 @@ async function act(id:number,action:BlackjackAction){
     hands[index]=hand(cards,action==="double"?current.bet*2:current.bet,value(cards).bust?"bust":action==="double"||value(cards).total===21?"stood":"playing",current.split);
     lastDeal=dealEvent(seat,index,cards.length-1,true);
   } else hands[index]={...current,status:"stood"};
+  hands[index]={...hands[index],lastAction:{action,at:Date.now()}};
   set({...state,players:state.players.map(p=>p.seat===seat?{...p,hands}:p),activeTurn:null,lastDeal});
   if(action!=="stand")await pause(250);
   if(g!==generation||!state)return;
@@ -160,7 +197,7 @@ async function act(id:number,action:BlackjackAction){
         if(g!==generation)return;
       }
       turn(index+1);
-    }else void dealerRound(false);
+    }else void endPlayerTurns();
   }else turn(index);
 }
 async function dealerRound(natural:boolean){

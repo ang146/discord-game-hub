@@ -13,6 +13,7 @@ type Hand = {
   status: BlackjackHandStatus;
   split: boolean;
   splitAces: boolean;
+  lastAction?: { action: BlackjackAction; at: number };
 };
 type Player = {
   seat: BlackjackSeat;
@@ -315,6 +316,7 @@ export class BlackjackEngine {
     if (seat !== this.#turn.seat || userId !== this.#turn.userId ||
       turnId !== this.#turn.turnId || !this.#turn.actions.includes(action)) return false;
     const { player, hand } = this.#currentHand();
+    hand.lastAction = { action, at: this.#now() };
     switch (action) {
       case "stand":
         hand.status = "stood";
@@ -336,7 +338,7 @@ export class BlackjackEngine {
       case "split": {
         const aces = hand.cards[0].rank === "A";
         player.hands = [
-          freshHand([hand.cards[0]], hand.bet, true, aces),
+          { ...freshHand([hand.cards[0]], hand.bet, true, aces), lastAction: hand.lastAction },
           freshHand([hand.cards[1]], hand.bet, true, aces),
         ];
         break;
@@ -462,6 +464,7 @@ export class BlackjackEngine {
         hands: player.hands.map(hand => ({
           cards: hand.cards.map(copyCard), bet: hand.bet, status: hand.status,
           split: hand.split, value: handValue(hand.cards),
+          ...(hand.lastAction ? { lastAction: { ...hand.lastAction } } : {}),
         })),
       })),
       dealer: {

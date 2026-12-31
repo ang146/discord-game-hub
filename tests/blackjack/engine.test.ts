@@ -207,6 +207,19 @@ describe("six-deck Blackjack rules", () => {
     expect(finish().entries[0].netPoints).toBe("100000");
   });
 
+  test("only accepted actions publish a public per-hand indicator", () => {
+    const { engine, add, deal, act, elapse } = fixture("4", "10", "4", "7", "2");
+    add(); deal();
+    const first = engine.snapshot().activeTurn!;
+    expect(engine.act(0, "wrong-user", first.turnId, "hit")).toBe(false);
+    expect(engine.snapshot().players[0].hands[0].lastAction).toBeUndefined();
+    expect(act("hit")).toBe(true);
+    expect(engine.snapshot().players[0].hands[0].lastAction).toEqual({ action: "hit", at: 9000 });
+    elapse(200);
+    expect(act("stand")).toBe(true);
+    expect(engine.snapshot().players[0].hands[0]).toMatchObject({ status: "stood", lastAction: { action: "stand", at: 9200 } });
+  });
+
   test("Hit disables Double and Split on the same hand; only the current user and turn token may act", () => {
     const { engine, add, deal, act } = fixture("4", "10", "4", "7", "2");
     add(); deal();
