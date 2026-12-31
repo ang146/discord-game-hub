@@ -215,8 +215,8 @@ let socket;
   await evalCheck('document.querySelectorAll("[data-seat=\\"3\\"] [data-wager=\\"200\\"]").length===4');
   await select("side-bets","off");
   await evalCheck('document.querySelector("[data-side-bet-zone]")===null');
-  // The compact experiment hides banners, identifies all owned seats with
-  // a visual-only pulse, and keeps the ordinary desktop banners as before.
+  // Compact layouts hide banners; at all sizes, every owned seat has a
+  // visual-only pulse and all other seats remain static.
   await select("side-bets","on");
   await click('[data-mode=multi]');
   await select("viewport","640x320");
@@ -239,7 +239,15 @@ let socket;
   await call("Emulation.setEmulatedMedia",{features:[]});
   await select("viewport","auto");
   await evalCheck('[...document.querySelectorAll("[data-player-banner]")].every(b=>getComputedStyle(b).display!=="none")');
+  await evalCheck('(()=>{const zones=[...document.querySelectorAll("[data-self=true] > [data-side-bet-zone]")];const others=[...document.querySelectorAll("[data-self=false] > [data-side-bet-zone], [data-self=false] > [class*=betRing]")];return zones.length===3&&zones.every(z=>getComputedStyle(z,"::after").animationName!=="none")&&others.length>0&&others.every(z=>getComputedStyle(z,"::after").animationName==="none");})()');
   await screen("desktop-owned-seats");
+  await call("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await evalCheck('(()=>{const z=document.querySelector("[data-self=true] > [data-side-bet-zone]");return getComputedStyle(z,"::after").animationName==="none" && getComputedStyle(z,"::after").borderTopWidth==="2px";})()');
+  await call("Emulation.setEmulatedMedia",{features:[]});
+  await select("side-bets","off");
+  await click('[data-mode=multi]');
+  await evalCheck('(()=>{const rings=[...document.querySelectorAll("[data-self=true] > [class*=betRing]")];return rings.length===3&&rings.every(z=>getComputedStyle(z,"::after").animationName!=="none");})()');
+  await select("side-bets","on");
   // Footer content changes must not shrink or shift the table at any size.
   for(const size of ["500x500","640x320"]){
     await select("viewport",size);

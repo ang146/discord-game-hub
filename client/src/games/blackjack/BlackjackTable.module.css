@@ -998,19 +998,20 @@ button.zoneArea:disabled {opacity:.64;cursor:default;}
 @container(max-width:560px) { .betRing.vacantSideRing {width:100%;height:clamp(40px,12cqh,68px);} }
 
 
-/* Compact Activity experiment: omit the large names/scores from the felt.
-   The ownership pulse is a decorative layer; it cannot stretch a hitbox. */
+/* Ownership pulse at every viewport size; decoration does not affect hitboxes. */
+.seat > :is(.sideBetZone,.betRing) {position:relative;}
+.seat[data-self="true"] > :is(.sideBetZone,.betRing)::after {
+  position:absolute;content:"";inset:-1px;border:2px solid #fae199;border-radius:12%;
+  pointer-events:none;z-index:5;box-shadow:0 0 7px #f6d78a88;opacity:.92;
+}
+
+/* Compact Activity: omit the large names/scores from the felt. */
 .compactReady { display:none; }
 @container (max-width:740px) or (max-height:370px) {
   .seat .badge {display:none;}
   .table .seat,
   .table[data-phase="waiting"] .seat,
   .table[data-phase="betting"] .seat {--footer:clamp(24px,6cqh,42px);}
-  .seat > :is(.sideBetZone,.betRing) {position:relative;}
-  .seat[data-self="true"] > :is(.sideBetZone,.betRing)::after {
-    position:absolute;content:"";inset:-1px;border:2px solid #fae199;border-radius:12%;
-    pointer-events:none;z-index:5;box-shadow:0 0 7px #f6d78a88;opacity:.92;
-  }
   .compactReady {
     display:grid;place-items:center;position:absolute;z-index:4;
     right:5%;bottom:calc(100% + 3px);width:15px;height:15px;border-radius:50%;
@@ -1020,13 +1021,11 @@ button.zoneArea:disabled {opacity:.64;cursor:default;}
   .seat[data-ready="true"] .compactReady {color:#b6ffc3;border-color:#83e2a0;}
 }
 @media (prefers-reduced-motion:no-preference) {
-  @container (max-width:740px) or (max-height:370px) {
-    .seat[data-self="true"] > :is(.sideBetZone,.betRing)::after {
-      animation:compactSeatHeartbeat 1.8s ease-in-out infinite;
-    }
+  .seat[data-self="true"] > :is(.sideBetZone,.betRing)::after {
+    animation:seatHeartbeat 1.8s ease-in-out infinite;
   }
 }
-@keyframes compactSeatHeartbeat {
+@keyframes seatHeartbeat {
   0%,100% {transform:scale(.98);opacity:.7;}
   45% {transform:scale(1.055);opacity:1;}
 }
