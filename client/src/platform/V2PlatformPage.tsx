@@ -1,6 +1,7 @@
 import { useMessages } from "../shared/i18n/locale";
 import { useCallback, useEffect, useState } from "react";
 import { PlatformAudio, usePlatformAudio } from "./audio/audio";
+import { mahjongFirstOpeningCues, mahjongCueDelay } from "../games/mahjong/mahjongAudio";
 import { bigTwoCues } from "../games/big-two/bigTwoAudio";
 import type { V2RoomSnapshot } from "./types";
 import type { V2GameView } from "./platformState";
@@ -32,12 +33,18 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
       if (room?.selectedGame.gameId !== "big-two" || (room.game && !("round" in room.game))) return null;
       return { ...room, game: room.game };
     };
+    const opening = mahjongFirstOpeningCues(before, after);
+    opening.forEach((cue, index) => player.cue(cue, mahjongCueDelay(opening, index)));
     const cues = bigTwoCues(bigTwo(before), bigTwo(after), userId);
     const turnDelay = cues[0] === "deal" ? 0.38 : 0.14;
     for (const cue of cues) player.cue(cue, cue === "turn" ? turnDelay : 0);
   }, [player, userId]);
   const platform = useV2Platform(undefined, soundUpdate);
   const ready = platform.connectionState === "READY";
+  const selectedGame = platform.room?.selectedGame.gameId;
+  useEffect(() => {
+    if (selectedGame === "mahjong") player.prepare("dice");
+  }, [player, selectedGame]);
   const eggTargets = useEggThrows(userId, platform.room, ready, player.cue);
   useEffect(() => () => player.stopEffects(), [player, ready, platform.room?.roomId]);
   const t = useMessages();

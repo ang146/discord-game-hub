@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { createPlatformAudio, readAudioSettings, saveAudioSettings } from "../../client/src/platform/audio/audio";
+import { createPlatformAudio, readAudioSettings, saveAudioSettings, chooseAudioVariant, audioVariants } from "../../client/src/platform/audio/audio";
 import { bigTwoCues } from "../../client/src/games/big-two/bigTwoAudio";
 import type { BigTwoSnapshot } from "../../shared/games/big-two/v2BigTwo";
 
@@ -49,9 +49,10 @@ function browser() {
     }
     async decodeAudioData() { return {}; }
   });
-  vi.stubGlobal("fetch", async () => ({ arrayBuffer: async () => new ArrayBuffer(1) }));
+  const fetch = vi.fn(async (_url: string) => ({ arrayBuffer: async () => new ArrayBuffer(1) }));
+  vi.stubGlobal("fetch", fetch);
   const settings = readAudioSettings("alice");
-  return { player: createPlatformAudio(settings), track, Audio, gains, close, start, stop, settings };
+  return { player: createPlatformAudio(settings), track, Audio, gains, close, start, stop, settings, fetch };
 }
 
 test("one gesture-unlocked loop survives rejected play, mute, resume and volume changes", async () => {
@@ -130,4 +131,29 @@ test("winning play sounds once, settlement stays silent and the next round deals
   expect(bigTwoCues(null, win, "alice")).toEqual([]);
   expect(bigTwoCues(end, next, "alice")).toEqual(["deal", "turn"]);
   expect(bigTwoCues(next, next, "alice")).toEqual([]);
+});
+
+
+test("random sample choice is uniform over available alternatives, avoids immediate repetition and tolerates one loaded sample", () => {
+  const variants=audioVariants["dice-throw"];
+  expect(variants).toHaveLength(3);
+  expect(chooseAudioVariant(variants,undefined,()=>0)).toBe(variants[0]);
+  expect(chooseAudioVariant(variants,variants[0],()=>0)).toBe(variants[1]);
+  expect(chooseAudioVariant(variants,variants[0],()=>.999)).toBe(variants[2]);
+  expect(chooseAudioVariant([variants[0]],variants[0],()=>.5)).toBe(variants[0]);
+  expect(chooseAudioVariant([],undefined,()=>.5)).toBeUndefined();
+});
+
+test("game audio banks load only when requested, and repeated prepare calls never reload assets", async () => {
+  const {player,fetch,start}=browser();
+  player.unlock();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(fetch).toHaveBeenCalledTimes(6);
+  player.prepare("dice");
+  player.prepare("dice");
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(fetch).toHaveBeenCalledTimes(12);
+  player.cue("dice-throw");
+  expect(start).toHaveBeenCalledOnce();
+  player.dispose();
 });
