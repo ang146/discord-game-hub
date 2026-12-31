@@ -10,6 +10,10 @@ const games = [
   { ...room.selectedGame, gameId: "mahjong", displayName: "Hong Kong Mahjong", maxPlayers: 4 },
   room.selectedGame,
 ];
+// Extra registrations exist only in the selector scrolling test, never in the app.
+if (location.hash === "#selector-scroll") {
+  for (let i=0;i<17;i++) games.push({...room.selectedGame,gameId:"fake-"+i,displayName:"Test game "+(i+1)});
+}
 const lobby = { guildId: "offline", rooms: [] };
 const waiting = {
   ...room, hostUserId: "2",
@@ -383,11 +387,20 @@ async function verify() {
     check(b.left >= 0 && b.top >= 0 && b.right <= width && b.bottom <= height, "overflow " + el.textContent + JSON.stringify(b));
   }
   checkLayout(felt);
-  if (stage === "selector" || stage === "credits") {
+  if (stage === "selector" || stage === "selector-scroll" || stage === "credits") {
     push(waiting);
-    if (stage === "selector") {
+    if (stage === "selector" || stage === "selector-scroll") {
       click("Blackjack");
       check(find('dialog[open]')?.getAttribute("aria-label")==="Choose game", "selector screenshot");
+      if(stage==="selector-scroll"){
+        const modal=find('dialog[open]')!,header=modal.querySelector('header')!,inner=modal.querySelector('[class*=gameSelectorScroll]')!;
+        check(modal.scrollHeight>modal.clientHeight && inner.scrollHeight===inner.clientHeight,"one native scroller");
+        const top=header.getBoundingClientRect().top, height=modal.getBoundingClientRect().height;
+        modal.scrollTop=modal.scrollHeight;
+        await tick();
+        check(modal.scrollTop>0 && Math.abs(top-header.getBoundingClientRect().top)<1 && Math.abs(height-modal.getBoundingClientRect().height)<1,"sticky header and fixed dialog height");
+      }
+
     } else {
       click("Settings"); click("Credits");
       check(find('dialog[open]')?.getAttribute("aria-label")==="Credits", "credits screenshot");
