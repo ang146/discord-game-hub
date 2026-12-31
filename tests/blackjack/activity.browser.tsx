@@ -162,6 +162,20 @@ async function verify() {
   await reply(events.CHANGE_SELECTED_GAME, waiting, { roomId: "room", gameId: "blackjack" });
   const felt = find("[data-phase]");
   check(felt && felt.textContent.includes("123456") && document.body.textContent?.includes("Room settings"), "waiting");
+  const waitingBanners = Array.from(felt.querySelectorAll<HTMLElement>("[data-waiting-banner]"));
+  check(waitingBanners.length === 6, "waiting banners");
+  for (const banner of waitingBanners) {
+    const avatar = banner.querySelector("[data-avatar]")!;
+    const identity = banner.querySelector("[data-waiting-identity]")!;
+    const status = banner.querySelector("[data-waiting-status]")!;
+    if (getComputedStyle(banner).display === "none") continue;
+    const a = avatar.getBoundingClientRect(), n = identity.getBoundingClientRect(), r = status.getBoundingClientRect();
+    check(a.right <= n.left && a.right <= r.left && n.bottom <= r.top, "waiting identity grid");
+    check(Math.abs(n.left-r.left) <= 1 && a.top < r.bottom && a.bottom > n.top, "waiting avatar spans rows");
+    const score = identity.querySelector("small");
+    if (score) check(score.textContent === "(123456)" && score.getBoundingClientRect().right <= banner.getBoundingClientRect().right, "compact score inline");
+  }
+
   click("Room settings");
   const deckOptions=Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]'));
   check(deckOptions.length===4 && deckOptions[2].checked, "default six decks");

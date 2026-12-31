@@ -109,10 +109,15 @@ test("waiting respects omitted totals and play uses only exact session scores by
   };
   const waiting = render(undefined, "2", en, snapshot);
   expect(waiting.match(/Total score/g)).toHaveLength(1);
-  expect(waiting).toContain("987654321");
+  expect(waiting).toContain("(987654321)");
+  expect(waiting.match(/data-waiting-banner/g)).toHaveLength(6);
+  expect(waiting.match(/data-waiting-identity/g)).toHaveLength(6);
+  expect(waiting.match(/data-waiting-status/g)).toHaveLength(6);
+  expect(waiting).not.toContain("Total score: <strong>");
   const game = { ...betting(), sessionScores: { "2": "9007199254740993", "0": "-1100" } };
   const html = render(game, "2", en, { ...snapshot, status: "IN_PLAY" });
   expect(html).not.toContain("987654321");
+  expect(html).not.toContain("data-waiting-banner");
   expect(html).not.toContain("Total score");
   expect(html).toContain("+90,071,992,547,409.93");
   expect(html).toContain("-11");

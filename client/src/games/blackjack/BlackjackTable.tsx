@@ -733,22 +733,26 @@ export function BlackjackTable({
                 </strong>
               )}
               {member && (!player || member.userId === player.userId) ? (
-                <div className={styles.badge} data-player-banner>
+                <div className={`${styles.badge}${waiting ? ` ${styles.waitingBadge}` : ""}`} data-player-banner data-waiting-banner={waiting || undefined}>
                   <V2Avatar
                     userId={member.userId}
                     className={styles.avatar}
                     displayName={member.displayName}
                     src={member.avatarUrl}
                   />
-                  <span className={styles.name} title={member.displayName}>
-                    {member.displayName}
-                  </span>
-                  {waiting && (
-                    <small>
-                      {member.disconnected ? t.reconnecting : member.ready ? t.readyStatus : t.notReady}
-                    </small>
+                  {waiting ? (
+                    <>
+                      <span className={styles.waitingIdentity} title={member.displayName} data-waiting-identity>
+                        <span className={styles.name}>{member.displayName}</span>
+                        <WaitingTotalScore score={member.permanentScore} compact />
+                      </span>
+                      <small className={styles.waitingStatus} data-waiting-status>
+                        {member.disconnected ? t.reconnecting : member.ready ? t.readyStatus : t.notReady}
+                      </small>
+                    </>
+                  ) : (
+                    <span className={styles.name} title={member.displayName}>{member.displayName}</span>
                   )}
-                  {waiting && <WaitingTotalScore score={member.permanentScore} />}
                   {session}
                   {game && member.disconnected && <small>{t.reconnecting}</small>}
                 </div>
