@@ -68,6 +68,14 @@ let socket;
   await click('[data-action="split"]');
   await evalCheck(`document.querySelectorAll('[data-seat="3"] [data-stack]').length===2`);
   await screen("split");
+  await click('[data-mode="long"]');
+  await evalCheck('document.querySelectorAll("[data-stack]").length===7 && document.querySelectorAll("[data-stack] [data-card-target]").length>=45');
+  await screen("long-hands");
+  for (const size of ["844x390", "500x500", "640x320"]) {
+    await evalJs('(()=>{const v=document.getElementById("viewport");v.value='+JSON.stringify(size)+';v.dispatchEvent(new Event("change"));})()');
+    await wait(100);
+    await screen("long-"+size);
+  }
   console.log("Local UI lab checks passed:",dir);
   await call("Browser.close").catch(()=>{});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{if(socket)socket.close();browser.kill();});

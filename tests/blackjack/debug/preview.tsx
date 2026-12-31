@@ -244,6 +244,26 @@ function scenario(mode:string){
   if(mode==="betting"||mode==="vacant"){set({...withSnapshot(),lastDeal:null});return;}
   if(mode==="deal"||mode==="natural"){set(withSnapshot(600));void deal(mode==="natural");return;}
   const base=playing(false);
+  if(mode==="long") {
+    // Deliberate, static layout stress: six crowded hands and a split pair
+    // with legal low-card totals. No auto-advance so every corner can be inspected.
+    const ranks: BlackjackCard["rank"][][] = [
+      ["2","3","A","2","3","2","4"],
+      ["A","2","2","3","A","3","2","3"],
+      ["2","A","2","3","A","2","4"],
+      ["2","2","A","3","2","4","3"],
+      ["A","2","3","2","3","4"],
+      ["2","A","2","3","3","2","2","4"],
+    ];
+    const low=(rs: BlackjackCard["rank"][],target:number)=>rs.map((r,i)=>card(r,target+i));
+    const dealerCards=low(["2","3","4","3","2","5"],0);
+    set({...base,roundNumber:roundNum,roundId:"demo-"+roundNum,phase:"dealerTurn",mySeat:seat,activeTurn:null,
+      dealer:{cards:dealerCards,hiddenCards:0,value:value(dealerCards)},
+      players:base.players.map(p=>({...p,hands:p.seat===seat
+        ? [hand(low(ranks[p.seat],p.seat),600,"stood",true),hand(low(["2","3","A","2","3","4"],p.seat+1),600,"stood",true)]
+        : [hand(low(ranks[p.seat],p.seat),1000,"stood")]}))});
+    return;
+  }
   set({...base,roundNumber:roundNum,roundId:"demo-"+roundNum,mySeat:seat,serverTime:Date.now(),activeTurn:null,players:base.players.map(p=>p.seat===seat?{...p,hands:[hand([card("8"),card("8",1)],600)]}:p)});
   if(mode==="win"){ set({...state!,dealer:{cards:[card("K",0),card("8",1)],hiddenCards:0,value:value([card("K",0),card("8",1)])},players:state!.players.map(p=>({...p,hands:[hand(p.seat===seat?[card("K"),card("Q",2)]:p.seat===0?[card("K"),card("8",1)]:p.seat===5?[card("K"),card("9"),card("5",3)]:[card("8"),card("8",1)],600,"stood")]}))});showSettlement(); }else turn(0);
 }
