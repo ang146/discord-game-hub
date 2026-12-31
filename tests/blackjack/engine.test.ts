@@ -197,6 +197,26 @@ describe("six-deck Blackjack rules", () => {
     expect(engine.canChangeSeats()).toBe(false);
   });
 
+  test("five seats owned by one player deal right-to-left regardless of bet insertion order", () => {
+    const { engine, add, lock, act } = fixture("2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K");
+    // Visual seats 2, 4, 6, 3, 5, requested in this exact wager order.
+    for (const seat of [1, 3, 5, 2, 4]) expect(add(seat, "a")).toBe(true);
+    lock();
+    const dealt = [];
+    while (engine.snapshot().phase === "dealing") {
+      expect(engine.deal()).toBe(true);
+      dealt.push(engine.snapshot().lastDeal!.seat);
+    }
+    expect(dealt).toEqual([5, 3, 1, 2, 4, null, 5, 3, 1, 2, 4, null]);
+    expect(engine.checkDealer()).toBe(true);
+    const actions = [];
+    while (engine.snapshot().activeTurn) {
+      actions.push(engine.snapshot().activeTurn!.seat);
+      expect(act("stand")).toBe(true);
+    }
+    expect(actions).toEqual([5, 3, 1, 2, 4]);
+  });
+
   test("public snapshots hide dealer hole card and shoe, and cannot mutate internal state", () => {
     const { engine, add, deal } = fixture("9", "7", "8", "K", "Q");
     add(); deal();

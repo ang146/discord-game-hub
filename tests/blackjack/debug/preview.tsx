@@ -2,14 +2,14 @@ import { createRoot } from "react-dom/client";
 import { BlackjackTable, type BlackjackTableSnapshot } from "../../../client/src/games/blackjack/BlackjackTable";
 import { LocaleContext } from "../../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../../client/src/shared/i18n/messages";
-import { blackjackPileLevel, isBlackjackDeckCount, defaultBlackjackDeckCount, type BlackjackSettlementHand, type BlackjackInsuranceChoice, type BlackjackAction, type BlackjackBetAction, type BlackjackCard, type BlackjackPublicHand, type BlackjackSeat, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
+import { blackjackPlayOrder, blackjackInsuranceMs, blackjackPileLevel, isBlackjackDeckCount, defaultBlackjackDeckCount, type BlackjackSettlementHand, type BlackjackInsuranceChoice, type BlackjackAction, type BlackjackBetAction, type BlackjackCard, type BlackjackPublicHand, type BlackjackSeat, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
 import { SUITS } from "../../../shared/games/big-two/types";
 import { room, betting, playing } from "../tableFixture";
 
 // Deliberately fake, deterministic scenarios for visual tuning ONLY. The server
 // and engine tests verify actual Blackjack legality/settlement, not this lab.
 const root = createRoot(document.getElementById("game")!);
-const order = [5,3,1,0,2,4] as const;
+const order = blackjackPlayOrder;
 const card = (rank: BlackjackCard["rank"], suit = 0): BlackjackCard => ({ rank, suit: SUITS[suit % 4] });
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -123,7 +123,7 @@ async function deal(natural=false, all=true) {
   if(!state || state.phase!=="betting") { ++roundNum; state=withSnapshot(600); }
   const mine=state.bets.find(b=>b.userId==="2")?.amount??600;
   initialBet=seat===null?0:mine;
-  const wagers=(all?order.filter(s=>viewRoom.seats.some(v=>v.seatNumber===s+1&&v.userId!=null)):state.bets.filter(b=>b.amount>0).map(b=>b.seat)).map(s=>({
+  const wagers=order.filter(s=>all?viewRoom.seats.some(v=>v.seatNumber===s+1&&v.userId!=null):state!.bets.some(b=>b.seat===s&&b.amount>0)).map(s=>({
     seat:s,userId:viewRoom.seats.find(v=>v.seatNumber===s+1)?.userId??String(s),amount:state!.bets.find(b=>b.seat===s)?.amount??(s===seat?mine:1000),canUndo:false,
   }));
   const latest=state.lastDeal;
@@ -145,7 +145,16 @@ async function deal(natural=false, all=true) {
   if(g!==generation||!state)return;
   set({...state,phase:"dealerCheck"}); await pause(250);
   if(g!==generation||!state)return;
-  if(natural){void dealerRound(true);return;}
+  if(natural){
+    insuranceNatural=true;
+    const offers=state.players.map(p=>({seat:p.seat,userId:p.userId,
+      choice:p.userId==="2"?null:"decline" as const,amount:0,
+      canEvenMoney:p.hands[0].status==="blackjack"}));
+    set({...state,phase:"insurance",insurance:offers,insuranceDeadline:Date.now()+blackjackInsuranceMs});
+    if(offers.every(o=>o.choice!==null))finishInsurance();
+    else setTimeout(()=>{if(g===generation)finishInsurance();},blackjackInsuranceMs);
+    return;
+  }
   seat=order.find(s=>ownedSeats().includes(s)&&state?.players.some(p=>p.seat===s))??null;
   if(seat===null){void dealerRound(false);return;}
   await otherTurns(true);
@@ -291,11 +300,11 @@ function scenario(mode:string){
     seat=2;
     if(mode==="multi"){set({...withSnapshot(),rebetAmounts:{2:600,4:1000,5:200}});return;}
     const bets=ownedSeats().map(s=>({seat:s,userId:"2",amount:s===2?600:1000,canUndo:false}));
-    set({...withSnapshot(),phase:"insurance",canBet:false,canChangeSeats:false,bets,insuranceDeadline:Date.now()+6000,
+    set({...withSnapshot(),phase:"insurance",canBet:false,canChangeSeats:false,bets,insuranceDeadline:Date.now()+blackjackInsuranceMs,
       insurance:bets.map(b=>({seat:b.seat,userId:"2",choice:null,amount:0,canEvenMoney:b.seat===4})),
       dealer:{cards:[card("A",1)],hiddenCards:1,value:null},
       players:bets.map(b=>({seat:b.seat,userId:"2",departed:false,hands:[hand(b.seat===4?[card("A"),card("K",1)]:[card("8"),card("8",1)],b.amount,b.seat===4?"blackjack":"pending")]}))});
-    const g=generation;setTimeout(()=>{if(g===generation)finishInsurance();},6000);return;
+    const g=generation;setTimeout(()=>{if(g===generation)finishInsurance();},blackjackInsuranceMs);return;
   }
   if(mode==="vacant"){
     viewRoom={...room,members:room.members.filter(m=>m.userId==="2"||m.userId==="0"),seats:room.seats.map(s=>s.userId==="2"||s.userId==="0"?s:{...s,userId:null})};
