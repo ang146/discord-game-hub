@@ -182,6 +182,17 @@ describe("six-deck Blackjack rules", () => {
     expect(add()).toBe(false);
   });
 
+  test("public shuffle sequence advances only when the actual shoe is replaced", () => {
+    const {engine, add, lock, drainDeal}=fixture("9","10","8","7");
+    expect(engine.snapshot().shuffleSequence).toBe(0);
+    add(); lock();
+    expect(engine.snapshot().shuffleSequence).toBe(0);
+    engine.deal();
+    expect(engine.snapshot().shuffleSequence).toBe(1);
+    drainDeal();
+    expect(engine.snapshot().shuffleSequence).toBe(1);
+  });
+
   test("initial deal alternates all six wagering seats and dealer, omits non-wagering seats", () => {
     const { engine, add, deal } = fixture("2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2");
     for (const seat of [...blackjackSeats].reverse()) expect(add(seat, `p${seat}`)).toBe(true);

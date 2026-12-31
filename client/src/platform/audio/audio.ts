@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
-const clips = ["deal", "select", "play", "turn", "win", "egg"] as const;
+const clips = ["deal", "select", "play", "turn", "win", "egg",
+  "blackjack-deal", "blackjack-collect", "blackjack-shuffle",
+  "blackjack-chip", "blackjack-chip-clear", "blackjack-flip", "blackjack-tick"] as const;
 type Clip = typeof clips[number];
 export type Cue = Clip | "pass";
 export type AudioSettings = {
@@ -89,7 +91,7 @@ export function createPlatformAudio(initial: AudioSettings) {
     const source = context.createBufferSource();
     source.buffer = buffer;
     const level = context.createGain();
-    level.gain.value = name === "pass" ? 0.45 : name === "turn" ? 0.38 : 1;
+    level.gain.value = name === "pass" ? 0.45 : name === "turn" ? 0.38 : name === "blackjack-tick" ? 0.65 : 1;
     if (name === "pass") source.playbackRate.value = 0.85;
     source.connect(level).connect(effectsGain);
     playing.add(source);

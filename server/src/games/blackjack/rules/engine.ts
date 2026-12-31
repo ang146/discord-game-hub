@@ -104,6 +104,7 @@ export class BlackjackEngine {
   #deckCount: BlackjackDeckCount;
   #shoeCapacity: number;
   #shoeInitialized = false;
+  #shuffleSequence = 0;
   #discardCount = 0;
   #cutReached = false;
   #roundNumber = 1;
@@ -236,6 +237,7 @@ export class BlackjackEngine {
     this.#shoe = this.#shoeFactory().map(copyCard);
     this.#shoeCapacity = this.#shoe.length;
     this.#shoeInitialized = true;
+    this.#shuffleSequence++;
     this.#discardCount = 0;
     this.#cutReached = false;
   }
@@ -592,6 +594,7 @@ export class BlackjackEngine {
       },
       activeTurn: this.#turn ? { ...this.#turn, actions: [...this.#turn.actions] } : null,
       lastDeal: this.#lastDeal ? { ...this.#lastDeal } : null,
+      shuffleSequence: this.#shuffleSequence,
       deckCount: this.#deckCount,
       equipment: {
         shoe: (blackjackPileLevel(this.#shoeInitialized ? this.#shoe.length : this.#shoeCapacity, this.#shoeCapacity) || 25),

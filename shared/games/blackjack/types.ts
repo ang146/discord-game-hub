@@ -106,6 +106,8 @@ export type BlackjackSnapshot = {
   dealer: { cards: BlackjackCard[]; hiddenCards: number; value: BlackjackHandValue | null };
   activeTurn: BlackjackTurn | null;
   lastDeal?: BlackjackDealEvent | null;
+  /** Public shuffle event counter; no shoe contents or exact remaining count. */
+  shuffleSequence?: number;
   deckCount?: BlackjackDeckCount;
   equipment?: BlackjackEquipment;
   settlement: BlackjackSettlement | null;

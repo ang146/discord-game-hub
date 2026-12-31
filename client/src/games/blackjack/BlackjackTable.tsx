@@ -23,6 +23,7 @@ import { formatAccountScore } from "../../../../shared/platform/scoreUnits";
 import { chipDenomination } from "./chipDenomination";
 import styles from "./BlackjackTable.module.css";
 import { blackjackCardTarget, useBlackjackMotion } from "./useBlackjackMotion";
+import { useBlackjackAudio } from "./useBlackjackAudio";
 
 export type BlackjackTableSnapshot = BlackjackGameSnapshot;
 
@@ -399,6 +400,11 @@ export function BlackjackTable({
   const canBet = bettingOpen && (!busy || addingChips);
   const canAdd = canBet;
   const turn = offer && owns(offer.seat) && offer.userId === userId ? offer : null;
+  const needsInsurance = insuring && game?.insurance?.some(o =>
+    o.userId === userId && owns(o.seat) && o.choice === null && !pendingInsurance[o.seat]);
+  const actionKey = game && turn && !busy ? game.runtimeId + ":" + game.roundId + ":turn:" + turn.turnId
+    : game && needsInsurance ? game.runtimeId + ":" + game.roundId + ":insurance" : null;
+  useBlackjackAudio(game, !!me?.disconnected, userId, actionKey, seconds);
   // Each fully dealt own hand has its own immutable fingerprint and local queue.
   // Never send without the matching authoritative seat, hand and turn token.
   const candidates = phase === "playerTurns" && game && !me?.disconnected

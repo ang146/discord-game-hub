@@ -5,10 +5,21 @@ import { en, zhHK } from "../../../client/src/shared/i18n/messages";
 import { blackjackPlayOrder, blackjackInsuranceMs, blackjackPileLevel, isBlackjackDeckCount, defaultBlackjackDeckCount, type BlackjackSettlementHand, type BlackjackInsuranceChoice, type BlackjackAction, type BlackjackBetAction, type BlackjackCard, type BlackjackPublicHand, type BlackjackSeat, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
 import { SUITS } from "../../../shared/games/big-two/types";
 import { room, betting, playing } from "../tableFixture";
+import { PlatformAudio, createPlatformAudio, type AudioSettings, type Cue } from "../../../client/src/platform/audio/audio";
 
 // Deliberately fake, deterministic scenarios for visual tuning ONLY. The server
 // and engine tests verify actual Blackjack legality/settlement, not this lab.
 const root = createRoot(document.getElementById("game")!);
+let audioSettings: AudioSettings = { music: 0, effects: 45, musicMuted: true, effectsMuted: false };
+const audioPlayer = createPlatformAudio(audioSettings);
+function changeAudio(next: AudioSettings) { audioSettings = next; audioPlayer.apply(next); render(); }
+for (const event of ["pointerdown", "keydown", "click"]) window.addEventListener(event, audioPlayer.unlock, true);
+window.addEventListener("pagehide", audioPlayer.dispose, {once:true});
+document.getElementById("sfx-volume")!.addEventListener("input", e => changeAudio({...audioSettings,effects:(e.target as HTMLInputElement).valueAsNumber}));
+document.getElementById("sfx-mute")!.addEventListener("change", e => changeAudio({...audioSettings,effectsMuted:(e.target as HTMLInputElement).checked}));
+document.getElementById("sfx-play")!.addEventListener("click", () => {
+  audioPlayer.cue((document.getElementById("sfx-sample") as HTMLSelectElement).value as Cue);
+});
 const order = blackjackPlayOrder;
 const card = (rank: BlackjackCard["rank"], suit = 0): BlackjackCard => ({ rank, suit: SUITS[suit % 4] });
 
@@ -21,6 +32,8 @@ let key = 0;
 let generation = 0;
 let roundNum = 0;
 let sequence = 0;
+let shuffleSequence = 0;
+let mockShoeInitialized = false;
 let insuranceNatural=false;
 let histories: Partial<Record<BlackjackSeat,number[]>> = {};
 let initialBet = 0;
@@ -32,7 +45,7 @@ let remaining = decks*52;
 let discarded = 0;
 let mockCutReached = false;
 function resetShoe(){
-  remaining=decks*52;discarded=0;mockCutReached=false;
+  remaining=decks*52;discarded=0;mockCutReached=false;mockShoeInitialized=true;shuffleSequence++;
   (document.getElementById("shoe-stage") as HTMLSelectElement).value="100";
 }
 
@@ -46,14 +59,14 @@ function hand(cards: BlackjackCard[], amount: number, status: BlackjackPublicHan
   return { cards, bet: amount, status, split, value: value(cards) };
 }
 function render() {
-  root.render(<LocaleContext.Provider value={{ t: locale, preference: locale === en ? "en" : "zh-HK", change: () => {} }}>
+  root.render(<PlatformAudio.Provider value={{settings:audioSettings,change:changeAudio,player:audioPlayer}}><LocaleContext.Provider value={{ t: locale, preference: locale === en ? "en" : "zh-HK", change: () => {} }}>
     <BlackjackTable key={key} room={state ? {...viewRoom, preGameConfiguration:{deckCount:decks},status:"IN_PLAY", hasActiveGame:true, activeGameGameId:"blackjack"} : {...viewRoom,preGameConfiguration:{deckCount:decks}}}
       game={state} userId="2" busy={busy} addingChips={false} onTakeSeat={takeSeat} onSpectate={spectate}
       onReady={async () => enterBetting(0)} onLeaveSeat={leaveSeat} onInsurance={insurance} onBet={bet} onAct={act} />
-  </LocaleContext.Provider>);
+  </LocaleContext.Provider></PlatformAudio.Provider>);
 }
 function set(next: BlackjackTableSnapshot) {
-  state = {...next,serverTime:Date.now(),mySeat:seat,mySeats:ownedSeats(),deckCount:decks,
+  state = {...next,serverTime:Date.now(),mySeat:seat,mySeats:ownedSeats(),deckCount:decks,shuffleSequence,
     equipment:{shoe:blackjackPileLevel(remaining,decks*52)||25,discard:blackjackPileLevel(discarded,decks*52),cutReached:mockCutReached}};
   render();
 }
@@ -114,6 +127,7 @@ function finishInsurance(){
   if(seat!==null)turn(0);else void dealerRound(false);
 }
 function dealEvent(target: BlackjackSeat|null, handIndex: number, cardIndex:number, faceUp:boolean) {
+  if(!mockShoeInitialized){mockShoeInitialized=true;shuffleSequence++;}
   remaining=Math.max(0,remaining-1);
   if(remaining<=Math.floor(decks*52/4))mockCutReached=true;
   return {sequence:++sequence,seat:target,handIndex,cardIndex,faceUp};
@@ -289,10 +303,10 @@ async function collect(){
   if(g===generation)enterBetting(initialBet);
 }
 function scenario(mode:string){
-  if(mode==="reconnect"){key++;render();return;}
+  if(mode==="reconnect"){audioPlayer.stopEffects();key++;render();return;}
   if(mode==="locale"){locale=locale===en?zhHK:en;render();return;}
   if(mode==="collect"){void collect();return;}
-  ++generation;busy=false;seat=2;viewRoom=room;rebet=600;initialBet=600;histories={};roundNum++;
+  ++generation;key++;audioPlayer.stopEffects();busy=false;seat=2;viewRoom=room;rebet=600;initialBet=600;histories={};roundNum++;
   if(mode==="waiting"){resetShoe();state=undefined;render();return;}
   if(mode==="multi"||mode==="insurance"||mode==="insurance-natural"){
     insuranceNatural=mode==="insurance-natural";
@@ -350,7 +364,7 @@ document.getElementById("deck-count")!.addEventListener("change",event=>{
 document.getElementById("shoe-stage")!.addEventListener("change",event=>{
   const level=(event.target as HTMLSelectElement).value;
   remaining=level==="near-cut"?Math.floor(decks*52/4)+2:Math.round(decks*52*Number(level)/100);
-  discarded=decks*52-remaining;mockCutReached=false;
+  discarded=decks*52-remaining;mockCutReached=false;mockShoeInitialized=true;
   scenario("betting");
 });
 scenario("betting");
