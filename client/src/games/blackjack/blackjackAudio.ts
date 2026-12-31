@@ -1,8 +1,8 @@
-import type { BlackjackGameSnapshot } from "../../../../shared/games/blackjack/types";
+import { blackjackWagerTotal, type BlackjackGameSnapshot } from "../../../../shared/games/blackjack/types";
 import type { Cue } from "../../platform/audio/audio";
 
 const betAt = (game: BlackjackGameSnapshot, seat: number) =>
-  game.bets.find(bet => bet.seat === seat)?.amount ?? 0;
+  blackjackWagerTotal(game.bets.find(bet => bet.seat === seat));
 const handStake = (game: BlackjackGameSnapshot, seat: number) =>
   game.players.find(p => p.seat === seat)?.hands.reduce((sum, hand) => sum + hand.bet, 0) ?? 0;
 const countCards = (game: BlackjackGameSnapshot) =>

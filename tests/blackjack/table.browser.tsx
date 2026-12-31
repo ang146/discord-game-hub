@@ -65,9 +65,9 @@ function verify() {
   click("Ready");
   show(betting());
   check(felt === document.querySelector("[data-phase]"), "table replaced");
-  click("200");
-  for (let i = 0; i < 3; i++) click("Place bet 200");
-  check(document.body.textContent?.includes("Bet 600 / 50,000"), "wager");
+  click("2");
+  for (let i = 0; i < 3; i++) click("Place bet 2");
+  check(document.body.textContent?.includes("Bet 6"), "wager");
   click("Double bet");
   check(amount === 1200, "double");
   click("Undo");

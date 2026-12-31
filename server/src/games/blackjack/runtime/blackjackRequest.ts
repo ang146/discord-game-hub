@@ -1,4 +1,4 @@
-import { betDenominations, blackjackSeats, type BlackjackSeat, type BlackjackRequest } from "../../../../../shared/games/blackjack/types";
+import { betDenominations, blackjackSeats, blackjackSideBetKinds, type BlackjackBetArea, type BlackjackSeat, type BlackjackRequest } from "../../../../../shared/games/blackjack/types";
 
 function record(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -27,9 +27,11 @@ export function readBlackjackRequest(value: unknown): BlackjackRequest | null {
   }
   if (kind === "bet") {
     if (!exactKeys(value, fields) || !record(action)) return null;
-    if (action.kind === "add" && exactKeys(action, ["kind", "amount"]) &&
+    const hasArea = Object.hasOwn(action,"area");
+    if (action.kind === "add" && exactKeys(action, ["kind", "amount", ...(hasArea?["area"]:[])]) &&
+        (!hasArea || action.area === "main" || blackjackSideBetKinds.some(kind=>kind===action.area)) &&
         typeof action.amount === "number" && betDenominations.some(amount => amount === action.amount)) {
-      return { ...target, ...selectedSeat, kind, action: { kind: "add", amount: action.amount } };
+      return { ...target, ...selectedSeat, kind, action: { kind: "add", amount: action.amount, ...(hasArea?{area:action.area as BlackjackBetArea}:{}) } };
     }
     if (exactKeys(action, ["kind"]) &&
         (action.kind === "clear" || action.kind === "undo" || action.kind === "double" || action.kind === "rebet")) {

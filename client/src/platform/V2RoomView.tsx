@@ -47,7 +47,7 @@ type Props = Readonly<{
   addingChips: boolean;
   onLeaveSeat: (seatNumber: number) => Promise<void>;
   onBlackjack: (command: BlackjackCommand) => Promise<void>;
-  onSetBlackjackDeckCount: (deckCount: BlackjackDeckCount) => Promise<void>;
+  onSetBlackjackDeckCount: (deckCount: BlackjackDeckCount, sideBets?: boolean) => Promise<void>;
   room: V2RoomSnapshot<BlackjackGameSnapshot>;
   mahjong?: never;
   mahjongClient?: never;
@@ -112,6 +112,7 @@ function RoomContent({
   const [dialog,setDialog] = useState<"game"|"settings"|"rules"|"personal"|null>(null);
   const [botLevel,setBotLevelDraft] = useState<BotLevel>("easy");
   const [deckCount,setDeckCountDraft] = useState<BlackjackDeckCount>(defaultBlackjackDeckCount);
+  const [sideBets,setSideBetsDraft] = useState(true);
   const drawKey = "v2.mahjong.draw." + userId;
   const [autoDraw, setAutoDraw] = useState(() => {
     try { return !mahjong || localStorage.getItem(drawKey) !== "manual"; }
@@ -217,7 +218,7 @@ function RoomContent({
             {t.leave}
           </button>
           {blackjack && room.status === "WAITING" && <button type="button" className={styles.secondaryButton}
-            onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setDialog("settings");}}>
+            onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setSideBetsDraft(room.preGameConfiguration.sideBets!==false);setDialog("settings");}}>
             {hk?"房間設定":"Room settings"}</button>}
           <button type="button" className={styles.secondaryButton + " " + styles.settingsTrigger} onClick={()=>setDialog("personal")}>{t.settings}</button>
         </div>
@@ -290,11 +291,15 @@ function RoomContent({
         <form onSubmit={async event=>{
           event.preventDefault();
           if(!isHost || isBusy || room.status!=="WAITING")return;
-          await onSetBlackjackDeckCount(deckCount);setDialog(null);
+          await onSetBlackjackDeckCount(deckCount,sideBets);setDialog(null);
         }}>
           <RadioGroup title={hk?"啤牌副數":"Number of decks"} value={deckCount}
             options={blackjackDeckCounts.map(count=>[count,hk?count+" 副":count+" decks"] as const)}
             onChange={setDeckCountDraft} disabled={!isHost || isBusy}/>
+          <label style={{display:"flex",alignItems:"center",gap:8,margin:"10px 0"}}>
+            <input type="checkbox" checked={sideBets} onChange={e=>setSideBetsDraft(e.target.checked)} disabled={!isHost||isBusy}/>
+            {hk?"開啟額外下注 (Side Bets)":"Enable Side Bets"}
+          </label>
           <div className={styles.modalActions}><button type="button" className={styles.secondaryButton} onClick={()=>setDialog(null)}>{hk?"取消":"Cancel"}</button>
             {isHost && <button type="submit" className={styles.primaryButton} disabled={isBusy}>{hk?"儲存設定":"Save settings"}</button>}</div>
         </form>

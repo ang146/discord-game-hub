@@ -955,3 +955,51 @@ button.betRing:enabled:hover {
 .insuranceControl {display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:5px 12px; text-align:center;} .insuranceControl .status {max-width:none;}.insuranceControl small {font-size:11px;}
 .insurancePanel button span {font-size:clamp(15px,2.7cqh,22px);}
 @container (max-width:740px){.insurancePanel button{min-width:22px;height:25px;} .insurancePanel button span{font-size:15px;}}
+
+/* Four independent wagering hitboxes, in the reference's central-plus-ring
+   layout. No transformed click hit regions; each position is a real control. */
+.sideBetZone {
+  position:relative; isolation:isolate; flex-shrink:0; pointer-events:auto;
+  width:min(100%,clamp(64px,11.5cqw,146px)); height:clamp(52px,15cqh,108px);
+  border:1px solid #d5c28b; border-radius:12%; background:#153d31b5;
+  box-shadow:inset 0 0 0 2px #eac77b18; box-sizing:border-box;
+}
+.zoneArea {
+  position:absolute; display:flex; flex-direction:column; justify-content:center; align-items:center;
+  min-width:0; padding:0; margin:0; box-sizing:border-box;
+  color:#e8d6a5; background:transparent; border:0; font:700 clamp(7px,1cqw,12px)/1.05 Arial,sans-serif;
+  pointer-events:auto; overflow:visible;
+}
+.zoneArea[data-bet-area="main"] {left:34%;top:35%;width:32%;height:47%;border-radius:50%;z-index:2;}
+.zoneArea[data-bet-area="twentyOnePlusThree"] {left:21%;top:5%;width:58%;height:28%;}
+.zoneArea[data-bet-area="playerPair"] {left:4%;top:36%;width:29%;height:57%;}
+.zoneArea[data-bet-area="buster"] {right:4%;top:36%;width:29%;height:57%;}
+button.zoneArea:enabled {cursor:pointer;}
+button.zoneArea:enabled:hover {color:#fff4cc;}
+.zoneGeometry {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
+.zoneGeometry [data-sector] {stroke:#c4b17e;stroke-width:1;vector-effect:non-scaling-stroke;fill:#244b38;fill-opacity:.74;}
+.zoneGeometry [data-sector="main"] {fill:#4e5026;fill-opacity:.8;}
+.sideBetZone:has(button[data-bet-area="main"]:enabled:hover) [data-sector="main"],
+.sideBetZone:has(button[data-bet-area="twentyOnePlusThree"]:enabled:hover) [data-sector="twentyOnePlusThree"],
+.sideBetZone:has(button[data-bet-area="playerPair"]:enabled:hover) [data-sector="playerPair"],
+.sideBetZone:has(button[data-bet-area="buster"]:enabled:hover) [data-sector="buster"] {fill:#4b8954;stroke:#ffe2a0;}
+button.zoneArea:disabled {opacity:.64;cursor:default;}
+.zoneLabel {white-space:nowrap;overflow:hidden;max-width:100%;text-overflow:clip;}
+.zoneArea:has(.wagerChip) .zoneLabel {position:absolute;top:0;left:50%;transform:translate(-50%,-80%);font-size:.85em;z-index:2;background:#143b2e;border-radius:3px;padding:1px 2px;}
+.zoneArea .wagerChip {width:min(90%,clamp(17px,5.7cqh,37px));height:auto;flex:none;font-size:clamp(6px,.85cqw,11px);}
+.zoneArea[data-bet-area="main"] .wagerChip {width:min(94%,clamp(20px,7.5cqh,47px));font-size:clamp(8px,1.05cqw,14px);}
+.sideOutcome {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-width:0;color:#e9b2a8;font-size:clamp(6px,.85cqw,11px);line-height:1.06;text-shadow:0 1px 2px #000;}
+.sideOutcome[data-win="true"] {color:#a9ffbe;}
+.sideOutcome > span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sideOutcome b {font-size:1.12em;white-space:nowrap;}
+.zoneArea:has(.sideOutcome) .zoneLabel {font-size:.8em;}
+.zoneArea[data-bet-area="twentyOnePlusThree"]:has(.sideOutcome) .zoneLabel {display:none;}
+@container(max-height:460px) { .sideBetZone {height:clamp(39px,12.5cqh,58px);} .zoneArea {font-size:clamp(6px,.95cqw,10px);} .zoneArea .wagerChip {width:min(86%,22px);} .zoneArea[data-bet-area="main"] .wagerChip{width:min(90%,27px);} }
+@container(max-width:560px) { .sideBetZone {width:100%;height:clamp(40px,12cqh,68px);} .zoneArea {font-size:6px;} .sideOutcome span {display:none;} }
+
+
+/* Main label stays below the centre chip, leaving the 21+3 sector clear. */
+.zoneArea[data-bet-area="main"]:has(.wagerChip) .zoneLabel {top:auto;bottom:0;transform:translate(-50%,85%);}
+.betRing.vacantSideRing {width:min(100%,clamp(64px,11.5cqw,146px));height:clamp(52px,15cqh,108px);}
+@container(max-height:460px) { .betRing.vacantSideRing {height:clamp(39px,12.5cqh,58px);} }
+@container(max-width:560px) { .betRing.vacantSideRing {width:100%;height:clamp(40px,12cqh,68px);} }

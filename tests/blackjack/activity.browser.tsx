@@ -102,7 +102,7 @@ function checkLayout(felt: Element) {
     check(chip.parentElement!.querySelectorAll("[data-wager]").length === 1, "one wager chip");
     const amount = Number(chip.dataset.wager);
     const expected = [5000, 1000, 500, 200, 100].find(value => value <= amount);
-    check(Number(chip.dataset.value) === expected && chip.textContent === amount.toLocaleString("en-US"), "floored chip appearance and exact amount");
+    check(Number(chip.dataset.value) === expected && chip.textContent === (amount/100).toLocaleString("en-US"), "floored chip appearance and exact amount");
     for (const label of chip.children) {
       const b = rect(label);
       check(b.left >= ring.left && b.right <= ring.right && b.top >= ring.top && b.bottom <= ring.bottom,
@@ -167,7 +167,7 @@ async function verify() {
   check(deckOptions.length===4 && deckOptions[2].checked, "default six decks");
   flushSync(()=>deckOptions[1].click());
   click("Save settings");
-  await reply(events.UPDATE_PRE_GAME_CONFIG,{...waiting,preGameConfiguration:{deckCount:4}},{roomId:"room",configuration:{deckCount:4}});
+  await reply(events.UPDATE_PRE_GAME_CONFIG,{...waiting,preGameConfiguration:{deckCount:4,sideBets:true}},{roomId:"room",configuration:{deckCount:4,sideBets:true}});
   click("Room settings");
   check(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')[1].checked, "selected four decks retained");
   click("Cancel");
@@ -185,8 +185,8 @@ async function verify() {
   check(find('[role="timer"]')?.textContent === "5", "countdown");
   push(live(betting()));
   check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "start");
-  click("200");
-  for (let i = 0; i < 3; i++) { click("Place bet 200"); await tick(); }
+  click("2");
+  for (let i = 0; i < 3; i++) { click("Place bet 2"); await tick(); }
   for (const amount of [200,400,600]) {
     if (amount === 400) push(live(betting(amount)));
     await reply(BLACKJACK_ACTION, live(betting(amount === 400 ? 200 : amount)),
@@ -224,11 +224,11 @@ async function verify() {
     ...vacant, game: { ...betting(), mySeats: [2,5] },
     seats: vacant.seats.map(s => s.seatNumber === 6 ? { ...s, userId: "2" } : s),
   }, { roomId: "room", seatNumber: 6 });
-  check(find('[data-seat="6"] [aria-label="Place bet 200"]') && find('[data-seat="3"] [aria-label="Place bet 200"]'), "multi-seat bettor");
+  check(find('[data-seat="6"] [aria-label="Place bet 2"]') && find('[data-seat="3"] [aria-label="Place bet 2"]'), "multi-seat bettor");
   const multiRoom = {...vacant, seats:vacant.seats.map(s=>s.seatNumber===6?{...s,userId:"2"}:s)};
   const multiGame = {...betting(600),mySeats:[2,5] as (2|5)[],rebetAmounts:{5:1000}};
   push({...multiRoom,game:multiGame});
-  flushSync(()=>find('[data-seat="6"] [aria-label="Place bet 200"]')!.click());
+  flushSync(()=>find('[data-seat="6"] [aria-label="Place bet 2"]')!.click());
   await reply(BLACKJACK_ACTION,{...multiRoom,game:{...multiGame,bets:[...multiGame.bets,{seat:5,userId:"2",amount:200,canUndo:true}]}},{...target,kind:"bet",seat:5,action:{kind:"add",amount:200}});
   check(find('[data-seat="3"] [data-wager]')?.dataset.wager==="600"&&find('[data-seat="6"] [data-wager]')?.dataset.wager==="200","separate seat wagers");
   const insuranceGame:BlackjackGameSnapshot={...playing(),phase:"insurance",activeTurn:null,insuranceDeadline:7000,mySeats:[2,5],
@@ -278,8 +278,8 @@ async function verify() {
   await reply(events.BECOME_SPECTATOR, watching(betting()));
   find('[data-seat="3"] button')!.click();
   await reply(events.TAKE_SEAT, live(betting()), { roomId: "room", seatNumber: 3 });
-  click("Place bet 200");
-  click("Place bet 200");
+  click("Place bet 2");
+  click("Place bet 2");
   push(live({ ...betting(200), phase: "dealing", canBet: false, canChangeSeats: false }));
   await reply(BLACKJACK_ACTION, live(betting(200)));
   check(find('[data-phase="dealing"]'), "late ack");

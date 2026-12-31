@@ -10,7 +10,8 @@ import {
   blackjackPlayOrder,
   type BlackjackSeat,
   type BlackjackInsuranceChoice,
-  maximumBet,
+  blackjackCanAdd, blackjackCanDouble, blackjackWagerTotal, blackjackSideBetKinds,
+  type BlackjackSideBetKind, type BlackjackSideResult, type BlackjackWagerAmounts, type BlackjackBetArea,
   decisionTimeMs,
   type BlackjackAction,
   type BlackjackBetAction,
@@ -70,7 +71,9 @@ const outcomes = {
 
 function format(value: string | number | bigint) {
   // Round bets/deltas are integers; avoid converting an exact signed value to a float.
-  return BigInt(value).toLocaleString("en-US");
+  const [whole,fraction]=formatAccountScore(BigInt(value)).split(".");
+  const grouped=whole.replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  return grouped+(fraction?"."+fraction:"");
 }
 
 function signed(value: string) {
@@ -114,6 +117,62 @@ function Chips({ amount }: { amount: number }) {
       <span>{format(amount)}</span>
     </span>
   );
+}
+
+const sideLabels: Record<BlackjackSideBetKind,string> = { playerPair:"PP", twentyOnePlusThree:"21+3", buster:"Buster" };
+const sideTitle: Record<BlackjackSideBetKind,string> = {
+  playerPair:"Player Pair: perfect 25:1, coloured 12:1, mixed 6:1",
+  twentyOnePlusThree:"21+3: suited three 100:1, straight flush 40:1, three 30:1, straight 10:1, flush 5:1",
+  buster:"Banker Buster: dealer bust, 3–4 cards 2:1, 5 cards 4:1, 6 cards 18:1, 7 cards 50:1, 8+ cards 250:1"
+};
+function sideOutcomeLabel(result:BlackjackSideResult,hk:boolean,short=false) {
+  const labels: Record<BlackjackSideResult["outcome"], readonly [string,string,string]> = {
+    perfectPair:["Perfect pair","同款對子","Perfect"],
+    coloredPair:["Coloured pair","同色對子","Colour"],
+    mixedPair:["Mixed pair","異色對子","Mixed"],
+    suitedThree:["Suited three","同花三條","Suited 3"],
+    straightFlush:["Straight flush","同花順","Str. flush"],
+    threeKind:["Three of a kind","三條","3 of kind"],
+    straight:["Straight","順","Straight"],
+    flush:["Flush","同花","Flush"],
+    dealerBust:[result.dealerCards+"-card bust",result.dealerCards+" 張爆牌",result.dealerCards+" bust"],
+    loss:["Lose","輸","Lose"]
+  };
+  return labels[result.outcome][hk?1:short?2:0];
+}
+
+function SideBetZone({ wager, mainAmount, results, enabled, chip, hk, onAdd }: {
+  wager: BlackjackWagerAmounts | undefined; mainAmount:number; results: BlackjackSideResult[];
+  enabled:boolean; chip:number; hk:boolean; onAdd?: (area:BlackjackBetArea)=>void;
+}) {
+  const renderArea = (area:BlackjackBetArea) => {
+    const isMain=area==="main";
+    const amount=isMain?mainAmount:wager?.sideBets?.[area]??0;
+    const result=isMain?undefined:results.find(r=>r.kind===area);
+    const title=isMain?(hk?"主注":"Main Bet"):sideTitle[area];
+    const label=isMain?(hk?"主注":"Main"):sideLabels[area];
+    const aria=isMain? (hk?"下注 "+format(chip)+"分":"Place bet "+format(chip)) : "Place "+area+" side bet "+format(chip);
+    const contents=<>
+      <span className={styles.zoneLabel}>{label}</span>
+      {amount>0 && !result && <Chips amount={amount}/>}
+      {result && <span className={styles.sideOutcome} data-side-result={result.kind} data-win={result.multiplier>0}
+        title={sideOutcomeLabel(result,hk)+": "+signed(result.netPoints)}>
+        <span>{sideOutcomeLabel(result,hk,true)}</span><b>{signed(result.netPoints)}</b>
+      </span>}
+    </>;
+    const zoneProps={className:styles.zoneArea,"data-bet-area":area,title:result?sideOutcomeLabel(result,hk)+": "+signed(result.netPoints):title};
+    return onAdd ? <button key={area} type="button" {...zoneProps} aria-label={aria}
+      disabled={!enabled || !blackjackCanAdd(wager,area,chip,true)} onClick={()=>onAdd(area)}>{contents}</button>
+      : <div key={area} {...zoneProps}>{contents}</div>;
+  };
+  return <div className={styles.sideBetZone} data-side-bet-zone>
+    <svg viewBox="0 0 150 104" preserveAspectRatio="none" className={styles.zoneGeometry} aria-hidden="true">
+      <path data-sector="twentyOnePlusThree" d="M14.4 35 A70 50 0 0 1 135.6 35 L100.1 46.5 A29 27 0 0 0 49.9 46.5 Z"/>
+      <path data-sector="playerPair" d="M30 98 A70 50 0 0 1 11.6 38.9 L48.7 48.6 A29 27 0 0 0 56.4 80.7 Z"/>
+      <path data-sector="buster" d="M138.4 38.9 A70 50 0 0 1 120 98 L93.6 80.7 A29 27 0 0 0 101.3 48.6 Z"/>
+      <ellipse data-sector="main" cx="75" cy="60" rx="25" ry="24"/>
+    </svg>{renderArea("main")}
+    {blackjackSideBetKinds.map(renderArea)}</div>;
 }
 
 function Hand({
@@ -384,14 +443,16 @@ export function BlackjackTable({
   const canMove = canChange && !busy;
   const owns = (seat: BlackjackSeat) => ownSeats.includes(seat) &&
     (game ? game.mySeats ?? (game.mySeat == null ? [] : [game.mySeat]) : ownSeats).includes(seat);
-  const amount = game?.bets.filter(wager => wager.userId === userId).reduce((sum, wager) => sum + wager.amount, 0) ?? 0;
+  const amount = game?.bets.filter(wager => wager.userId === userId).reduce((sum, wager) => sum + blackjackWagerTotal(wager), 0) ?? 0;
+  const sideBetsEnabled=game?.sideBetsEnabled ?? (room.preGameConfiguration.sideBets !== false);
   const personal = phase === "settlement" && !game?.settlementPending
     ? game?.settlement?.entries.filter(entry => entry.userId === userId && entry.hands.length)
     : undefined;
   const personalNet = personal?.reduce((sum, entry) => sum + BigInt(entry.netPoints), 0n);
   const returned = personal?.reduce((sum, entry) =>
     entry.hands.reduce((n, hand) => n + BigInt(hand.bet), sum + BigInt(entry.netPoints)) +
-    BigInt(entry.insurance?.choice === "insurance" ? entry.insurance.amount : 0), 0n);
+    BigInt(entry.insurance?.choice === "insurance" ? entry.insurance.amount : 0) +
+    (entry.sideBetResults??[]).reduce((n,r)=>n+BigInt(r.amount),0n), 0n);
   const upcard = game?.dealer.cards[0]?.rank;
   const dealerTotal = game?.dealer.hiddenCards
     ? upcard && (upcard === "A" ? "11/1" : Number(upcard) || 10)
@@ -555,6 +616,8 @@ export function BlackjackTable({
           const result = game?.settlement?.entries.find((candidate) => candidate.seat === index);
           const self = seat?.userId === userId;
           const rebetAmount = game?.rebetAmounts?.[seatKey] ?? (game?.mySeat === seatKey ? game.rebetAmount ?? 0 : 0);
+          const rebetTotal=blackjackWagerTotal({amount:rebetAmount,sideBets:game?.rebetSideBets?.[seatKey]});
+          const sideResults=result?.sideBetResults ?? player?.sideBetResults ?? [];
           const insurance = game?.insurance?.find(item => item.seat === seatKey);
           const insurancePending = !!pendingInsurance[seatKey];
           const active = offer?.seat === index;
@@ -584,19 +647,23 @@ export function BlackjackTable({
               {!member && !player ? (
                 <button
                   type="button"
-                  className={styles.betRing}
+                  className={styles.betRing+(sideBetsEnabled?" "+styles.vacantSideRing:"")}
                   aria-label={t.chooseSeat(seatNumber)}
                   disabled={!seat || seat.userId != null || !canMove}
                   onClick={() => void onTakeSeat(seatNumber)}
                 >
                   {seat && seat.userId == null && canMove && <span className={styles.plus}>+</span>}
                 </button>
+              ) : sideBetsEnabled ? (
+                <SideBetZone wager={wager} mainAmount={total} results={sideResults}
+                  enabled={canAdd} chip={chip} hk={hk}
+                  onAdd={self&&owns(seatKey)&&betting?area=>void onBet(seatKey,{kind:"add",amount:chip,...(area==="main"?{}:{area})}):undefined}/>
               ) : self && owns(seatKey) && betting ? (
                 <button
                   type="button"
                   className={styles.betRing}
-                  aria-label={hk ? "落注 " + chip + "分" : "Place bet " + chip}
-                  disabled={!canAdd || (wager?.amount ?? 0) + chip > maximumBet}
+                  aria-label={hk ? "落注 " + format(chip) + "分" : "Place bet " + format(chip)}
+                  disabled={!canAdd || !blackjackCanAdd(wager,"main",chip,false)}
                   onClick={() => void onBet(seatKey, { kind: "add", amount: chip })}
                 >
                   {chips || (hk ? "落注" : "PLACE BET")}
@@ -609,9 +676,9 @@ export function BlackjackTable({
                   ["undo", "↶", hk ? "復原" : "Undo", !wager?.canUndo],
                   ["clear", "×", hk ? "清除" : "Clear", !wager?.amount],
                   ["rebet", "↻", hk ? "重複下注" : "Rebet", !rebetAmount || !!wager?.amount],
-                  ["double", "×2", hk ? "加倍" : "Double bet", !wager?.amount || (wager?.amount ?? 0) * 2 > maximumBet],
+                  ["double", "×2", hk ? "加倍" : "Double bet", !blackjackCanDouble(wager)],
                 ] as const).map(([kind, icon, label, unavailable]) => <button key={kind} type="button"
-                  data-bet-action={kind} aria-label={label} title={label + (kind === "rebet" && rebetAmount ? " " + format(rebetAmount) : "")}
+                  data-bet-action={kind} aria-label={label} title={label + (kind === "rebet" && rebetAmount ? " " + format(rebetTotal) : "")}
                   disabled={!canBet || unavailable} onClick={() => void onBet(seatKey, { kind })}>
                   <span aria-hidden="true">{icon}</span><small>{label === "Double bet" ? "Double" : label}</small>
                 </button>)}

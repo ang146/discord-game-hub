@@ -180,8 +180,43 @@ let socket;
   if(times.slice(1).some((t,i)=>t-times[i]<750||t-times[i]>1250))throw Error("Warning ticks not spaced roughly one second apart: "+times);
   await wait(1500);
   if(await soundCount(.10)!==3)throw Error("Unexpected warning replay");
+  // Actual interactive side-bet lab, including atomic controls and winning
+  // pair/21+3/Buster settlement. Decline no-main side wager at the UI.
+  await click('[data-mode="side"]');
+  await evalCheck('document.querySelector("[data-seat=\\"3\\"] [data-bet-area=playerPair]").disabled');
+  const area=kind=>'[data-seat="3"] [data-bet-area="'+kind+'"]';
+  for(const kind of ["main","playerPair","twentyOnePlusThree","buster"]){
+    await click(area(kind));
+    await evalCheck('document.querySelector('+JSON.stringify(area(kind)+' [data-wager="100"]')+')!==null');
+  }
+  await screen("side-bets");
+  await click('[data-seat="3"] [data-bet-action="double"]');
+  await evalCheck('document.querySelectorAll("[data-seat=\\"3\\"] [data-wager=\\"200\\"]").length===4');
+  await click('[data-seat="3"] [data-bet-action="clear"]');
+  await evalCheck('document.querySelectorAll("[data-seat=\\"3\\"] [data-wager]").length===0');
+  await click('[data-seat="3"] [data-bet-action="undo"]');
+  await evalCheck('document.querySelectorAll("[data-seat=\\"3\\"] [data-wager=\\"200\\"]").length===4');
+  await until(()=>evalJs('document.querySelectorAll("[data-seat=\\"3\\"] [data-side-result]").length===2 && document.querySelector("[data-action=stand]")!==null'),"opening side bet results",16000);
+  await screen("side-opening");
+  await click('[data-action=stand]');
+  await evalCheck('document.querySelector("[data-phase=settlement]")!==null && document.querySelectorAll("[data-seat=\\"3\\"] [data-side-result]").length===3');
+  const contained = `(()=>{const seat=document.querySelector('[data-seat="3"]');const zone=seat.querySelector('[data-side-bet-zone]');if(!zone)return false;
+    const outer=zone.getBoundingClientRect(),areas=[...zone.querySelectorAll('[data-bet-area]')];
+    for(let i=0;i<areas.length;i++){const a=areas[i].getBoundingClientRect();for(const bEl of areas.slice(i+1)){const b=bEl.getBoundingClientRect();if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)return false;}}
+    for(const result of zone.querySelectorAll('[data-side-result]')){const a=result.getBoundingClientRect(); if(a.left<outer.left||a.right>outer.right||a.top<outer.top||a.bottom>outer.bottom)return false;}
+    const main=zone.querySelector('[data-bet-area=main]');const label=main.querySelector('span').getBoundingClientRect(),chip=main.querySelector('[data-wager]').getBoundingClientRect();
+    return label.top>=chip.top+chip.height/2&&label.bottom<=outer.bottom;})()`;
+  await evalCheck(contained);
+  await screen("side-settlement");
+  await select("viewport","auto");await evalCheck(contained);await screen("side-settlement-desktop");
+  await click('[data-mode=collect]');
+  await evalCheck('document.querySelector("[data-phase=betting]")!==null');
+  await click('[data-seat="3"] [data-bet-action="rebet"]');
+  await evalCheck('document.querySelectorAll("[data-seat=\\"3\\"] [data-wager=\\"200\\"]").length===4');
+  await select("side-bets","off");
+  await evalCheck('document.querySelector("[data-side-bet-zone]")===null');
   console.log("Audio checks: all 45 clips decoded, eight randomized pools without adjacent duplicates, mute, live deal/bet and three timed ticks passed.");
   console.log("Local UI lab checks passed:",dir);
   await call("Browser.close").catch(()=>{});
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{if(socket)socket.close();browser.kill();});
-setTimeout(()=>{browser.kill();if(socket)socket.close();process.exit(2);},125000).unref();
+setTimeout(()=>{browser.kill();if(socket)socket.close();process.exit(2);},150000).unref();

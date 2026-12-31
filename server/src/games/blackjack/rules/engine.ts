@@ -1,12 +1,13 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { RANKS, SUITS } from "../../../../../shared/games/big-two/types";
 import {
-  blackjackSeats, blackjackPlayOrder, betDenominations, maximumBet, bettingTimeMs, decisionTimeMs, blackjackInsuranceMs,
+  blackjackSeats, blackjackPlayOrder, betDenominations, blackjackSideBetKinds, emptyBlackjackSideBets, blackjackCanAdd, blackjackCanDouble, blackjackWagerTotal, bettingTimeMs, decisionTimeMs, blackjackInsuranceMs,
   defaultBlackjackDeckCount, blackjackPileLevel, type BlackjackDeckCount,
   type BlackjackCard, type BlackjackSeat, type BlackjackAction, type BlackjackBetAction, type BlackjackInsuranceChoice, type BlackjackInsurance,
-  type BlackjackPhase, type BlackjackHandValue, type BlackjackHandStatus, type BlackjackTurn,
+  type BlackjackSideBets, type BlackjackSideResult, type BlackjackWagerAmounts, type BlackjackPhase, type BlackjackHandValue, type BlackjackHandStatus, type BlackjackTurn,
   type BlackjackSnapshot, type BlackjackDealEvent, type BlackjackSettlement, type BlackjackSettlementEntry, type BlackjackOutcome,
 } from "../../../../../shared/games/blackjack/types";
+import { evaluateOpeningSides, evaluateBuster } from "../../../../../shared/games/blackjack/sideBets";
 
 type Hand = {
   cards: BlackjackCard[];
@@ -21,12 +22,15 @@ type Player = {
   userId: string;
   departed: boolean;
   hands: Hand[];
+  sideBets: BlackjackSideBets;
+  sideBetResults: BlackjackSideResult[];
 };
 type Wager = {
   seat: BlackjackSeat;
   userId: string;
   amount: number;
-  history: number[];
+  sideBets: BlackjackSideBets;
+  history: BlackjackWagerAmounts[];
 };
 
 export type BlackjackEngineOptions = {
@@ -35,6 +39,7 @@ export type BlackjackEngineOptions = {
   shoeFactory?: () => BlackjackCard[];
   gameId?: string;
   deckCount?: BlackjackDeckCount;
+  sideBetsEnabled?: boolean;
 };
 
 const copyCard = (card: BlackjackCard): BlackjackCard => ({ ...card });
@@ -102,6 +107,7 @@ export class BlackjackEngine {
   #shoeFactory: () => BlackjackCard[];
   #shoe: BlackjackCard[] = [];
   #deckCount: BlackjackDeckCount;
+  #sideBetsEnabled: boolean;
   #shoeCapacity: number;
   #shoeInitialized = false;
   #shuffleSequence = 0;
@@ -123,11 +129,12 @@ export class BlackjackEngine {
   #dealSequence = 0;
   #lastDeal: BlackjackDealEvent | null = null;
   #awaitingCardArrival = false;
-  #rebet = new Map<BlackjackSeat, { userId: string; amount: number }>();
+  #rebet = new Map<BlackjackSeat, { userId: string; amount: number; sideBets: BlackjackSideBets }>();
 
   constructor(options: BlackjackEngineOptions = {}) {
     this.#now = options.now ?? Date.now;
     this.#deckCount = options.deckCount ?? defaultBlackjackDeckCount;
+    this.#sideBetsEnabled = options.sideBetsEnabled !== false;
     this.#shoeCapacity = this.#deckCount * 52;
     this.#shoeFactory = options.shoeFactory ?? (() => createShuffledShoe(this.#deckCount));
     this.gameId = options.gameId ?? randomUUID();
@@ -152,42 +159,54 @@ export class BlackjackEngine {
     return previous?.userId === userId ? previous.amount : 0;
   }
 
+  rebetSideBets(seat: number, userId: string): BlackjackSideBets | undefined {
+    if (!this.rebetAmount(seat,userId) || !this.#sideBetsEnabled) return undefined;
+    const previous = this.#rebet.get(seat as BlackjackSeat)!;
+    return blackjackSideBetKinds.some(kind=>previous.sideBets[kind]>0) ? {...previous.sideBets} : undefined;
+  }
+
   bet(seat: number, userId: string, action: BlackjackBetAction): boolean {
     if (this.#phase !== "betting") return false;
     if (!this.canChangeSeats()) { this.tick(); return false; }
     if (!isSeat(seat) || !userId) return false;
     const previous = this.#wagers.get(seat);
     if (previous && previous.userId !== userId) return false;
-    const amount = previous?.amount ?? 0;
+    const current = {amount:previous?.amount ?? 0,sideBets:{...(previous?.sideBets ?? emptyBlackjackSideBets())}};
     const history = previous ? [...previous.history] : [];
-    let next: number;
+    let next = {amount:current.amount,sideBets:{...current.sideBets}};
     switch (action.kind) {
-      case "add":
-        if (!betDenominations.some(denomination => denomination === action.amount)) return false;
-        next = amount + action.amount;
+      case "add": {
+        const area = action.area ?? "main";
+        if (!(area === "main" || blackjackSideBetKinds.some(kind=>kind===area)) ||
+            !betDenominations.some(denomination => denomination === action.amount) ||
+            !blackjackCanAdd(current,area,action.amount,this.#sideBetsEnabled)) return false;
+        if (area === "main") next.amount += action.amount;
+        else next.sideBets[area] += action.amount;
         break;
+      }
       case "rebet":
-        if (amount !== 0) return false;
-        next = this.rebetAmount(seat, userId);
+        if (current.amount !== 0) return false;
+        next = {amount:this.rebetAmount(seat,userId),sideBets:this.rebetSideBets(seat,userId) ?? emptyBlackjackSideBets()};
         break;
       case "clear":
-        next = 0;
+        next = {amount:0,sideBets:emptyBlackjackSideBets()};
         break;
       case "double":
-        if (amount === 0) return false;
-        next = amount * 2;
+        if (!blackjackCanDouble(current)) return false;
+        next.amount *= 2;
+        for (const kind of blackjackSideBetKinds) next.sideBets[kind] *= 2;
         break;
       case "undo": {
         const value = history.pop();
-        if (value === undefined) return false;
-        next = value;
+        if (!value) return false;
+        next = {amount:value.amount,sideBets:{...(value.sideBets ?? emptyBlackjackSideBets())}};
         break;
       }
       default: return false;
     }
-    if (next === amount || next > maximumBet || next < 0) return false;
-    if (action.kind !== "undo") history.push(amount);
-    this.#wagers.set(seat, { seat, userId, amount: next, history });
+    if (next.amount === current.amount && blackjackSideBetKinds.every(kind=>next.sideBets[kind] === current.sideBets[kind])) return false;
+    if (action.kind !== "undo") history.push(current);
+    this.#wagers.set(seat, { seat, userId, ...next, history });
     this.#updateBettingDeadline();
     return true;
   }
@@ -222,12 +241,12 @@ export class BlackjackEngine {
     this.#players = [...this.#wagers.values()].filter(wager => wager.amount > 0)
       .sort((a, b) => blackjackPlayOrder.indexOf(a.seat) - blackjackPlayOrder.indexOf(b.seat))
       .map(wager => ({
-        seat: wager.seat, userId: wager.userId, departed: false, hands: [freshHand([], wager.amount)],
+        seat: wager.seat, userId: wager.userId, departed: false, hands: [freshHand([], wager.amount)], sideBets:{...wager.sideBets}, sideBetResults:[],
       }));
     // Only a positive immediately preceding locked wager may be rebetted,
     // so sitting out a round clears it. Departures also clear ownership.
     this.#rebet = new Map(this.#players.map(player =>
-      [player.seat, { userId: player.userId, amount: player.hands[0].bet }]));
+      [player.seat, { userId: player.userId, amount: player.hands[0].bet, sideBets:{...player.sideBets} }]));
     this.#dealIndex = 0;
     this.#bettingDeadline = null;
     this.#phase = "dealing";
@@ -283,6 +302,7 @@ export class BlackjackEngine {
       for (const player of this.#players) {
         const hand = player.hands[0];
         if (isNatural(hand.cards)) hand.status = "blackjack";
+        player.sideBetResults = evaluateOpeningSides(hand.cards,this.#dealer[0],player.sideBets);
       }
       // Distinct post-deal check: no decisions before the last card arrives.
       this.#phase = "dealerCheck";
@@ -448,7 +468,8 @@ export class BlackjackEngine {
     if (isNatural(this.#dealer)) { this.#settle(); return true; }
     const competitive = this.#players.some(player =>
       player.hands.some(hand => hand.status !== "bust" && hand.status !== "blackjack"));
-    if (competitive && handValue(this.#dealer).total < 17) {
+    const needsBuster = this.#players.some(player=>player.sideBets.buster > 0);
+    if ((competitive || needsBuster) && handValue(this.#dealer).total < 17) {
       this.#drawToDealer(true);
       // Leave the final draw visible for the adapter before settlement.
       return true;
@@ -485,7 +506,10 @@ export class BlackjackEngine {
       const insuranceNet = insurance?.choice === "insurance"
         ? BigInt(insurance.amount) * (dealerNatural ? 2n : -1n) : 0n;
       total += insuranceNet;
+      if (player.sideBets.buster > 0) player.sideBetResults.push(evaluateBuster(dealer.bust,this.#dealer.length,player.sideBets.buster));
+      for (const side of player.sideBetResults) total += BigInt(side.netPoints);
       return { seat: player.seat, userId: player.userId, netPoints: total.toString(), hands,
+        ...(player.sideBetResults.length ? {sideBetResults:player.sideBetResults.map(side=>({...side}))} : {}),
         ...(insurance?.choice ? { insurance: {
           choice: insurance.choice, amount: insurance.amount, netPoints: insuranceNet.toString(),
         } } : {}),
@@ -579,9 +603,11 @@ export class BlackjackEngine {
       insurance: [...this.#insurance.values()].map(entry => ({ ...entry })),
       bets: [...this.#wagers.values()].sort((a, b) => a.seat - b.seat).map(wager =>
         ({ seat: wager.seat, userId: wager.userId, amount: wager.amount,
-          canUndo: this.#phase === "betting" && wager.history.length > 0 })),
+          canUndo: this.#phase === "betting" && wager.history.length > 0,
+          ...(blackjackWagerTotal(wager)>wager.amount ? {sideBets:{...wager.sideBets}} : {}) })),
       players: this.#players.map(player => ({
         seat: player.seat, userId: player.userId, departed: player.departed,
+        ...(player.sideBetResults.length ? {sideBetResults:player.sideBetResults.map(side=>({...side}))} : {}),
         hands: player.hands.map(hand => ({
           cards: hand.cards.map(copyCard), bet: hand.bet, status: hand.status,
           split: hand.split, value: handValue(hand.cards),
@@ -595,7 +621,7 @@ export class BlackjackEngine {
       activeTurn: this.#turn ? { ...this.#turn, actions: [...this.#turn.actions] } : null,
       lastDeal: this.#lastDeal ? { ...this.#lastDeal } : null,
       shuffleSequence: this.#shuffleSequence,
-      deckCount: this.#deckCount,
+      deckCount: this.#deckCount, sideBetsEnabled:this.#sideBetsEnabled,
       equipment: {
         shoe: (blackjackPileLevel(this.#shoeInitialized ? this.#shoe.length : this.#shoeCapacity, this.#shoeCapacity) || 25),
         discard: blackjackPileLevel(this.#discardCount, this.#shoeCapacity),
@@ -605,6 +631,7 @@ export class BlackjackEngine {
         roundId: this.#settlement.roundId,
         entries: this.#settlement.entries.map(entry => ({ ...entry, hands: entry.hands.map(hand => ({ ...hand })),
           ...(entry.insurance ? { insurance: { ...entry.insurance } } : {}),
+          ...(entry.sideBetResults ? {sideBetResults:entry.sideBetResults.map(side=>({...side}))} : {}),
         })),
       } : null,
     };
