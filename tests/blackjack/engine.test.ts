@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SUITS, type Rank } from "../../shared/games/big-two/types";
-import { type BlackjackAction, type BlackjackCard, blackjackSeats, blackjackPlayOrder, betDenominations } from "../../shared/games/blackjack/types";
-import { BlackjackEngine, cardValue, createShuffledShoe, handValue, isNatural } from "../../server/src/games/blackjack/rules/engine";
+import { type BlackjackAction, type BlackjackCard, blackjackSeats, blackjackPlayOrder, betDenominations, blackjackDeckCounts, type BlackjackDeckCount } from "../../shared/games/blackjack/types";
+import { BlackjackEngine, cardValue, createShuffledShoe, handValue, isNatural, blackjackRoundReserve } from "../../server/src/games/blackjack/rules/engine";
 
 const cards = (...ranks: Rank[]): BlackjackCard[] => ranks.map((rank, index) => ({ rank, suit: SUITS[index % 4] }));
 function fixture(...ranks: Rank[]) {
@@ -47,6 +47,69 @@ describe("six-deck Blackjack rules", () => {
     }
     expect(counts.size).toBe(52);
     expect([...counts.values()].every(n => n === 6)).toBe(true);
+  });
+
+  test.each(blackjackDeckCounts)("configured %i-deck shoe has correct physical cards", deckCount => {
+    const shoe=createShuffledShoe(deckCount);
+    expect(shoe).toHaveLength(deckCount*52);
+    const counts=new Map<string,number>();
+    for(const card of shoe){const key=JSON.stringify(card);counts.set(key,(counts.get(key)??0)+1);}
+    expect(counts.size).toBe(52);
+    expect([...counts.values()].every(n=>n===deckCount)).toBe(true);
+    expect(blackjackRoundReserve(deckCount,6)).toBeLessThan(deckCount*52);
+  });
+
+  function shoeProgress(deckCount: BlackjackDeckCount) {
+    let now=1000, shuffles=0;
+    const engine=new BlackjackEngine({now:()=>now,deckCount,shoeFactory:()=>{
+      shuffles++;return Array.from({length:deckCount*52},()=>cards("10")[0]);
+    }});
+    const lock=(players=1)=>{
+      for(let seat=0;seat<players;seat++)expect(engine.bet(seat,String(seat),{kind:"add",amount:100})).toBe(true);
+      now+=8000;expect(engine.tick()).toBe(true);
+    };
+    const finish=()=>{
+      while(engine.snapshot().phase==="dealing")expect(engine.deal()).toBe(true);
+      engine.checkDealer();
+      while(engine.snapshot().activeTurn){
+        const t=engine.snapshot().activeTurn!;expect(engine.act(t.seat,t.userId,t.turnId,"stand")).toBe(true);
+      }
+      while(engine.snapshot().phase==="dealerTurn")engine.stepDealer();
+      expect(engine.snapshot().phase).toBe("settlement");
+    };
+    const next=()=>{expect(engine.collect()).toBe(true);expect(engine.nextRound()).toBe(true);};
+    return {engine,lock,finish,next,shuffles:()=>shuffles};
+  }
+  test("cut card preserves the locked shoe and resets both piles only after collection",()=>{
+    const {engine,lock,finish,next,shuffles}=shoeProgress(6);
+    expect(engine.snapshot().equipment).toEqual({shoe:100,discard:0,cutReached:false});
+    const levels=new Set<number>();
+    for(let i=0;i<58;i++){
+      lock();finish();next();
+      levels.add(engine.snapshot().equipment!.shoe);
+      expect(shuffles()).toBe(1);
+      expect(engine.snapshot().equipment!.cutReached).toBe(false);
+    }
+    expect([...levels]).toEqual([100,75,50,25]);
+    expect(engine.snapshot().equipment).toMatchObject({shoe:25,discard:75});
+    lock();engine.deal();expect(engine.snapshot().equipment!.cutReached).toBe(false);
+    engine.deal();expect(engine.snapshot().equipment!.cutReached).toBe(true);
+    expect(engine.snapshot().phase).toBe("dealing");
+    expect(shuffles()).toBe(1);
+    finish();expect(engine.snapshot().equipment!.cutReached).toBe(true);
+    expect(engine.collect()).toBe(true);expect(shuffles()).toBe(1);
+    expect(engine.nextRound()).toBe(true);expect(shuffles()).toBe(2);
+    expect(engine.snapshot().equipment).toEqual({shoe:100,discard:0,cutReached:false});
+  });
+  test("two-deck roster safety reshuffles at the next first card when needed, never mid-round",()=>{
+    const {engine,lock,finish,next,shuffles}=shoeProgress(2);
+    for(let i=0;i<9;i++){lock();finish();next();}
+    expect(engine.snapshot().equipment!.cutReached).toBe(false);
+    expect(shuffles()).toBe(1);
+    lock(6);engine.deal();
+    expect(shuffles()).toBe(2);
+    expect(engine.snapshot().equipment).toMatchObject({shoe:100,discard:0,cutReached:false});
+    finish();expect(shuffles()).toBe(2);
   });
 
   test("Ace is 1 or 11, picture cards are 10, and only two-card 21 is natural", () => {

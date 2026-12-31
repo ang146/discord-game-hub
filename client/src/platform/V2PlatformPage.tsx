@@ -87,7 +87,7 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
             {room ? (
               room.selectedGame.gameId === "blackjack" && (!game || "roundId" in game)
                 ? <V2RoomView key={platform.connectionState} {...roomProps} blackjack
-                    room={{ ...room, game }} onBlackjack={platform.blackjack} addingChips={platform.addingChips} />
+                    room={{ ...room, game }} onBlackjack={platform.blackjack} addingChips={platform.addingChips} onSetBlackjackDeckCount={platform.setBlackjackDeckCount} />
                 : room.selectedGame.gameId === "mahjong" && (!game || "handNumber" in game)
                   ? <V2RoomView key={platform.connectionState} {...roomProps} mahjong
                       room={{ ...room, game }} mahjongClient={mahjongClient} />

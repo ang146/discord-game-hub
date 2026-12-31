@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { RANKS, SUITS } from "../../../../../shared/games/big-two/types";
 import {
   blackjackSeats, blackjackPlayOrder, betDenominations, maximumBet, bettingTimeMs, decisionTimeMs,
+  defaultBlackjackDeckCount, blackjackPileLevel, type BlackjackDeckCount,
   type BlackjackCard, type BlackjackSeat, type BlackjackAction, type BlackjackBetAction,
   type BlackjackPhase, type BlackjackHandValue, type BlackjackHandStatus, type BlackjackTurn,
   type BlackjackSnapshot, type BlackjackDealEvent, type BlackjackSettlement, type BlackjackSettlementEntry, type BlackjackOutcome,
@@ -33,6 +34,7 @@ export type BlackjackEngineOptions = {
   // Server-only deterministic test dependency; cards are drawn in array order.
   shoeFactory?: () => BlackjackCard[];
   gameId?: string;
+  deckCount?: BlackjackDeckCount;
 };
 
 const copyCard = (card: BlackjackCard): BlackjackCard => ({ ...card });
@@ -56,10 +58,10 @@ export function isNatural(cards: readonly BlackjackCard[]): boolean {
   return cards.length === 2 && handValue(cards).total === 21;
 }
 
-/** Six ordinary decks. The cryptographic shuffle never comes from a client. */
-export function createShuffledShoe(): BlackjackCard[] {
+/** The configured ordinary decks. The cryptographic shuffle never comes from a client. */
+export function createShuffledShoe(deckCount: BlackjackDeckCount = defaultBlackjackDeckCount): BlackjackCard[] {
   const shoe: BlackjackCard[] = [];
-  for (let deck = 0; deck < 6; deck++) {
+  for (let deck = 0; deck < deckCount; deck++) {
     for (const suit of SUITS) for (const rank of RANKS) shoe.push({ suit, rank });
   }
   for (let i = shoe.length - 1; i > 0; i--) {
@@ -67,6 +69,23 @@ export function createShuffledShoe(): BlackjackCard[] {
     [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
   }
   return shoe;
+}
+
+/**
+ * Conservative round reserve: up to two hands per player plus dealer. Before
+ * its final card each hand has hard value <=20. Count the cheapest physical
+ * cards within that aggregate budget, then add one final card per hand.
+ * Used only before a round; no mid-round shuffle or rank-dependent cut.
+ */
+export function blackjackRoundReserve(deckCount: BlackjackDeckCount, players: number): number {
+  const hands = players * 2 + 1;
+  let budget = hands * 20, count = 0;
+  for (let value = 1; value <= 10; value++) {
+    const available = deckCount * (value === 10 ? 16 : 4);
+    const take = Math.min(available, Math.floor(budget / value));
+    count += take; budget -= take * value;
+  }
+  return Math.min(deckCount * 52, count + hands);
 }
 
 const freshHand = (cards: BlackjackCard[], bet: number, split = false, splitAces = false): Hand =>
@@ -82,6 +101,11 @@ export class BlackjackEngine {
   #now: () => number;
   #shoeFactory: () => BlackjackCard[];
   #shoe: BlackjackCard[] = [];
+  #deckCount: BlackjackDeckCount;
+  #shoeCapacity: number;
+  #shoeInitialized = false;
+  #discardCount = 0;
+  #cutReached = false;
   #roundNumber = 1;
   #phase: BlackjackPhase = "betting";
   #wagers = new Map<BlackjackSeat, Wager>();
@@ -99,7 +123,9 @@ export class BlackjackEngine {
 
   constructor(options: BlackjackEngineOptions = {}) {
     this.#now = options.now ?? Date.now;
-    this.#shoeFactory = options.shoeFactory ?? createShuffledShoe;
+    this.#deckCount = options.deckCount ?? defaultBlackjackDeckCount;
+    this.#shoeCapacity = this.#deckCount * 52;
+    this.#shoeFactory = options.shoeFactory ?? (() => createShuffledShoe(this.#deckCount));
     this.gameId = options.gameId ?? randomUUID();
   }
 
@@ -199,9 +225,19 @@ export class BlackjackEngine {
     this.#phase = "dealing";
   }
 
+  #replaceShoe(): void {
+    this.#shoe = this.#shoeFactory().map(copyCard);
+    this.#shoeCapacity = this.#shoe.length;
+    this.#shoeInitialized = true;
+    this.#discardCount = 0;
+    this.#cutReached = false;
+  }
+
   #draw(): BlackjackCard {
     const card = this.#shoe.shift();
     if (!card) throw new Error("Blackjack shoe exhausted during a locked round");
+    // A conceptual non-playing cut card is reached at the last quarter.
+    if (this.#shoe.length <= Math.floor(this.#shoeCapacity / 4)) this.#cutReached = true;
     return card;
   }
 
@@ -225,8 +261,10 @@ export class BlackjackEngine {
   /** One card per initial deal step; the adapter owns animation duration. */
   deal(): boolean {
     if (this.#phase !== "dealing") return false;
-    // Reshuffle only once, before the first card of a locked round.
-    if (this.#dealIndex === 0 && this.#shoe.length < 156) this.#shoe = this.#shoeFactory().map(copyCard);
+    // If the current roster could exhaust the remainder, shuffle before the
+    // first delivery even if it has not yet reached the cut card.
+    if (this.#dealIndex === 0 && (!this.#shoeInitialized || this.#cutReached ||
+      this.#shoe.length < blackjackRoundReserve(this.#deckCount, this.#players.length))) this.#replaceShoe();
     const recipients = this.#players.length + 1;
     const recipient = this.#dealIndex % recipients;
     if (recipient < this.#players.length) this.#drawToPlayer(this.#players[recipient], 0);
@@ -439,6 +477,10 @@ export class BlackjackEngine {
 
   nextRound(): boolean {
     if (this.#phase !== "collecting") return false;
+    // The physical discard rack grows only after the collection animation.
+    // A reached cut card resets both piles at the next round boundary.
+    if (this.#cutReached) this.#replaceShoe();
+    else this.#discardCount = this.#shoeCapacity - this.#shoe.length;
     this.#roundNumber++;
     this.#phase = "betting";
     this.#wagers.clear();
@@ -473,6 +515,12 @@ export class BlackjackEngine {
       },
       activeTurn: this.#turn ? { ...this.#turn, actions: [...this.#turn.actions] } : null,
       lastDeal: this.#lastDeal ? { ...this.#lastDeal } : null,
+      deckCount: this.#deckCount,
+      equipment: {
+        shoe: (blackjackPileLevel(this.#shoeInitialized ? this.#shoe.length : this.#shoeCapacity, this.#shoeCapacity) || 25),
+        discard: blackjackPileLevel(this.#discardCount, this.#shoeCapacity),
+        cutReached: this.#cutReached,
+      },
       settlement: this.#settlement ? {
         roundId: this.#settlement.roundId,
         entries: this.#settlement.entries.map(entry => ({ ...entry, hands: entry.hands.map(hand => ({ ...hand })) })),

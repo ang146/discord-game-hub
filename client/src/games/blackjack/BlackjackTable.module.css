@@ -893,3 +893,13 @@ button.betRing:enabled:hover {
 @container (max-width:65px) {
   .cardFan:has(> :nth-child(3)) > span:not(:last-child) { --stack-index-display: none; }
 }
+
+.cutNotice {
+  position: absolute; z-index: 1; top: calc(max(42px, 8.5%) + clamp(25px, 8cqh, 62px)); right: 22%;
+  transform: translateX(50%); color: #ffe79a; background: #1d3028;
+  border: 1px solid #b99a45; border-radius: 6px; padding: 2px 5px;
+  font: bold clamp(7px, 1vw, 12px)/1.1 Arial, sans-serif;
+  pointer-events: none; white-space: nowrap;
+}
+@container (max-width:600px) { .cutNotice { font-size: 8px; } }
+@container (max-height:370px) { .cutNotice { top: 57px; font-size: 7px; } }

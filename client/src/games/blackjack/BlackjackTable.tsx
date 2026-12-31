@@ -14,6 +14,7 @@ import {
   type BlackjackGameSnapshot,
   type BlackjackSettlementHand,
   type BlackjackPublicHand,
+  type BlackjackEquipment,
 } from "../../../../shared/games/blackjack/types";
 import { formatAccountScore } from "../../../../shared/platform/scoreUnits";
 import { chipDenomination } from "./chipDenomination";
@@ -198,12 +199,19 @@ function TableSurface() {
 }
 
 
-/** Quiet table props; no count, shoe state or card face is inferred here. */
-function CardEquipment({ discardFull }: { discardFull: boolean }) {
+/** Fixed physical equipment with four coarse pile stages. */
+function CardEquipment({ equipment }: { equipment: BlackjackEquipment }) {
   const id = useId();
+  const { shoe, discard, cutReached } = equipment;
+  const fraction = shoe / 100;
+  const rearRight = [75+(134-75)*fraction,57+(18-57)*fraction];
+  const rearLeft = [20+(79-20)*fraction,40+(2-40)*fraction];
+  const shoeTop = "M20 40 L75 57 L"+rearRight.join(" ")+" L"+rearLeft.join(" ")+" Z";
+  const stackHeight = discard === 0 ? 0 : 3 + discard / 100 * 16;
+  const rackTop = "M20 "+(35-stackHeight)+" L61 "+(58-stackHeight)+" L101 "+(37-stackHeight)+" L61 "+(20-stackHeight)+" Z";
   return (
     <>
-      <svg className={styles.shoe} data-blackjack-shoe viewBox="0 0 154 94" aria-hidden="true">
+      <svg className={styles.shoe} data-blackjack-shoe data-pile-level={shoe} viewBox="0 0 154 94" aria-hidden="true">
         <defs>
           <linearGradient id={id + "-side"} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#b6ccbd" stopOpacity=".8" />
@@ -221,17 +229,21 @@ function CardEquipment({ discardFull }: { discardFull: boolean }) {
         <path d="M5 67 L76 91 L148 41 L148 31 L77 10 L5 58 Z" fill="#041d1a" opacity=".6" />
         <path d="M8 58 L77 82 L147 32 L77 9 L8 48 Z" fill={`url(#${id}-base)`} stroke="#e1c28b" strokeWidth="1.2" />
         <path d="M8 46 L77 70 L147 20 L78 0 L8 36 Z" fill="#18342d" stroke="#d4ded0" strokeOpacity=".65" />
-        <path d="M20 40 L75 57 L134 18 L79 2 Z" fill="#f2e8cd" stroke="#b4ac96" />
-        <path d="M20 40 L75 57 L134 18 L79 2 Z" fill={`url(#${id}-edges)`} />
+        <path d={shoeTop} fill="#f2e8cd" stroke="#b4ac96" />
+        <path d={shoeTop} fill={`url(#${id}-edges)`} />
         <path d="M20 40 L75 57 L75 65 L20 48 Z" fill="#d4cbb0" stroke="#9c967e" strokeWidth=".8" />
         <path d="M8 36 L8 60 L77 84 L77 65 L22 46 L22 39 Z" fill={`url(#${id}-side)`} stroke="#dcf1e6" strokeOpacity=".72" strokeWidth="1.5" />
         <path d="M77 65 L77 84 L147 34 L147 20 L134 18 L75 58 Z" fill={`url(#${id}-side)`} stroke="#dcefe5" strokeOpacity=".7" strokeWidth="1.5" />
         <path d="M18 46 L64 62 L55 74 L28 64 L23 67 L14 63 Z" fill="#332e24" stroke="#d0b487" strokeWidth=".9" />
         <path d="M22 48 L61 61 L52 69 L20 58 Z" fill="#6e1424" stroke="#eee2ce" strokeWidth=".9" />
         <path d="M28 52 L55 61 L50 66 L25 57 Z" fill="none" stroke="#f1e5d1" strokeOpacity=".72" strokeWidth=".7" />
+        {cutReached && <g data-cut-card="">
+          <path d="M20 43 L66 57 L62 67 L16 53 Z" fill="#f6c537" stroke="#fff0a2" strokeWidth="1.4" />
+          <path d="M25 48 L60 59" stroke="#785719" strokeWidth="1.2" />
+        </g>}
         <circle data-shoe-origin cx="32" cy="63" r="1" fill="transparent" />
       </svg>
-      <svg className={styles.discardRack} data-blackjack-discard viewBox="0 0 121 80" aria-hidden="true">
+      <svg className={styles.discardRack} data-blackjack-discard data-pile-level={discard} viewBox="0 0 121 80" aria-hidden="true">
         <defs>
           <linearGradient id={id + "-rack"} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#bdcfc2" stopOpacity=".88" />
@@ -241,11 +253,15 @@ function CardEquipment({ discardFull }: { discardFull: boolean }) {
         <path d="M2 43 L59 78 L119 49 L119 43 L60 10 L2 36 Z" fill="#051e1b" opacity=".5" />
         <path d="M5 34 L60 67 L115 40 L59 7 Z" fill="#9b8b6c" stroke="#d6b77c" strokeWidth="1.2" />
         <path d="M15 35 L61 61 L105 39 L59 14 Z" fill="#193a31" stroke="#b3c4ac" />
-        {discardFull && (
+        {discard > 0 && (
           <g stroke="#cfc4aa" strokeWidth=".8">
-            <path d="M20 30 L61 54 L101 34 L101 40 L61 60 L20 37 Z" fill="#e1dac2" />
-            <path d="M20 30 L61 54 L101 34 L61 10 Z" fill="#691b27" />
-            <path d="M28 30 L61 49 L93 34 L61 15 Z" fill="none" stroke="#f3dfc3" strokeWidth="1.1" />
+            <path d={"M20 "+(35-stackHeight)+" L61 "+(58-stackHeight)+" L101 "+(37-stackHeight)+" L101 37 L61 58 L20 35 Z"} fill="#e1dac2" />
+            {Array.from({length: discard / 25}, (_, i) => {
+              const y = (i+1)*stackHeight/(discard/25+1);
+              return <path key={i} d={"M20 "+(35-y)+" L61 "+(58-y)+" L101 "+(37-y)} fill="none" stroke="#9f9077" strokeWidth=".8" />;
+            })}
+            <path d={rackTop} fill="#691b27" />
+            <path d={"M28 "+(35-stackHeight)+" L61 "+(52-stackHeight)+" L93 "+(37-stackHeight)+" L61 "+(25-stackHeight)+" Z"} fill="none" stroke="#f3dfc3" strokeWidth="1.1" />
           </g>
         )}
         <path d="M5 34 L5 43 L60 76 L60 67 Z M60 67 L60 76 L115 49 L115 40 Z" fill={`url(#${id}-rack)`} stroke="#c9e5d5" strokeOpacity=".8" />
@@ -424,7 +440,7 @@ export function BlackjackTable({
       <div ref={tableRef} className={styles.table} data-phase={phase ?? "waiting"}>
         <TableSurface />
         <FeltRules />
-        <CardEquipment discardFull={!!game && (game.roundNumber > 1 || phase === "collecting")} />
+        <CardEquipment equipment={game?.equipment ?? { shoe: 100, discard: 0, cutReached: false }} />
         <div className={styles.dealer}>
           <div className={styles.dealerName}>{hk ? "莊家" : "DEALER"}</div>
           {game && (
@@ -452,6 +468,7 @@ export function BlackjackTable({
             </span>
           )}
         </div>
+        {game?.equipment?.cutReached && <span className={styles.cutNotice}>{hk ? "到達 Cut Card · 下局洗牌" : "CUT CARD · Shuffle next round"}</span>}
         {(waiting || betting) && status}
         {positions.map(([x, y], index) => {
           const seatNumber = index + 1;

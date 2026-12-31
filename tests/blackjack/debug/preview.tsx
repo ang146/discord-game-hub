@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { BlackjackTable, type BlackjackTableSnapshot } from "../../../client/src/games/blackjack/BlackjackTable";
 import { LocaleContext } from "../../../client/src/shared/i18n/locale";
 import { en, zhHK } from "../../../client/src/shared/i18n/messages";
-import type { BlackjackAction, BlackjackBetAction, BlackjackCard, BlackjackPublicHand, BlackjackSeat } from "../../../shared/games/blackjack/types";
+import { blackjackPileLevel, isBlackjackDeckCount, defaultBlackjackDeckCount, type BlackjackAction, type BlackjackBetAction, type BlackjackCard, type BlackjackPublicHand, type BlackjackSeat, type BlackjackDeckCount } from "../../../shared/games/blackjack/types";
 import { SUITS } from "../../../shared/games/big-two/types";
 import { room, betting, playing } from "../tableFixture";
 
@@ -26,6 +26,14 @@ let initialBet = 0;
 let busy = false;
 let rebet = 0;
 let turnId = 0;
+let decks: BlackjackDeckCount = defaultBlackjackDeckCount;
+let remaining = decks*52;
+let discarded = 0;
+let mockCutReached = false;
+function resetShoe(){
+  remaining=decks*52;discarded=0;mockCutReached=false;
+  (document.getElementById("shoe-stage") as HTMLSelectElement).value="100";
+}
 
 function value(cards: BlackjackCard[]) {
   let total = cards.reduce((sum, c) => sum + (c.rank === "A" ? 1 : ["J","Q","K"].includes(c.rank) ? 10 : Number(c.rank)), 0);
@@ -38,13 +46,14 @@ function hand(cards: BlackjackCard[], amount: number, status: BlackjackPublicHan
 }
 function render() {
   root.render(<LocaleContext.Provider value={{ t: locale, preference: locale === en ? "en" : "zh-HK", change: () => {} }}>
-    <BlackjackTable key={key} room={state ? {...viewRoom, status:"IN_PLAY", hasActiveGame:true, activeGameGameId:"blackjack"} : viewRoom}
+    <BlackjackTable key={key} room={state ? {...viewRoom, preGameConfiguration:{deckCount:decks},status:"IN_PLAY", hasActiveGame:true, activeGameGameId:"blackjack"} : {...viewRoom,preGameConfiguration:{deckCount:decks}}}
       game={state} userId="2" busy={busy} addingChips={false} onTakeSeat={takeSeat} onSpectate={spectate}
       onReady={async () => enterBetting(0)} onBet={bet} onAct={act} />
   </LocaleContext.Provider>);
 }
 function set(next: BlackjackTableSnapshot) {
-  state = {...next,serverTime:Date.now(),mySeat:seat};
+  state = {...next,serverTime:Date.now(),mySeat:seat,deckCount:decks,
+    equipment:{shoe:blackjackPileLevel(remaining,decks*52)||25,discard:blackjackPileLevel(discarded,decks*52),cutReached:mockCutReached}};
   render();
 }
 function withSnapshot(amount = 0): BlackjackTableSnapshot {
@@ -54,6 +63,7 @@ function withSnapshot(amount = 0): BlackjackTableSnapshot {
 }
 function enterBetting(previous: number) {
   ++generation; ++roundNum; busy = false; history = []; initialBet = 0; rebet = previous;
+  if(mockCutReached)resetShoe();else discarded=decks*52-remaining;
   set({...withSnapshot(),lastDeal:null});
 }
 function setSeat(next: BlackjackSeat | null) {
@@ -85,6 +95,8 @@ async function bet(action: BlackjackBetAction) {
 }
 
 function dealEvent(target: BlackjackSeat|null, handIndex: number, cardIndex:number, faceUp:boolean) {
+  remaining=Math.max(0,remaining-1);
+  if(remaining<=Math.floor(decks*52/4))mockCutReached=true;
   return {sequence:++sequence,seat:target,handIndex,cardIndex,faceUp};
 }
 async function deal(natural=false, all=true) {
@@ -244,7 +256,7 @@ function scenario(mode:string){
   if(mode==="locale"){locale=locale===en?zhHK:en;render();return;}
   if(mode==="collect"){void collect();return;}
   ++generation;busy=false;seat=2;viewRoom=room;rebet=600;initialBet=600;history=[];roundNum++;
-  if(mode==="waiting"){state=undefined;render();return;}
+  if(mode==="waiting"){resetShoe();state=undefined;render();return;}
   if(mode==="vacant"){
     viewRoom={...room,members:room.members.filter(m=>m.userId==="2"||m.userId==="0"),seats:room.seats.map(s=>s.userId==="2"||s.userId==="0"?s:{...s,userId:null})};
   }
@@ -282,4 +294,14 @@ document.getElementById("viewport")!.addEventListener("change",event=>{
   f.style.width=v==="auto"?"100%":w+"px";f.style.height=v==="auto"?"":h+"px";f.style.flex=v==="auto"?"1":"0 0 auto";
 });
 
+document.getElementById("deck-count")!.addEventListener("change",event=>{
+  const count=Number((event.target as HTMLSelectElement).value);
+  if(isBlackjackDeckCount(count)){decks=count;scenario("waiting");}
+});
+document.getElementById("shoe-stage")!.addEventListener("change",event=>{
+  const level=(event.target as HTMLSelectElement).value;
+  remaining=level==="near-cut"?Math.floor(decks*52/4)+2:Math.round(decks*52*Number(level)/100);
+  discarded=decks*52-remaining;mockCutReached=false;
+  scenario("betting");
+});
 scenario("betting");

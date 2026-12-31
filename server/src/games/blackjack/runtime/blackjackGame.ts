@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  BLACKJACK_GAME_ID, blackjackSeats, blackjackDealMs, blackjackDealerCheckMs, blackjackDealerStepMs, blackjackSettlementMs, blackjackCollectMs,
+  BLACKJACK_GAME_ID, defaultBlackjackDeckCount, isBlackjackDeckCount, blackjackSeats, blackjackDealMs, blackjackDealerCheckMs, blackjackDealerStepMs, blackjackSettlementMs, blackjackCollectMs,
   type BlackjackSeat, type BlackjackCard, type BlackjackGameSnapshot, type BlackjackPhase,
 } from "../../../../../shared/games/blackjack/types";
 import type { GameRegistration, GameRoom } from "../../../platform/application";
@@ -32,7 +32,9 @@ export const BLACKJACK_GAME_DEFINITION: GameDefinition = Object.freeze({
 export function blackjackRegistration(options: BlackjackRegistrationOptions = {}): GameRegistration<BlackjackGameSnapshot> {
   return {
     definition: BLACKJACK_GAME_DEFINITION,
-    configurationError: configuration => Object.keys(configuration).length ? "Invalid Blackjack settings" : undefined,
+    defaultConfiguration: { deckCount: defaultBlackjackDeckCount },
+    configurationError: configuration => Object.keys(configuration).some(key => key !== "deckCount") ||
+      ("deckCount" in configuration && !isBlackjackDeckCount(configuration.deckCount)) ? "Invalid Blackjack settings" : undefined,
     create: room => new BlackjackGame(room, options),
   };
 }
@@ -54,7 +56,9 @@ export class BlackjackGame implements GameRuntime<BlackjackGameSnapshot> {
   private disposed = false;
 
   constructor(private readonly room: GameRoom, private readonly options: BlackjackRegistrationOptions = {}) {
-    this.engine = new BlackjackEngine({ gameId: this.runtimeId, shoeFactory: options.shoeFactory });
+    const selectedDeckCount = room.preGameConfiguration.deckCount;
+    this.engine = new BlackjackEngine({ gameId: this.runtimeId, shoeFactory: options.shoeFactory,
+      deckCount: isBlackjackDeckCount(selectedDeckCount) ? selectedDeckCount : defaultBlackjackDeckCount });
     for (const [seat, userId] of this.seatRoster()) this.knownSeats.set(seat, userId);
   }
 

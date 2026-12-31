@@ -97,6 +97,26 @@ describe("Blackjack Room/runtime lifecycle", () => {
     } finally { app.dispose(); }
   });
 
+  test("deck count is host-only while waiting and starts the selected shoe",()=>{
+    const {app,get,view,start}=fixture();
+    try {
+      expect(get().preGameConfiguration).toEqual({deckCount:6});
+      app.joinRoom({...viewer,preference:"SPECTATE"});
+      expect(()=>app.updatePreGameConfig({...viewer,configuration:{deckCount:2}})).toThrow();
+      for(const deckCount of [0,1,3,5,7,10,"6",null]) {
+        expect(()=>app.updatePreGameConfig({...host,configuration:{deckCount}})).toThrow("Invalid Blackjack settings");
+      }
+      app.setReady({...host,ready:true});
+      app.updatePreGameConfig({...host,configuration:{deckCount:8}});
+      expect(get().preGameConfiguration).toEqual({deckCount:8});
+      expect(get().readyUserIds).toEqual([]);
+      start();
+      expect(view().deckCount).toBe(8);
+      expect(view().equipment).toEqual({shoe:100,discard:0,cutReached:false});
+      expect(()=>app.updatePreGameConfig({...host,configuration:{deckCount:2}})).toThrow();
+    } finally {app.dispose();}
+  });
+
   test("betting permits named vacant seats, direct seat change, voluntary spectate and AUTO_SEAT joins", () => {
     const { app, start, get, view, bet, scores } = fixture();
     try {

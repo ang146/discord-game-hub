@@ -161,7 +161,21 @@ async function verify() {
   find('[data-category="casino"] button')!.click();
   await reply(events.CHANGE_SELECTED_GAME, waiting, { roomId: "room", gameId: "blackjack" });
   const felt = find("[data-phase]");
-  check(felt && felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "waiting");
+  check(felt && felt.textContent.includes("123456") && document.body.textContent?.includes("Room settings"), "waiting");
+  click("Room settings");
+  const deckOptions=Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]'));
+  check(deckOptions.length===4 && deckOptions[2].checked, "default six decks");
+  flushSync(()=>deckOptions[1].click());
+  click("Save settings");
+  await reply(events.UPDATE_PRE_GAME_CONFIG,{...waiting,preGameConfiguration:{deckCount:4}},{roomId:"room",configuration:{deckCount:4}});
+  click("Room settings");
+  check(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')[1].checked, "selected four decks retained");
+  click("Cancel");
+  push({...waiting,hostUserId:"0"});
+  click("Room settings");
+  check(Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')).every(el=>el.matches(":disabled")), "nonhost read only");
+  click("Cancel");
+  push(waiting);
   click("Blackjack");
   check(find('[data-category="cards"] button'), "host switch");
   click("Close");
@@ -170,7 +184,7 @@ async function verify() {
     members: waiting.members.map(m => ({ ...m, ready: true })) }, { roomId: "room", ready: true });
   check(find('[role="timer"]')?.textContent === "5", "countdown");
   push(live(betting()));
-  check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456"), "start");
+  check(felt === find("[data-phase]") && !find('[role="timer"]') && !felt.textContent.includes("123456") && !document.body.textContent?.includes("Room settings"), "start");
   click("200");
   for (let i = 0; i < 3; i++) { click("Place bet 200"); await tick(); }
   for (const amount of [200,400,600]) {

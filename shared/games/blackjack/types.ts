@@ -8,6 +8,23 @@ export type BlackjackSeat = (typeof blackjackSeats)[number];
 export const blackjackPlayOrder = [5, 3, 1, 0, 2, 4] as const;
 export const betDenominations = [100, 200, 500, 1000, 5000] as const;
 export const maximumBet = 50_000;
+export const blackjackDeckCounts = [2, 4, 6, 8] as const;
+export type BlackjackDeckCount = (typeof blackjackDeckCounts)[number];
+export const defaultBlackjackDeckCount: BlackjackDeckCount = 6;
+export function isBlackjackDeckCount(value: unknown): value is BlackjackDeckCount {
+  return blackjackDeckCounts.some(count => count === value);
+}
+export type BlackjackPileLevel = 0 | 25 | 50 | 75 | 100;
+/** Visual stages only: never expose remaining cards, exact counts or order. */
+export type BlackjackEquipment = {
+  shoe: Exclude<BlackjackPileLevel, 0>;
+  discard: BlackjackPileLevel;
+  cutReached: boolean;
+};
+export function blackjackPileLevel(count: number, capacity: number): BlackjackPileLevel {
+  if (count <= 0 || capacity <= 0) return 0;
+  return Math.max(25, Math.min(100, Math.round(count / capacity * 4) * 25)) as BlackjackPileLevel;
+}
 export const bettingTimeMs = 8_000;
 export const decisionTimeMs = 15_000;
 
@@ -77,6 +94,8 @@ export type BlackjackSnapshot = {
   dealer: { cards: BlackjackCard[]; hiddenCards: number; value: BlackjackHandValue | null };
   activeTurn: BlackjackTurn | null;
   lastDeal?: BlackjackDealEvent | null;
+  deckCount?: BlackjackDeckCount;
+  equipment?: BlackjackEquipment;
   settlement: BlackjackSettlement | null;
 };
 
