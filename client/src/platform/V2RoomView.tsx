@@ -317,7 +317,7 @@ function RoomContent({
           </label>
           <label style={{display:"flex",alignItems:"center",gap:8,margin:"10px 0"}}>
             <input type="checkbox" name="insurance" checked={insurance} onChange={e=>setInsuranceDraft(e.target.checked)} disabled={!isHost||isBusy}/>
-            {hk?"開啟保險 (Insurance / Even Money)":"Enable Insurance / Even Money"}
+            {hk?"開啟保險 / 即時一賠一":"Enable Insurance / Even Money"}
           </label>
           <div className={styles.modalActions}><button type="button" className={styles.secondaryButton} onClick={()=>setDialog(null)}>{hk?"取消":"Cancel"}</button>
             {isHost && <button type="submit" className={styles.primaryButton} disabled={isBusy}>{hk?"儲存設定":"Save settings"}</button>}</div>

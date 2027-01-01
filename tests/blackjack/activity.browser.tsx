@@ -176,6 +176,12 @@ async function verify() {
     await reply(events.SYNC, { games, lobby, room:waiting });
     const verifyPayouts = (localized: boolean) => {
       const modal=find('dialog[open]')!;
+      const insuranceHeading=Array.from(modal.querySelectorAll("h3")).find(h=>h.textContent===(localized?"保險 / 即時一賠一":"Insurance / Even Money"));
+      check(insuranceHeading, "localized insurance rules heading");
+      const insuranceCopy=insuranceHeading!.nextElementSibling!.textContent!;
+      check(insuranceCopy.includes("Blackjack") && (localized
+        ? insuranceCopy.includes("保險") && insuranceCopy.includes("即時一賠一") && !/Insurance|Even Money/.test(insuranceCopy)
+        : insuranceCopy.includes("Insurance") && insuranceCopy.includes("Even Money")), "localized insurance rules copy");
       const tables=Array.from(modal.querySelectorAll<HTMLTableElement>('table'));
       const expected=[['PP','25:1','12:1','6:1'],['21+3','100:1','40:1','30:1','10:1','5:1'],['Buster','250:1','50:1','18:1','4:1','2:1']];
       check(tables.length===3, "three semantic payout tables");
