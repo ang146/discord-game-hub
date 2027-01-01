@@ -189,6 +189,12 @@ async function verify() {
       const {x,y,width,height}=el.getBoundingClientRect();
       return {selector,x,y,width,height};
     });
+    const checkDialogTypography = () => {
+      const select=find('dialog select')!;
+      check(getComputedStyle(select).fontSize==="14px" && getComputedStyle(select.parentElement!).fontSize==="14px", "readable language field in both locales");
+      check(Array.from(document.querySelectorAll<HTMLElement>('dialog button[class*=secondaryButton]')).every(button=>getComputedStyle(button).fontSize==="14px"), "dialog buttons use readable font size");
+    };
+    checkDialogTypography();
     const checkHelpAlignment = () => {
       const buttons = Array.from(document.querySelectorAll<HTMLElement>('[class*=helpTooltipButton]'));
       check(buttons.length===2, "both score help buttons rendered");
@@ -205,6 +211,7 @@ async function verify() {
     flushSync(()=>{select.value="zh-HK";select.dispatchEvent(new Event("change",{bubbles:true}));});
     await tick();
     check(document.documentElement.lang==="zh-HK", "switched language in live settings");
+    checkDialogTypography();
     checkHelpAlignment();
     const chinese=measure();
     for(let i=0;i<english.length;i++){
@@ -221,9 +228,14 @@ async function verify() {
     click("Settings");
     checkSettingsSections(["general","room","links"]);
     click("Close");
+    click("Room settings");
+    const bigTwoActions=Array.from(document.querySelectorAll<HTMLElement>('dialog [class*=modalActions] button'));
+    check(bigTwoActions.length===2 && bigTwoActions.every(button=>getComputedStyle(button).fontSize==="14px"), "Big Two room settings footer text size");
+    click("Cancel");
     push({...bigTwo, selectedGame:games[1]});
     click("Room settings");
     const radios=Array.from(find('dialog[open]')!.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    check(Array.from(document.querySelectorAll<HTMLElement>('dialog [class*=modalActions] button')).every(button=>getComputedStyle(button).fontSize==="14px"), "Mahjong room settings footer text size");
     check(radios.length>10 && radios.every(input=>getComputedStyle(input).opacity==="0" && getComputedStyle(input).position==="absolute"), "radio dots visually hidden across Mahjong groups");
     const circles=radios.filter(input=>input.name==="Circles");
     check(circles[0].checked && circles[0].parentElement?.dataset.selected==="true", "native radio checked with selected label");
