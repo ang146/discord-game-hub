@@ -82,6 +82,19 @@ export function RadioGroup<T extends string | number | boolean>({ title, value, 
     </label>)}</div></fieldset>;
 }
 
+function SideBetPayoutTable({ hk, title, description, rows }: {
+  hk: boolean; title: string; description: string; rows: ReadonlyArray<readonly [string, string, number]>;
+}) {
+  return <section className={styles.sideBetPayout}>
+    <h4>{title}</h4>
+    <p>{description}</p>
+    <table aria-label={title} className={styles.sideBetPayoutTable}>
+      <thead><tr><th scope="col">{hk?"組合":"Combination"}</th><th scope="col">{hk?"賠率":"Payout"}</th></tr></thead>
+      <tbody>{rows.map(([chinese, english, ratio])=><tr key={english}><th scope="row">{hk?chinese:english}</th><td>{ratio}:1</td></tr>)}</tbody>
+    </table>
+  </section>;
+}
+
 export function RulesDialog({ mahjong, blackjack = false, close }: { mahjong:boolean; blackjack?:boolean; close:()=>void }) {
   const t = useMessages(), hk = t === zhHK;
   if (blackjack) return <Modal title={hk?"Blackjack 遊戲規則":"Blackjack rules"} close={close}>
@@ -101,11 +114,25 @@ export function RulesDialog({ mahjong, blackjack = false, close }: { mahjong:boo
     <h3>Insurance / Even Money</h3>
     <p>{hk?"房間設定預設開啟保險；關閉時會跳過 Insurance 同 Even Money，莊家仍然會檢查 Blackjack。開啟時，莊家明牌為 A，每個有主注嘅座位有 8 秒獨立選擇。Insurance 為原主注一半，莊家 Blackjack 賠 2:1，否則輸。自己有 Blackjack 可以揀 Even Money，保證淨贏原主注 1:1。無選擇即拒絕。":"Insurance is enabled by default in room settings. Disabling it skips Insurance and Even Money, but the dealer still checks for Blackjack. When enabled and the dealer shows an Ace, each wagering seat has eight seconds to choose. Insurance costs half the initial main bet and pays 2:1 if the dealer has a natural, otherwise it loses. A player natural may instead choose Even Money for a guaranteed 1:1 net win. No response declines."}</p>
     <h3>{hk?"額外下注":"Side bets"}</h3>
-    <dl className={styles.ruleRows+" "+styles.blackjackRuleRows}>
-      <div><dt>PP</dt><dd>{hk?"玩家首兩張牌成對：同點數同花色 25:1；同點數同色不同花 12:1；同點數不同色 6:1。":"Player's first two cards: identical rank and suit 25:1; same rank and colour, different suits 12:1; same rank, different colours 6:1."}</dd></div>
-      <div><dt>21+3</dt><dd>{hk?"玩家首兩張牌加莊家明牌：同花三條 100:1、同花順 40:1、三條 30:1、順子 10:1、同花 5:1。":"Player's first two cards plus dealer upcard: suited triple 100:1, straight flush 40:1, three of a kind 30:1, straight 10:1, flush 5:1."}</dd></div>
-      <div><dt>Buster</dt><dd>{hk?"莊家爆牌：3–4 張 2:1；5 張 4:1；6 張 18:1；7 張 50:1；8 張或以上 250:1。":"Dealer bust: 3–4 cards 2:1; 5 cards 4:1; 6 cards 18:1; 7 cards 50:1; 8+ cards 250:1."}</dd></div>
-    </dl>
+    <SideBetPayoutTable hk={hk} title="PP" description={hk?"玩家首兩張牌成對":"Player's first two cards form a pair"} rows={[
+      ["同點數同花色", "Same rank and suit", 25],
+      ["同點數同色不同花", "Same rank and colour, different suits", 12],
+      ["同點數不同色", "Same rank, different colours", 6],
+    ]}/>
+    <SideBetPayoutTable hk={hk} title="21+3" description={hk?"玩家首兩張牌加莊家明牌":"Player's first two cards plus dealer upcard"} rows={[
+      ["同花三條", "Suited triple", 100],
+      ["同花順", "Straight flush", 40],
+      ["三條", "Three of a kind", 30],
+      ["順子", "Straight", 10],
+      ["同花", "Flush", 5],
+    ]}/>
+    <SideBetPayoutTable hk={hk} title="Buster" description={hk?"莊家爆牌":"Dealer busts"} rows={[
+      ["8 張或以上", "8 or more cards", 250],
+      ["7 張", "7 cards", 50],
+      ["6 張", "6 cards", 18],
+      ["5 張", "5 cards", 4],
+      ["3–4 張", "3 or 4 cards", 2],
+    ]}/>
   </Modal>;
   const rows = [
     ["1","平糊、門前清、自摸、中發白、門風、圈風、搶槓、槓上自摸、河底撈魚、海底撈月、無花、正花","All chows, concealed hand, self draw, dragon/wind pung or kong, rob kong, kong draw bonus, last tile, no flowers, matching flower"],
