@@ -1403,7 +1403,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   color:#26382b; font:700 12px/1 Arial,sans-serif; padding:0; cursor:help; transform:translateY(-2px); }
 .helpTooltipButton:focus-visible { outline:2px solid #fff0bd; outline-offset:2px; }
 .helpTooltip {
-  position:absolute; top:calc(100% + 5px); left:0; z-index:5; width:max-content; max-width:min(100%, 270px);
+  position:absolute; bottom:calc(100% + 5px); left:0; z-index:5; width:max-content; max-width:min(100%, 270px);
   padding:7px 9px; border:1px solid #809575; border-radius:7px; background:#293d30; color:#f0dfbc;
   box-shadow:0 4px 15px #0008; font-size:12px; line-height:1.45; white-space:normal;
   visibility:hidden; opacity:0; pointer-events:none;
