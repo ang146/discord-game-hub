@@ -12,6 +12,7 @@ import { useMessages } from "../shared/i18n/locale";
 import { createDefaultV2SocketClient } from "./defaultClient";
 import type {
   V2CreateRoomRequest,
+  V2JsonValue,
   V2GameDefinitionSnapshot,
   V2JoinPreference,
   V2LobbySnapshot,
@@ -41,7 +42,7 @@ export type V2PlatformState = Readonly<{
   setBotLevel: (level: BotLevel) => Promise<void>;
   setBlackjackDeckCount: (deckCount: BlackjackDeckCount, sideBets?: boolean, insurance?: boolean) => Promise<void>;
   retry: () => void;
-  createRoom: (request: V2CreateRoomRequest) => Promise<void>;
+  createRoom: (request: V2CreateRoomRequest) => Promise<boolean>;
   joinRoom: (roomId: string, preference: V2JoinPreference) => Promise<void>;
   leaveRoom: () => Promise<void>;
   takeSeat: (seatNumber?: number) => Promise<void>;
@@ -54,7 +55,7 @@ export type V2PlatformState = Readonly<{
   setScoreVisibility: (scorePublic: boolean) => Promise<{scorePublic:boolean}>;
   resetScore: () => Promise<AccountScore>;
   transferHost: (newHostUserId: string) => Promise<void>;
-  changeSelectedGame: (gameId: string) => Promise<void>;
+  changeSelectedGame: (gameId: string, configuration?: Readonly<Record<string,V2JsonValue>>) => Promise<boolean>;
 }>;
 
 export function useV2Platform(
@@ -141,7 +142,9 @@ export function useV2Platform(
 
   const createRoom = useCallback(
     async (request: V2CreateRoomRequest) => {
-      loadRoom(await perform(() => activeClient.createRoom(request)));
+      let accepted = false;
+      loadRoom(await perform(async () => { const result = await activeClient.createRoom(request); accepted = true; return result; }));
+      return accepted;
     },
     [activeClient, perform, loadRoom],
   );
@@ -195,8 +198,11 @@ export function useV2Platform(
     [activeClient, updateRoom],
   );
   const changeSelectedGame = useCallback(
-    (gameId: string) =>
-      updateRoom((roomId) => activeClient.changeSelectedGame(roomId, gameId)),
+    async (gameId: string, configuration?: Readonly<Record<string,V2JsonValue>>) => {
+      let accepted = false;
+      await updateRoom(async roomId => { const result = await activeClient.changeSelectedGame(roomId, gameId, configuration); accepted = true; return result; });
+      return accepted;
+    },
     [activeClient, updateRoom],
   );
 

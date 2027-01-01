@@ -1,5 +1,13 @@
 # Current state
 
+## Unified room setup (2027-01-01 GMT)
+
+The owner approved the interactive room-configuration demo for local dev integration. The lobby now opens a shared fixed-height creation dialog from the room-list heading. In waiting rooms, game selection and game-specific settings are drafts until Save; Cancel discards them. The existing authenticated create/change-game commands accept an optional configuration and validate the target game's rules before creating a room or changing the game, seats and readiness. Only the host can apply changes to an existing waiting room. Registered game defaults are available in the game catalogue.
+
+All three waiting rooms share the same header, Room settings and rules controls. Blackjack retains the original full-screen table, with the 95% / 95% / 25% / 25% waiting gradient anchored to the settings and waiting-status rows. Its opaque full-width bottom action bar never changes height on starting play; the waiting layer disappears in-play. The live room-info panel has equal top/left margins and no unused settings row; right-side navigation retains waiting-room coordinates and panel-matched alpha. Earlier independent local changes translated Insurance / Even Money consistently and randomized the victim's fried-egg impact near the viewport centre.
+
+Verification: 706 repository tests, typecheck, lint, build, 45 muted Activity browser checks, and 70 waiting-room geometry checks passed. Native Discord acceptance of the integrated implementation remains pending; these changes are local only.
+
 ## Latest DEV integration (2027-01-01 HKT)
 
 The signed dual-architecture DEV image for integration commit e399643 passed CI and was deployed to testing-dev. Local and tunnel health checks returned HTTP 200. Production remains v1.0.0. On 2027-01-01 HKT, the owner reported Blackjack gameplay broadly working, native multiplayer working, and Mahjong working including opening dice audio. They requested follow-up UI fixes.

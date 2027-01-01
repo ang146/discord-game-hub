@@ -88,7 +88,7 @@ function checkLayout(felt: Element) {
   const rect = (el: Element) => el.getBoundingClientRect();
   const boxes = Array.from(document.querySelectorAll(
     "header > *, [data-seat] > *, [data-dealer-cards], [data-dealer-cards] + span, [aria-live=polite], [data-table-countdown=true] > [role=timer], [role=progressbar], [data-action], [role=status]",
-  )).filter(el => rect(el).height && rect(el).width);
+  )).filter(el => rect(el).height && rect(el).width && getComputedStyle(el).visibility!=="hidden");
   for (const [i, el] of boxes.entries()) {
     const a = rect(el);
     for (const other of boxes.slice(i + 1)) {
@@ -174,6 +174,52 @@ async function verify() {
   const page = <V2PlatformPage sdk={{ channelId: null } as never} userId="2" displayName="Alex" />;
   flushSync(() => root.render(["#locale-layout", "#side-bet-rules"].includes(location.hash) ? <LanguageProvider>{page}</LanguageProvider> : page));
   const bigTwo = { ...waiting, selectedGame: games[0], seats: room.seats.slice(0,4), members: room.members.slice(0,4) };
+  if (location.hash === "#room-config") {
+    await reply(events.SYNC,{games,lobby,room:null});
+    check(!find('[class*=createCard]')&&find('[data-create-room]'),"create moved into room list heading");
+    click("Create Room");
+    const name=find("#v2-room-name") as HTMLInputElement;
+    check(name&&name.value.length>0,"room name inside create dialog");
+    const bounds=()=>{const d=find('dialog[open]')!.getBoundingClientRect(),f=find('[class*=roomConfigActions]')!.getBoundingClientRect();return [d.x,d.y,d.width,d.height,f.y,f.height];};
+    const initial=bounds();
+    flushSync(()=>find("[data-room-game-picker]")!.click());
+    flushSync(()=>find('button:has([data-game-artwork="mahjong"])')!.click());
+    check(find('[data-draft-game="mahjong"]')&&Number(requests.length)===0&&JSON.stringify(bounds())===JSON.stringify(initial),"create draft switches game without resizing dialog or sending a request");
+    const scroll=find('[class*=roomConfigScroll]')!;scroll.scrollTop=scroll.scrollHeight;
+    check(scroll.scrollTop>0&&JSON.stringify(bounds())===JSON.stringify(initial),"create content scrolls, footer fixed");
+    const choice=Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Circles"]'))[1];
+    flushSync(()=>choice.click());
+    check(choice.checked,"draft Mahjong config selected");
+    flushSync(()=>find('dialog button[type="submit"]')!.click());
+    const request=requests[0];
+    check(request?.event===events.CREATE_ROOM,"single create command");
+    const payload=request.payload as {roomId:string;roomName:string;gameId:string;configuration:{circles:number}};
+    check(payload.gameId==="mahjong"&&payload.roomName===name.value&&payload.configuration.circles===2,"create sends name, game and draft settings together");
+    const created={...bigTwo,roomId:payload.roomId,name:payload.roomName,selectedGame:games[1],preGameConfiguration:payload.configuration};
+    await reply(events.CREATE_ROOM,created);
+    click("Room settings");
+    const roomBounds=bounds();
+    check(Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Circles"]'))[1].checked,"saved Mahjong circle retained");
+    flushSync(()=>find("[data-room-game-picker]")!.click());
+    flushSync(()=>find('button:has([data-game-artwork="blackjack"])')!.click());
+    check(Number(requests.length)===0&&find('[data-draft-game="blackjack"]')&&JSON.stringify(bounds())===JSON.stringify(roomBounds),"room draft switch stays local and same size");
+    click("Cancel");
+    click("Room settings");
+    check(find('[data-draft-game="mahjong"]'),"cancel discards selected game");
+    flushSync(()=>find("[data-room-game-picker]")!.click());
+    flushSync(()=>find('button:has([data-game-artwork="blackjack"])')!.click());
+    flushSync(()=>find('input[name="insurance"]')!.click());
+    click("Save settings");
+    const failed=requests.shift()!;
+    check(failed.event===events.CHANGE_SELECTED_GAME,"one atomic update request");
+    failed.ack({ok:false,error:{code:"INVALID_OPERATION",message:"rejected"}});await tick();
+    check(find('[data-draft-game="blackjack"]')&&find('dialog [role="alert"]'),"rejection leaves editable draft open");
+    click("Save settings");
+    await reply(events.CHANGE_SELECTED_GAME,{...created,selectedGame:games[2],preGameConfiguration:{deckCount:6,sideBets:true,insurance:false}},
+      {roomId:created.roomId,gameId:"blackjack",configuration:{deckCount:6,sideBets:true,insurance:false}});
+    check(!find('dialog[open]')&&find('[data-blackjack-waiting-layer]'),"successful save closes and changes room");
+    document.body.dataset.check="passed"; return;
+  }
   if (location.hash === "#egg-impact") {
     await reply(events.SYNC, { games, lobby, room:waiting });
     check(eggListeners.size===1, "egg event registered");
@@ -239,7 +285,7 @@ async function verify() {
     flushSync(()=>{select.value="zh-HK";select.dispatchEvent(new Event("change",{bubbles:true}));});
     await tick();
     flushSync(()=>find('dialog header button')!.click());
-    flushSync(()=>find('[data-blackjack-room-info="waiting"] [class*=rulesButton]')!.click());
+    flushSync(()=>find('[data-shared-room-mode] [class*=rulesButton]')!.click());
     verifyPayouts(true);
     document.body.dataset.check="passed";
     return;
@@ -250,7 +296,7 @@ async function verify() {
     click("Settings");
     await reply(events.GET_SCORE, accountScore, {});
     const selectors = [
-      '[class*=lobbyIntro]', '[class*=createCard]', '#v2-room-name', '[class*=createCard] > button',
+      '[class*=lobbyIntro]', '[class*=roomListSection]', '[data-create-room]',
       '[class*=lobbyControls] > button', 'dialog[open]', 'dialog[open] > header',
       '[class*=personalSettings] > h3', '[data-settings-section=general] > h4', 'dialog select',
       '[class*=audioControls] input[type="range"]', '[class*=helpTooltipButton]'
@@ -364,7 +410,8 @@ async function verify() {
     return;
   }
   await reply(events.SYNC, { games, lobby, room: bigTwo });
-  click("Big Two");
+  click("Room settings");
+  flushSync(()=>find("[data-room-game-picker]")!.click());
   const art = Array.from(document.querySelectorAll<HTMLImageElement>('[data-game-artwork]'));
   check(art.length===3, "registered artwork only");
   await tick();
@@ -380,8 +427,10 @@ async function verify() {
   editable.remove();
   check(options.filter(b=>b.getAttribute("aria-pressed")==="false").every(b=>getComputedStyle(b).opacity==="0.8"), "unselected alpha");
 
-  find('[data-category="casino"] button')!.click();
-  await reply(events.CHANGE_SELECTED_GAME, waiting, { roomId: "room", gameId: "blackjack" });
+  flushSync(()=>find('[data-category="casino"] button')!.click());
+  check(find('[data-draft-game="blackjack"]') && Number(requests.length)===0, "choosing game does not apply until save");
+  click("Save settings");
+  await reply(events.CHANGE_SELECTED_GAME, waiting, { roomId: "room", gameId: "blackjack",configuration:{deckCount:6,sideBets:true,insurance:true} });
   const felt = find("[data-phase]");
   check(felt && felt.textContent.includes("123456") && document.body.textContent?.includes("Room settings"), "waiting");
   const waitingBanners = Array.from(felt.querySelectorAll<HTMLElement>("[data-waiting-banner]"));
@@ -398,30 +447,31 @@ async function verify() {
     if (score) check(score.textContent === "(123456)" && score.getBoundingClientRect().right <= banner.getBoundingClientRect().right, "compact score inline");
   }
 
-  const infoPanel = find('[data-blackjack-room-info="waiting"]')!;
-  check(infoPanel.firstElementChild?.textContent === waiting.name, "room name first");
-  const waitingPanelSize = infoPanel.getBoundingClientRect();
-  const infoButtons = Array.from(infoPanel.querySelectorAll("button"));
-  const settingsButton = infoButtons.find(b=>b.textContent==="Room settings")!;
-  const ruleButton = infoButtons.find(b=>b.ariaLabel==="Game rules")!;
+  const infoPanel=find('[data-blackjack-waiting-layer]')!;
+  check(find('[data-shared-room-header] h2')?.textContent===waiting.name,"shared room name header");
+  const waitingActionBar=find('[data-blackjack-action-bar]')!.getBoundingClientRect();
+  const rightBounds=()=>Array.from(document.querySelectorAll<HTMLElement>('[data-shared-room-header] button')).map(el=>el.getBoundingClientRect());
+  const waitingRight=rightBounds();
+  const roomMode=find('[data-shared-room-mode]')!;
+  const ruleButton=roomMode.querySelector<HTMLElement>('[aria-label="Game rules"]')!;
+  const settingsButton=roomMode.querySelector<HTMLElement>('[data-room-settings-trigger]')!;
   const assertRuleButtonCentered = (button: HTMLElement) => {
     const circle=button.getBoundingClientRect(), glyph=button.firstElementChild!.getBoundingClientRect();
-    check(Math.abs(circle.left+circle.right-glyph.left-glyph.right)<1 && Math.abs(circle.top+circle.bottom-glyph.top-glyph.bottom)<1, "question mark centered in rules circle");
+    check(Math.abs(circle.width-circle.height)<1 && Math.abs(circle.left+circle.right-glyph.left-glyph.right)<1 && Math.abs(circle.top+circle.bottom-glyph.top-glyph.bottom)<1, "question mark centered in rules circle");
     const row=button.parentElement!.getBoundingClientRect();
     check(Math.abs(row.top+row.bottom-circle.top-circle.bottom)<1, "rules circle centered in game row");
   };
   assertRuleButtonCentered(ruleButton);
-  const nameRect=infoPanel.firstElementChild!.getBoundingClientRect();
-  const settingsRect=settingsButton.getBoundingClientRect();
-  const rulesRect=ruleButton.getBoundingClientRect();
-  check(settingsRect.top-rulesRect.bottom>=1.5 && rulesRect.top-nameRect.bottom>=1.5, "room info rows have breathing room "+JSON.stringify([nameRect,rulesRect,settingsRect]));
-  check(nameRect.left-waitingPanelSize.left>=5 && nameRect.top-waitingPanelSize.top>=2.5 && waitingPanelSize.bottom-settingsRect.bottom>=2.5, "room info panel has inner padding");
+  check(Math.abs(settingsButton.getBoundingClientRect().top+settingsButton.getBoundingClientRect().bottom-ruleButton.getBoundingClientRect().top-ruleButton.getBoundingClientRect().bottom)<1,"settings and rules share a row");
+  const gradient=getComputedStyle(infoPanel,"::before").backgroundImage;
+  check((gradient.match(/0\.95/g)?.length??0)===2 && (gradient.match(/0\.25/g)?.length??0)===2,"waiting gradient stops");
+  check(Math.abs(waitingActionBar.left-felt.getBoundingClientRect().left)<1 && Math.abs(waitingActionBar.width-felt.getBoundingClientRect().width)<1,"waiting action bar spans full table");
   click("Game rules");
   check(find('dialog[open]')?.getAttribute("aria-label")==="Blackjack rules" && find('dialog[open]')?.textContent.includes("Side bets") && find('dialog[open]')?.textContent.includes("Rebet"), "Blackjack rules in waiting room");
   click("Close");
   check(Array.from(infoPanel.querySelectorAll("button")).some(b=>b.textContent==="Room settings"), "room settings in left panel");
   check(!Array.from(document.querySelectorAll("header > div:last-child button")).some(b=>b.textContent==="Room settings"), "room settings removed from right actions");
-  check(infoPanel.getBoundingClientRect().left < width/2 && infoPanel.getBoundingClientRect().right < width/2, "left panel clear of dealer centre");
+  check(roomMode.getBoundingClientRect().right < width/2, "left controls clear of dealer centre");
   check(Array.from(felt.querySelectorAll("button, button span")).every(el=>getComputedStyle(el).userSelect==="none"), "table controls and labels do not select text");
   checkLayout(felt);
   click("Settings");
@@ -444,7 +494,7 @@ async function verify() {
   flushSync(()=>deckOptions[1].click());
   flushSync(()=>insuranceSetting.click());
   click("Save settings");
-  await reply(events.UPDATE_PRE_GAME_CONFIG,{...waiting,preGameConfiguration:{deckCount:4,sideBets:true,insurance:false}},{roomId:"room",configuration:{deckCount:4,sideBets:true,insurance:false}});
+  await reply(events.CHANGE_SELECTED_GAME,{...waiting,preGameConfiguration:{deckCount:4,sideBets:true,insurance:false}},{roomId:"room",gameId:"blackjack",configuration:{deckCount:4,sideBets:true,insurance:false}});
   click("Room settings");
   check(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')[1].checked, "selected four decks retained");
   check(!(find('input[name="insurance"]') as HTMLInputElement).checked,"disabled Insurance retained");
@@ -453,11 +503,13 @@ async function verify() {
   click("Room settings");
   check(Array.from(document.querySelectorAll<HTMLInputElement>('input[name="Number of decks"]')).every(el=>el.matches(":disabled")), "nonhost read only");
   check((find('input[name="insurance"]') as HTMLInputElement).disabled,"nonhost cannot change Insurance");
-  click("Cancel");
+  click("Close");
   push(waiting);
-  click("Blackjack");
+  click("Room settings");
+  flushSync(()=>find("[data-room-game-picker]")!.click());
   check(find('[data-category="cards"] button'), "host switch");
   click("Close");
+  click("Cancel");
   const titleRect = () => find('[data-table-countdown="true"]')!.getBoundingClientRect();
   const assertTimerBelow = (before:DOMRect) => {
     const after=titleRect(), timer=find('[role="timer"]')!.getBoundingClientRect();
@@ -478,7 +530,12 @@ async function verify() {
   const roundText = liveInfo.querySelector<HTMLElement>("[class*=blackjackRound]")!;
   check(roundText.scrollWidth<=roundText.clientWidth+1, "full round label visible even on narrow screen");
   check(liveInfo.firstElementChild?.textContent===waiting.name && liveInfo.textContent.includes("Blackjack") && liveInfo.textContent.includes("Round"), "room name then game and round in play");
-  check(Math.abs(playingPanelSize.width-waitingPanelSize.width)<1 && Math.abs(playingPanelSize.height-waitingPanelSize.height)<1, "same information panel dimensions across phases");
+  check(Math.abs(playingPanelSize.left-playingPanelSize.top)<1, "live left panel matches top and left margin");
+  check(!find('[data-blackjack-waiting-layer]'),"waiting gradient removed");
+  const liveActionBar=find('[data-blackjack-action-bar]')!.getBoundingClientRect();
+  check(["x","y","width","height"].every(k=>Math.abs(waitingActionBar[k as "x"]-liveActionBar[k as "x"])<1),"action bar unchanged across phases");
+  const liveRight=rightBounds();
+  check(waitingRight.every((r,i)=>["x","y","width","height"].every(k=>Math.abs(r[k as "x"]-liveRight[i][k as "x"])<1)),"right buttons remain in the same position");
   click("Game rules");
   check(find('dialog[open]')?.getAttribute("aria-label")==="Blackjack rules", "Blackjack rules during play");
   click("Close");
@@ -652,7 +709,8 @@ async function verify() {
   if (stage === "selector" || stage === "selector-scroll" || stage === "credits") {
     push(waiting);
     if (stage === "selector" || stage === "selector-scroll") {
-      click("Blackjack");
+      click("Room settings");
+      flushSync(()=>find("[data-room-game-picker]")!.click());
       check(find('dialog[open]')?.getAttribute("aria-label")==="Choose game", "selector screenshot");
       if(stage==="selector-scroll"){
         const modal=find('dialog[open]')!,header=modal.querySelector('header')!,inner=modal.querySelector('[class*=gameSelectorScroll]')!;

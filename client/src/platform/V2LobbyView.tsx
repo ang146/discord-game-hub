@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import type { LobbyPerson } from "../../../shared/platform/v2SocketEvents";
 import { V2Avatar } from "./V2Avatar";
 import { AudioControls } from "./audio/AudioControls";
-import { GameSelector, Modal } from "./GameDialogs";
+import { Modal } from "./GameDialogs";
 import { CreditsDialog, CreditsLink } from "./CreditsDialog";
 import { gameName } from "./gameName";
 import { zhHK } from "../shared/i18n/messages";
@@ -16,6 +16,7 @@ import type { OpenExternalLink } from "../shared/policyLinks";
 import styles from "./V2Platform.module.css";
 import { WaitingTotalScore } from "./WaitingTotalScore";
 import { LobbyScoreSettings } from "./LobbyScoreSettings";
+import { RoomSettingsDialog, type RoomConfiguration } from "./RoomSettingsDialog";
 
 type Props = Readonly<{
   games?: readonly V2GameDefinitionSnapshot[];
@@ -27,8 +28,8 @@ type Props = Readonly<{
   hasError: boolean;
   isBusy: boolean;
   roomName: string;
-  onRoomNameChange: (value: string) => void;
-  onCreateRoom: () => void;
+  onRoomNameChange?: (value: string) => void;
+  onCreateRoom: (name:string,gameId:string,configuration:RoomConfiguration) => Promise<boolean|void>|boolean|void;
   onResetSpectatorSharing?: () => Promise<boolean>;
   accountScore?: AccountScore | null;
   getScore?: () => Promise<AccountScore>;
@@ -40,14 +41,13 @@ type Props = Readonly<{
 }>;
 
 export function V2LobbyView({
-  gameId, onGameChange, games,
+  gameId, games,
   people = [],
   lobby,
   connectionState,
   hasError,
   isBusy,
   roomName,
-  onRoomNameChange,
   onCreateRoom,
   onResetSpectatorSharing,
   accountScore,
@@ -59,15 +59,13 @@ export function V2LobbyView({
   onSpectate,
 }: Props) {
   const t = useMessages();
-  const [picking,setPicking] = useState(false);
+  const [creating,setCreating] = useState(false);
   const [settings,setSettings] = useState(false);
   const [credits,setCredits] = useState(false);
   const [sharingReset,setSharingReset] = useState(false);
-  const selected = games?.find(game=>game.gameId===gameId);
-  function submitCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    onCreateRoom();
-  }
+  const selected = games?.find(game=>game.gameId===gameId) ?? games?.[0] ??
+    {gameId:"big-two",displayName:"Big Two",minHumanPlayers:1,maxPlayers:4};
+
 
   return (
     <section className={styles.lobbyLayout} aria-label={t.lobby}>
@@ -122,47 +120,16 @@ export function V2LobbyView({
           ))}
         </div>
       )}
-      <form className={styles.createCard} onSubmit={submitCreate}>
-        <div>
-          <p className={styles.eyebrow}>{t.newTable}</p>
-          <h3>{t.createHeading}</h3>
-        </div>
-        <label className={styles.fieldLabel} htmlFor="v2-room-name">
-          {t.roomName}
-          <input
-            id="v2-room-name"
-            value={roomName}
-            onChange={(event) => onRoomNameChange(event.target.value)}
-            maxLength={48}
-            placeholder={t.placeholder}
-            required
-          />
-        </label>
-        {onGameChange && games?.length ? <div className={styles.fieldLabel}>
-          {t===zhHK?"遊戲模式":"Game Mode"}<button className={styles.secondaryButton} type="button" onClick={()=>setPicking(true)}>
-            {selected?gameName(selected,t):t.game}</button>
-        </div> : <div className={styles.gameChoice}>
-          <span className={styles.gameIcon} aria-hidden="true">?</span>
-          <span><strong>{t.game}</strong><small>{t.capacity}</small></span>
-          <span className={styles.selectedTag}>{t.selected}</span>
-        </div>}
-        <button
-          className={styles.primaryButton}
-          type="submit"
-          disabled={!isCreateRoomEnabled(connectionState, isBusy, roomName)}
-        >
-          {t.create}
-        </button>
-      </form>
-
-      {picking && games && onGameChange && <GameSelector games={games} selected={gameId} choose={onGameChange} close={()=>setPicking(false)}/>}
+      {creating && <RoomSettingsDialog games={games?.length?games:[selected]} initialGame={selected} initialName={roomName}
+        busy={isBusy||connectionState!=="READY"} save={(id,configuration,name)=>onCreateRoom(name,id,configuration)} close={()=>setCreating(false)}/>}
       <div className={styles.roomListSection}>
         <div className={styles.sectionHeading}>
           <div>
             <p className={styles.eyebrow}>{t.openTables}</p>
-            <h3>{t.rooms}</h3>
+            <div className={styles.roomListHeading}><h3>{t.rooms}</h3>{lobby && <span className={styles.countPill}>{lobby.rooms.length}</span>}</div>
           </div>
-          {lobby && <span className={styles.countPill}>{lobby.rooms.length}</span>}
+          <button className={styles.primaryButton} type="button" data-create-room
+            disabled={!isCreateRoomEnabled(connectionState,isBusy,roomName)} onClick={()=>setCreating(true)}>{t.create}</button>
         </div>
 
         {lobby === null && hasError ? (

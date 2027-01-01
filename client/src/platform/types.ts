@@ -6,6 +6,7 @@ export type V2GameDefinitionSnapshot = Readonly<{
   displayName: string;
   minHumanPlayers: number;
   maxPlayers: number;
+  defaultConfiguration?: Readonly<Record<string, V2JsonValue>>;
 }>;
 
 export type V2RoomMemberSnapshot = Readonly<{
@@ -96,6 +97,7 @@ export type V2CreateRoomRequest = Readonly<{
   roomId: string;
   roomName: string;
   gameId?: string;
+  configuration?: Readonly<Record<string, V2JsonValue>>;
 }>;
 
 export type V2JoinPreference = "AUTO_SEAT" | "SPECTATE";

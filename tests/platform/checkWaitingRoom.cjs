@@ -10,11 +10,16 @@ async function until(fn,label,timeout=15000) {
   do {try{const v=await fn(); if(v)return v;}catch{} await wait(80);} while(Date.now()<end);
   throw Error("Timed out: "+label);
 }
-let server, browser, socket;
+let browser, socket;
 (async()=>{
-  const {createServer}=await import("vite");
-  server=await createServer({root:process.cwd(),configFile:false,esbuild:{jsx:"automatic"},server:{host:"127.0.0.1",port:5175,strictPort:true},logLevel:"error"});
-  await server.listen();
+  // The fixture is entirely local. Bundle it like the Blackjack Activity checks
+  // rather than waiting for Vite dependency pre-bundling or external fonts.
+  require("esbuild").buildSync({entryPoints:["tests/platform/waiting-room.browser.tsx"],bundle:true,
+    jsx:"automatic",loader:{".png":"dataurl",".jpg":"dataurl"},outfile:path.join(dir,"fixture.js"),
+    define:{"process.env.NODE_ENV":'"production"'}});
+  const cssPath=path.join(dir,"fixture.css");
+  fs.writeFileSync(cssPath,fs.readFileSync(cssPath,"utf8").replace(/^@import[^\r\n]*$/gm,""));
+  fs.writeFileSync(path.join(dir,"fixture.html"),'<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="fixture.css"><div id="root"></div><script src="fixture.js"></script>');
   browser=spawn(process.env.CHROME_BIN||"C:/Program Files/Google/Chrome/Application/chrome.exe",[
     "--headless=new","--mute-audio","--disable-background-networking","--disable-sync","--disable-extensions",
     "--no-first-run","--no-default-browser-check","--remote-debugging-port=0",
@@ -31,7 +36,7 @@ let server, browser, socket;
   await call("Page.enable");
   await call("Runtime.enable");
   await call("Log.enable");
-  await call("Page.navigate",{url:"http://127.0.0.1:5175/tests/platform/waiting-room.html"});
+  await call("Page.navigate",{url:require("node:url").pathToFileURL(path.join(dir,"fixture.html")).href});
   await until(()=>evaluate('document.querySelector("[data-waiting-table]")!==null'),"room").catch(async e=>{console.error(await evaluate("document.body.innerText")); throw e;});
   const scenario=async options=>{await evaluate("window.dispatchEvent(new CustomEvent('waiting-fixture',{detail:"+JSON.stringify(options)+"}));");await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");};
   const rects=()=>evaluate(`(()=>{
@@ -72,4 +77,4 @@ let server, browser, socket;
     }
   }
   console.log(count+" waiting-room geometry checks passed; screenshots: "+dir);
-})().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{socket?.close();browser?.kill();await server?.close();});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{socket?.close();browser?.kill();});

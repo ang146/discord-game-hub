@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Card } from "../../shared/components/Card";
 import { useMessages } from "../../shared/i18n/locale";
 import { zhHK } from "../../shared/i18n/messages";
@@ -34,6 +34,7 @@ type Props = {
   userId: string;
   busy: boolean;
   addingChips?: boolean;
+  waitingOverlay?: ReactNode;
   onTakeSeat: (seat: number) => Promise<void>;
   onLeaveSeat: (seat: number) => Promise<void>;
   onSpectate: () => Promise<void>;
@@ -409,6 +410,7 @@ export function BlackjackTable({
   userId,
   busy,
   addingChips = false,
+  waitingOverlay,
   onTakeSeat,
   onLeaveSeat,
   onSpectate,
@@ -767,7 +769,8 @@ export function BlackjackTable({
         })}
         <div ref={layerRef} className={styles.flightLayer} aria-hidden="true" />
       </div>
-      <div className={styles.controls}>
+      {waiting && waitingOverlay && <div className={styles.waitingOverlay}>{waitingOverlay}</div>}
+      <div data-blackjack-action-bar className={styles.controls}>
         {!waiting && !betting && !insuring && !personal?.length && status}
         {!!personal?.length && returned != null && personalNet != null && (
           <div className={styles.banner} data-win={personalNet > 0n} role="status">

@@ -1,3 +1,5 @@
+import { bigTwoRegistration } from "../../server/src/games/big-two/runtime/bigTwoGame";
+import type { V2GameView } from "../../shared/platform/v2GameView";
 import { blackjackRegistration } from "../../server/src/games/blackjack/runtime/blackjackGame";
 import { PlatformApplication } from "../../server/src/platform/application";
 import { ScoreService } from "../../server/src/platform/application/scoreService";
@@ -625,4 +627,20 @@ describe("Blackjack individual seat socket commands", () => {
     expect(released.seats[0].userId).toBe(HOST_CONTEXT.userId);
     expect(released.seats[1].userId).toBe("guest");
   });
+});
+
+test("create and switch commands accept draft configuration atomically and reject malformed JSON",()=>{
+  const app=new PlatformApplication<V2GameView>([bigTwoRegistration,blackjackRegistration()]);
+  try {
+    const {socket}=registerSocket(app);
+    expectFailure(socket.request(V2_SOCKET_EVENTS.CREATE_ROOM,{roomId:"draft",roomName:"Draft",gameId:"blackjack",configuration:[]}),"INVALID_REQUEST");
+    expectFailure(socket.request(V2_SOCKET_EVENTS.CREATE_ROOM,{roomId:"draft",roomName:"Draft",gameId:"blackjack",configuration:{deckCount:3}}),"INVALID_OPERATION");
+    const room=requireSuccess(socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.CREATE_ROOM,{roomId:"draft",roomName:"Draft",gameId:"blackjack",configuration:{deckCount:4,insurance:false,sideBets:true}}));
+    expect(room.preGameConfiguration).toEqual({deckCount:4,insurance:false,sideBets:true});
+    expectFailure(socket.request(V2_SOCKET_EVENTS.CHANGE_SELECTED_GAME,{roomId:"draft",gameId:"big-two",configuration:{botLevel:"invalid"}}),"INVALID_OPERATION");
+    expect(requireSuccess(socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.GET_ROOM,{roomId:"draft"})).selectedGame.gameId).toBe("blackjack");
+    const updated=requireSuccess(socket.request<RoomSnapshot>(V2_SOCKET_EVENTS.CHANGE_SELECTED_GAME,{roomId:"draft",gameId:"big-two",configuration:{botLevel:"easy"}}));
+    expect(updated.selectedGame.gameId).toBe("big-two");
+    expect(updated.preGameConfiguration).toEqual({botLevel:"easy"});
+  } finally {app.dispose();}
 });
