@@ -668,6 +668,11 @@ async function verify() {
   // Fresh snapshot for the existing normal-action fixture.
   push(live(playing()));
   check(find('[aria-label="Hole card"]')?.textContent === "" && find('[role="timer"]')?.textContent === "15", "offer");
+  const activeHand = find('[data-seat="3"] [data-active="true"][data-status]')!;
+  const activeCards = Array.from(activeHand.querySelectorAll('[data-card-target] > div'));
+  const total = activeHand.querySelector('[data-bust]')!;
+  check(activeCards.length === 2 && [total, ...activeCards].every(el => getComputedStyle(el).animationDuration === "0.85s" && getComputedStyle(el).animationIterationCount === "infinite"), "own active total and each card breathe together");
+  check(Array.from(felt.querySelectorAll('[data-seat]:not([data-self="true"]) [data-card-target] > div')).every(el => getComputedStyle(el).animationName === "none"), "opponent cards do not pulse");
   checkLayout(felt);
   click("Split");
   await reply(BLACKJACK_ACTION, live(split), { ...target, kind: "act", seat: 2, turnId: 7, action: "split" });
