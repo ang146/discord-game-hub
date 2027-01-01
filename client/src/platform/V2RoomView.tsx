@@ -201,7 +201,7 @@ function RoomContent({
                   disabled={isBusy || !isHost || !onChangeGame || room.status !== "WAITING"}
                   aria-label={title} onClick={() => setDialog("game")}>{title} ▾</button>}
               <button type="button" className={styles.secondaryButton + " " + styles.rulesButton}
-                aria-label={hk?"遊戲規則":"Game rules"} onClick={()=>setDialog("rules")}>?</button>
+                aria-label={hk?"遊戲規則":"Game rules"} onClick={()=>setDialog("rules")}><span aria-hidden="true">?</span></button>
             </div>
             {!room.game && room.status === "WAITING" && <button type="button" className={styles.secondaryButton}
               onClick={()=>{setDeckCountDraft(isBlackjackDeckCount(room.preGameConfiguration.deckCount)?room.preGameConfiguration.deckCount:defaultBlackjackDeckCount);setSideBetsDraft(room.preGameConfiguration.sideBets!==false);setInsuranceDraft(room.preGameConfiguration.insurance!==false);setDialog("settings");}}>

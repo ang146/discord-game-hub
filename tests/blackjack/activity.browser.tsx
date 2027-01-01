@@ -318,7 +318,18 @@ async function verify() {
   const infoButtons = Array.from(infoPanel.querySelectorAll("button"));
   const settingsButton = infoButtons.find(b=>b.textContent==="Room settings")!;
   const ruleButton = infoButtons.find(b=>b.ariaLabel==="Game rules")!;
-  check(ruleButton && settingsButton.getBoundingClientRect().top >= ruleButton.getBoundingClientRect().bottom, "settings on separate row below game and rules");
+  const assertRuleButtonCentered = (button: HTMLElement) => {
+    const circle=button.getBoundingClientRect(), glyph=button.firstElementChild!.getBoundingClientRect();
+    check(Math.abs(circle.left+circle.right-glyph.left-glyph.right)<1 && Math.abs(circle.top+circle.bottom-glyph.top-glyph.bottom)<1, "question mark centered in rules circle");
+    const row=button.parentElement!.getBoundingClientRect();
+    check(Math.abs(row.top+row.bottom-circle.top-circle.bottom)<1, "rules circle centered in game row");
+  };
+  assertRuleButtonCentered(ruleButton);
+  const nameRect=infoPanel.firstElementChild!.getBoundingClientRect();
+  const settingsRect=settingsButton.getBoundingClientRect();
+  const rulesRect=ruleButton.getBoundingClientRect();
+  check(settingsRect.top-rulesRect.bottom>=1.5 && rulesRect.top-nameRect.bottom>=1.5, "room info rows have breathing room "+JSON.stringify([nameRect,rulesRect,settingsRect]));
+  check(nameRect.left-waitingPanelSize.left>=5 && nameRect.top-waitingPanelSize.top>=2.5 && waitingPanelSize.bottom-settingsRect.bottom>=2.5, "room info panel has inner padding");
   click("Game rules");
   check(find('dialog[open]')?.getAttribute("aria-label")==="Blackjack rules" && find('dialog[open]')?.textContent.includes("Side bets") && find('dialog[open]')?.textContent.includes("Rebet"), "Blackjack rules in waiting room");
   click("Close");
@@ -377,6 +388,7 @@ async function verify() {
   push(live(betting()));
   const liveInfo = find('[data-blackjack-room-info="playing"]')!;
   const playingPanelSize = liveInfo.getBoundingClientRect();
+  assertRuleButtonCentered(liveInfo.querySelector<HTMLElement>('[aria-label="Game rules"]')!);
   const roundText = liveInfo.querySelector<HTMLElement>("[class*=blackjackRound]")!;
   check(roundText.scrollWidth<=roundText.clientWidth+1, "full round label visible even on narrow screen");
   check(liveInfo.firstElementChild?.textContent===waiting.name && liveInfo.textContent.includes("Blackjack") && liveInfo.textContent.includes("Round"), "room name then game and round in play");
