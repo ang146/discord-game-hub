@@ -594,6 +594,7 @@ button.avatar { cursor: pointer; }
   text-overflow: ellipsis;
 }
 .scoreHeader span { color: #aad6cc; }
+.scoreHeader [data-settlement-method] { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .scoreHeader b { font-size: 1.35em; color: #ffda86; }
 .winningHand, .tileGroup {
   display: flex;
