@@ -712,7 +712,8 @@ describe("atomic draft room configuration", () => {
       const before=app.getRoom(target), changed=vi.fn();app.subscribe(changed);
       expectApplicationError(()=>app.changeSelectedGame({...target,userId:"guest",gameId:"big-two",configuration:{botLevel:"easy"}}),"NOT_HOST");
       expectApplicationError(()=>app.changeSelectedGame({...target,gameId:"big-two",configuration:{botLevel:"invalid"}}),"INVALID_OPERATION");
-      expect(app.getRoom(target)).toEqual(before);
+      // Snapshot timestamps advance independently of room state.
+      expect(app.getRoom(target)).toEqual({...before, serverTime: expect.any(Number)});
       expect(changed).not.toHaveBeenCalled();
       const switched=app.changeSelectedGame({...target,gameId:"big-two",configuration:{botLevel:"easy"}});
       expect(switched.selectedGame.gameId).toBe("big-two");
