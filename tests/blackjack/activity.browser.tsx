@@ -170,8 +170,38 @@ async function verify() {
   Object.assign(container.style, { width: width + "px", height: height + "px", transform: "translateZ(0)" });
   const root = createRoot(container);
   const page = <V2PlatformPage sdk={{ channelId: null } as never} userId="2" displayName="Alex" />;
-  flushSync(() => root.render(location.hash === "#locale-layout" ? <LanguageProvider>{page}</LanguageProvider> : page));
+  flushSync(() => root.render(["#locale-layout", "#side-bet-rules"].includes(location.hash) ? <LanguageProvider>{page}</LanguageProvider> : page));
   const bigTwo = { ...waiting, selectedGame: games[0], seats: room.seats.slice(0,4), members: room.members.slice(0,4) };
+  if (location.hash === "#side-bet-rules") {
+    await reply(events.SYNC, { games, lobby, room:waiting });
+    const verifyPayouts = (localized: boolean) => {
+      const modal=find('dialog[open]')!;
+      const tables=Array.from(modal.querySelectorAll<HTMLTableElement>('table'));
+      const expected=[['PP','25:1','12:1','6:1'],['21+3','100:1','40:1','30:1','10:1','5:1'],['Buster','250:1','50:1','18:1','4:1','2:1']];
+      check(tables.length===3, "three semantic payout tables");
+      for (const [index,table] of tables.entries()) {
+        const [label,...ratios]=expected[index];
+        check(table.getAttribute("aria-label")===label && table.tHead?.rows[0].cells[1].textContent===(localized?"賠率":"Payout"), "localized payout table headings");
+        check(JSON.stringify(Array.from(table.querySelectorAll('tbody td')).map(cell=>cell.textContent))===JSON.stringify(ratios), "existing payout ratios preserved");
+        check(Array.from(table.querySelectorAll('tbody td')).every(cell=>getComputedStyle(cell).textAlign==="right" && getComputedStyle(cell).whiteSpace==="nowrap"), "right aligned stable payout column");
+        check(table.getBoundingClientRect().right<=modal.getBoundingClientRect().right, "side bet table fits dialog");
+      }
+      modal.scrollTop=modal.scrollHeight;
+      check(tables[2].getBoundingClientRect().bottom<=modal.getBoundingClientRect().bottom, "last payout visible at scroll end");
+    };
+    click("Game rules");
+    verifyPayouts(false);
+    click("Close");
+    click("Settings");
+    const select=find('dialog select') as HTMLSelectElement;
+    flushSync(()=>{select.value="zh-HK";select.dispatchEvent(new Event("change",{bubbles:true}));});
+    await tick();
+    flushSync(()=>find('dialog header button')!.click());
+    flushSync(()=>find('[data-blackjack-room-info="waiting"] [class*=rulesButton]')!.click());
+    verifyPayouts(true);
+    document.body.dataset.check="passed";
+    return;
+  }
   if (location.hash === "#locale-layout") {
     const accountScore = {score:"150",canReset:true,scorePublic:true};
     await reply(events.SYNC, { games, lobby, room:null, accountScore });

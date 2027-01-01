@@ -1335,6 +1335,16 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .ruleRows dt {font-weight:600}
 .blackjackRuleRows > div {grid-template-columns:minmax(76px, 27%) 1fr;}
 .blackjackRuleRows dd {line-height:1.4;}
+.sideBetPayout { margin:12px 0; padding:12px; border:1px solid #85946f44; border-radius:8px; background:#202c21; }
+.sideBetPayout h4 { font-size:16px; line-height:1.25; }
+.sideBetPayout p { font-size:14px; margin:6px 0 10px; }
+.sideBetPayoutTable { width:100%; border-collapse:collapse; font-size:14px; line-height:1.4; }
+.sideBetPayoutTable :is(th,td) { text-align:left; padding:8px 6px; }
+.sideBetPayoutTable thead th { background:#17261b; color:#86e6bd; font-weight:600; }
+.sideBetPayoutTable tbody th { font-weight:400; }
+.sideBetPayoutTable tbody tr + tr { border-top:1px solid #85946f44; }
+.sideBetPayoutTable :is(th,td):last-child { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+
 .morePanel h3,.morePanel h4 {margin:10px 0;font-size:14px}
 @media (orientation:landscape) and (max-height:580px) {.roomMode{gap:5px;padding:4px}.roomMode button{min-height:25px;padding:0 6px}.modal{padding:10px}}
 
