@@ -210,6 +210,19 @@ button.betRing:enabled:hover {
 .hand[data-active="true"] .handValue {
   box-shadow: 0 0 0 1px #f3d176, 0 0 7px #e3b75c99;
 }
+/* Only the viewer's currently offered hand pulses; other seats retain a static indicator. */
+.seat[data-self="true"] .hand[data-active="true"] :is(.handValue, .cardFan > span > div) {
+  box-shadow: 0 0 0 2px #ffdf82, 0 0 9px 2px #ffcf6caa;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seat[data-self="true"] .hand[data-active="true"] :is(.handValue, .cardFan > span > div) {
+    animation: activeHandPulse .85s ease-in-out infinite;
+  }
+}
+@keyframes activeHandPulse {
+  0%, 100% { box-shadow: 0 0 0 1px #d3a951, 0 0 3px #e3b75c66; }
+  50% { box-shadow: 0 0 0 3px #fff1b2, 0 0 12px 3px #ffcf6cdd; }
+}
 .cardFan {
   /* The hand supplies cqw and the table supplies cqh. Budget horizontal
      travel across the entire stack, including the second split hand. */
