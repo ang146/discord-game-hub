@@ -1313,7 +1313,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .gameOptionArtwork img[data-game-artwork="mahjong"] { object-position:65% 70%; }
 .gameOptionArtwork img[data-game-artwork="blackjack"] { object-position:63% 65%; transform:scale(1.18); transform-origin:65% 74%; }
 .gameOptionLabel { flex:1; display:grid; place-items:center; font-weight:600; font-size:14px; text-align:center; line-height:1.2; background:linear-gradient(180deg,#273d2f,#203429); }
-.gameOption[aria-pressed=false] { opacity:.8; }
+.gameOption[aria-pressed=false] { opacity:.7; }
 .gameOption[aria-pressed=true] { border-color:#d6bc79; box-shadow:0 0 0 1px #d6bc79; }
 .gameOption[aria-pressed=true] .gameOptionLabel { color:#ffe3ab; background:#354b36; }
 .gameOption:is(:hover,:focus-visible) { opacity:1; z-index:1; transform:scale(1.06); border-color:#d6bc79; box-shadow:0 4px 12px #0008,0 0 0 1px #d6bc79; outline:none; }

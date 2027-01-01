@@ -425,7 +425,7 @@ async function verify() {
   document.body.append(editable);
   check(getComputedStyle(editable).userSelect==="text", "text field selection remains enabled");
   editable.remove();
-  check(options.filter(b=>b.getAttribute("aria-pressed")==="false").every(b=>getComputedStyle(b).opacity==="0.8"), "unselected alpha");
+  check(options.filter(b=>b.getAttribute("aria-pressed")==="false").every(b=>getComputedStyle(b).opacity==="0.7"), "unselected alpha");
 
   flushSync(()=>find('[data-category="casino"] button')!.click());
   check(find('[data-draft-game="blackjack"]') && Number(requests.length)===0, "choosing game does not apply until save");
