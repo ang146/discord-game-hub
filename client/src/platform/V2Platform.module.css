@@ -1281,6 +1281,12 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .modal h2 {font-size:20px;line-height:1.3}
 .modal h3 {font-size:16px; margin:12px 0;}
 .modal p {line-height:1.5;margin:10px 0}
+/* Dialog controls have their own readable scale, independent of page/viewport typography. */
+.modal .fieldLabel { font-size:14px; letter-spacing:normal; }
+.modal .fieldLabel :is(input, select),
+.modal :is(.primaryButton, .secondaryButton, .dangerButton, .dismissButton) { font-size:14px; line-height:1.4; }
+.modal > header .secondaryButton { width:36px; height:36px; padding:0; display:grid; place-items:center; flex:none; }
+
 /* The dialog is the one native scroll container. A sticky header keeps the
    title and close button visible without forwarding wheel events in JS. */
 .modal.gameSelectorModal { box-sizing:border-box; width:min(560px,94vw); max-height:86vh; padding:0; overflow:auto; overscroll-behavior:contain; }
