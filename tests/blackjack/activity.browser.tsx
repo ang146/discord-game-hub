@@ -189,11 +189,23 @@ async function verify() {
       const {x,y,width,height}=el.getBoundingClientRect();
       return {selector,x,y,width,height};
     });
+    const checkHelpAlignment = () => {
+      const buttons = Array.from(document.querySelectorAll<HTMLElement>('[class*=helpTooltipButton]'));
+      check(buttons.length===2, "both score help buttons rendered");
+      for (const button of buttons) {
+        const row=button.closest('[class*=helpRow]')!.getBoundingClientRect();
+        const icon=button.getBoundingClientRect();
+        check(Math.abs((row.top+row.bottom)/2-(icon.top+icon.bottom)/2-2)<.5, "score help icon optically aligned with label");
+        check(getComputedStyle(button).display==="grid" && getComputedStyle(button).alignItems==="center", "help glyph centered in circle");
+      }
+    };
+    checkHelpAlignment();
     const english=measure();
     const select=find('dialog select') as HTMLSelectElement;
     flushSync(()=>{select.value="zh-HK";select.dispatchEvent(new Event("change",{bubbles:true}));});
     await tick();
     check(document.documentElement.lang==="zh-HK", "switched language in live settings");
+    checkHelpAlignment();
     const chinese=measure();
     for(let i=0;i<english.length;i++){
       const a=english[i],b=chinese[i];

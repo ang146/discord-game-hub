@@ -1386,8 +1386,9 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .helpRow { position: relative; display:flex; align-items:center; gap:6px; min-width:0; }
 .helpRow .sharing { padding:0; }
 .helpTooltipAnchor { display:inline-flex; flex:none; }
-.helpTooltipButton { width:18px; height:18px; border:0; border-radius:50%; background:#d6bc79;
-  color:#26382b; font:700 12px/18px Arial,sans-serif; padding:0; cursor:help; }
+/* Compensate for the label font's visually higher glyphs without changing row height. */
+.helpTooltipButton { display:grid; place-items:center; width:18px; height:18px; border:0; border-radius:50%; background:#d6bc79;
+  color:#26382b; font:700 12px/1 Arial,sans-serif; padding:0; cursor:help; transform:translateY(-2px); }
 .helpTooltipButton:focus-visible { outline:2px solid #fff0bd; outline-offset:2px; }
 .helpTooltip {
   position:absolute; top:calc(100% + 5px); left:0; z-index:5; width:max-content; max-width:min(100%, 270px);
