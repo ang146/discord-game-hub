@@ -272,7 +272,7 @@ test("winner card uses the public tiles, individual awards and exact delta witho
   const english = card(table);
   expect(english).toContain('src="/suki.png"');
   expect(english).not.toMatch(/data-avatar|data-speaking|<button/);
-  expect(english.replace(/<[^>]+>/g,"")).toContain("SukiWin by discard+96 pts");
+  expect(english.replace(/<[^>]+>/g,"")).toContain("SukiWin by discard (Angus discarded)+96 pts");
   expect(english.replace(/<[^>]+>/g,"")).toContain("Red dragon1 fanGreen dragon1 fanAll pungs3 fanTotal 5 fan");
   expect([...english.matchAll(/role="img" aria-label="([^"]+)"/g)].map(m=>m[1])).toEqual([
     "8 Characters","8 Characters","8 Characters","3 Dots","3 Dots",
@@ -283,6 +283,7 @@ test("winner card uses the public tiles, individual awards and exact delta witho
   expect(english).toMatch(/data-winning-tile="true"><span[^>]*aria-label="3 Dots"/);
   expect([...english.matchAll(/data-meld="(\w+)"/g)].map(m=>m[1])).toEqual(["pung","pung","kong"]);
   const hk = card(<LocaleContext.Provider value={{t:zhHK,preference:"zh-HK",change:()=>{}}}>{table}</LocaleContext.Provider>);
+  expect(hk).toContain("食糊（Angus 出銃）");
   expect(hk.replace(/<[^>]+>/g,"")).toContain("中1 番發1 番對對糊3 番合計 5 番");
 });
 
@@ -294,7 +295,7 @@ test("winner card distinguishes capped, zero, flower and robbed kong outcomes fr
   };
   const render = () => renderToStaticMarkup(<MahjongTable room={room} userId="0"/>);
   const text = () => render().split('data-winner="0"')[1].split("</article>")[0].replace(/<[^>]+>/g,"");
-  expect(text()).toContain("Robbing a kong+384 pts");
+  expect(text()).toContain("Robbing a kong (Marcus)+384 pts");
   expect(text()).toContain("Thirteen orphans13 fanTotal 13 fanCapped at 8 fan");
   room.game.result = {...result,kind:"discard",fan:0,intrinsic:0,awards:[],deltas:["4","-1","-2","-1"]};
   expect(text()).toContain("Chicken handTotal 0 fan");
@@ -302,6 +303,7 @@ test("winner card distinguishes capped, zero, flower and robbed kong outcomes fr
   room.game.result = {...result,kind:"selfDraw",from:null,intrinsic:8,awards:[{name:"八大花糊",fan:8}],
     revealedHands:[{seat:0,tiles:[0],winningTileIndex:null,flowers:[34,35,36,37,38,39,40,41],melds:[]}]};
   expect(text()).toContain("Flower win");
+  expect(render()).not.toContain("Flower win (Marcus");
   expect(text()).toContain("Eight flowers8 fan");
   expect(render()).not.toContain("data-winning-tile=");
   room.game.result = {kind:"exhausted",winner:null,from:null,fan:null,intrinsic:null,awards:[],deltas:[],revealedHands:[]};

@@ -77,26 +77,27 @@ const englishAwards: Record<string, string> = {
   門風: "Seat wind", 圈風: "Round wind",
 };
 
-function SettlementCard({ result, winner, name, avatar, flowers }: {
+function SettlementCard({ result, winner, name, avatar, flowers, sourceName }: {
   result: NonNullable<MahjongSnapshot["result"]>;
   winner: number;
   name: string;
   avatar?: string;
   flowers: boolean;
+  sourceName?: string;
 }) {
   const hk = useMessages() === zhHK;
   const hand = result.revealedHands.find(h => h.seat === winner);
   const method = flowers ? (hk ? "花糊" : "Flower win")
     : result.kind === "selfDraw" ? (hk ? "自摸" : "Self-draw")
-    : result.kind === "robKong" ? (hk ? "搶槓" : "Robbing a kong")
-    : (hk ? "食糊（出銃）" : "Win by discard");
+    : result.kind === "robKong" ? (hk ? `搶槓${sourceName ? `（${sourceName} 被搶槓）` : ""}` : `Robbing a kong${sourceName ? ` (${sourceName})` : ""}`)
+    : (hk ? `食糊（${sourceName ? `${sourceName} ` : ""}出銃）` : `Win by discard${sourceName ? ` (${sourceName} discarded)` : ""}`);
   const fan = hk ? " 番" : " fan";
   const capped = result.intrinsic !== result.fan;
   const points = result.deltas[winner];
   return <article className={styles.scorecard} role="status" data-winner={winner}>
     <div className={styles.scoreHeader}>
       <V2Avatar className={styles.avatar} displayName={name} src={avatar}/>
-      <div><strong title={name}>{name}</strong><span>{method}</span></div>
+      <div><strong title={name}>{name}</strong><span title={method} data-settlement-method>{method}</span></div>
       <b>+{points}{hk ? " 分" : " pts"}</b>
     </div>
     {hand && <div className={styles.winningHand}>
@@ -367,7 +368,8 @@ function Turn({ room, userId, busy, send, autoDraw, previousWall, callouts, puls
           canSkip={game.finalRankingCanSkip} pending={!!busy || pending}
           skip={send && own >= 0 && !spectator ? () => void play({kind:"skipFinalRanking"},Date.now()) : undefined}/>
         : !collecting && result && winner != null
-        ? <SettlementCard result={result} winner={winner} name={seatName(winner)} avatar={winnerAvatar} flowers={!!hand.flowerScore}/>
+        ? <SettlementCard result={result} winner={winner} name={seatName(winner)} avatar={winnerAvatar} flowers={!!hand.flowerScore}
+          sourceName={result.from != null && (result.kind === "discard" || result.kind === "robKong") ? seatName(result.from) : undefined}/>
         : <div className={styles.hub} role="status" hidden={game.wall?.readyAt != null}>
           <span>{stage}</span><strong>{hand.remaining}</strong>
           <span className={styles.turnStatus} title={turnName ? turnName + " · " + status : undefined}>{turnName ? turnName + " · " + status : status}</span>
