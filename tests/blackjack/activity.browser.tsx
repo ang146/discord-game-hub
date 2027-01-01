@@ -279,6 +279,7 @@ async function verify() {
     const checkbox = visibility.parentElement?.parentElement?.querySelector("input");
     click("About score visibility");
     check(getComputedStyle(tooltipFor(visibility)).visibility==="visible" && checkbox?.matches(":checked"), "tap opens tooltip without toggling settings");
+    check(tooltipFor(visibility).getBoundingClientRect().bottom < visibility.getBoundingClientRect().top, "visibility tooltip opens above question mark");
     visibility.blur();
     document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));
     await tick();
@@ -286,6 +287,7 @@ async function verify() {
     shared.focus();
     const bounds=tooltipFor(shared).getBoundingClientRect(), dialog=find('dialog[open]')!.getBoundingClientRect();
     check(bounds.left>=dialog.left && bounds.right<=dialog.right, "tooltip fits dialog");
+    check(bounds.bottom < shared.getBoundingClientRect().top, "shared score tooltip opens above question mark");
     document.body.dataset.check = "passed";
     return;
   }
