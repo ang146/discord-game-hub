@@ -25,6 +25,17 @@ export function eggOrigin(senderUserId: string, room: V2RoomSnapshot<unknown> | 
   return avatarCenter(senderUserId) ?? [width / 2, height];
 }
 
+// Keep the full splat inside the viewport at its largest animated scale.
+export function eggImpactPosition(width: number, height: number, random = Math.random): [number, number] {
+  const halfSplatWidth = Math.min(width * .70, height * .65) * 1.15 / 2;
+  const halfSplatHeight = Math.min(width * .50, height * .45) * 1.15 / 2;
+  const rangeX = Math.max(0, Math.min(width * .20, width / 2 - halfSplatWidth));
+  const rangeY = Math.max(0, Math.min(height * .20, height / 2 - halfSplatHeight));
+  // The sum of two uniform samples favours the centre instead of the edges.
+  return [width / 2 + (random() + random() - 1) * rangeX,
+    height / 2 + (random() + random() - 1) * rangeY];
+}
+
 export function useEggThrows(userId: string, room: V2RoomSnapshot<unknown> | null, ready: boolean, cue: (name: "egg") => void) {
   const [people, setPeople] = useState<LobbyPerson[]>([]);
   const roomId = room?.roomId ?? null;
@@ -39,7 +50,7 @@ export function useEggThrows(userId: string, room: V2RoomSnapshot<unknown> | nul
       if (event.roomId !== roomId) return;
       let target: [number, number] | undefined;
       if (event.targetUserId === userId) {
-        target = [innerWidth / 2, innerHeight / 2];
+        target = eggImpactPosition(innerWidth, innerHeight);
       } else {
         target = center(event.targetUserId);
         if (!target) return;

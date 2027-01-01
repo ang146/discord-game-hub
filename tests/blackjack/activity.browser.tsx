@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { LanguageProvider } from "../../client/src/shared/i18n/Language";
 import { V2PlatformPage } from "../../client/src/platform/V2PlatformPage";
-import { V2_SNAPSHOT_EVENT, V2_SOCKET_EVENTS as events } from "../../shared/platform/v2SocketEvents";
+import { V2_EGG, V2_SNAPSHOT_EVENT, V2_SOCKET_EVENTS as events } from "../../shared/platform/v2SocketEvents";
 import { BLACKJACK_ACTION, type BlackjackGameSnapshot } from "../../shared/games/blackjack/types";
 import { betting, playing, room } from "./tableFixture";
 
@@ -25,6 +25,7 @@ const live = (game: BlackjackGameSnapshot) => ({
 });
 const requests: { event: string; payload: unknown; ack: (data: unknown) => void }[] = [];
 const listeners = new Set<(snapshot: unknown) => void>();
+const eggListeners = new Set<(event: unknown) => void>();
 // Only the offline bundle aliases socket.io-client to this module.
 export function io() {
   return {
@@ -32,8 +33,9 @@ export function io() {
     io: { on() {}, off() {} },
     on(event: string, fn: (value: unknown) => void) {
       if (event === V2_SNAPSHOT_EVENT) listeners.add(fn);
+      if (event === V2_EGG) eggListeners.add(fn);
     },
-    off(_event: string, fn: (value: unknown) => void) { listeners.delete(fn); },
+    off(_event: string, fn: (value: unknown) => void) { listeners.delete(fn); eggListeners.delete(fn); },
     emit(event: string, payload: unknown, ack?: (data: unknown) => void) {
       if (ack) requests.push({ event, payload, ack });
     },
@@ -172,6 +174,40 @@ async function verify() {
   const page = <V2PlatformPage sdk={{ channelId: null } as never} userId="2" displayName="Alex" />;
   flushSync(() => root.render(["#locale-layout", "#side-bet-rules"].includes(location.hash) ? <LanguageProvider>{page}</LanguageProvider> : page));
   const bigTwo = { ...waiting, selectedGame: games[0], seats: room.seats.slice(0,4), members: room.members.slice(0,4) };
+  if (location.hash === "#egg-impact") {
+    await reply(events.SYNC, { games, lobby, room:waiting });
+    check(eggListeners.size===1, "egg event registered");
+    const originalRandom=Math.random;
+    const hit=(value: number) => {
+      Math.random=()=>value;
+      try { eggListeners.forEach(fn=>fn({roomId:waiting.roomId,senderUserId:"1",targetUserId:"2"})); }
+      finally { Math.random=originalRandom; }
+      const eggs=Array.from(document.querySelectorAll<HTMLElement>('body > div[class*="eggTarget"]'));
+      const egg=eggs.at(-1)!;
+      check(egg && getComputedStyle(egg).pointerEvents==="none", "victim gets full-size non-blocking egg");
+      const x=parseFloat(egg.style.left), y=parseFloat(egg.style.top);
+      const splat=getComputedStyle(egg,"::after");
+      const halfW=parseFloat(splat.width)*1.15/2, halfH=parseFloat(splat.height)*1.15/2;
+      check(x>=halfW-.01 && x<=innerWidth-halfW+.01 && y>=halfH-.01 && y<=innerHeight-halfH+.01,"splat remains inside viewport");
+      check(x>=innerWidth*.30-.01 && x<=innerWidth*.70+.01 && y>=innerHeight*.30-.01 && y<=innerHeight*.70+.01,"splat stays near the centre");
+      return [x,y];
+    };
+    const low=hit(.1), high=hit(.9);
+    check(low[0]<innerWidth/2 && low[1]<innerHeight/2 && high[0]>innerWidth/2 && high[1]>innerHeight/2,"each hit has its own position");
+    const avatar=Array.from(document.querySelectorAll<HTMLElement>("[data-avatar]")).find(el=>el.dataset.avatar!=="2" && el.getBoundingClientRect().width && el.getBoundingClientRect().height);
+    // The compact table deliberately hides other players' banners.
+    if (width>=1000) check(avatar && avatar.dataset.avatar,"another avatar is visible on the wide table");
+    eggListeners.forEach(fn=>fn({roomId:waiting.roomId,senderUserId:"2",targetUserId:avatar?.dataset.avatar ?? "1"}));
+    const smallEgg=find('body > div[class*="egg"]:not([class*="eggTarget"])');
+    if (avatar) {
+      const rect=avatar.getBoundingClientRect();
+      check(smallEgg && Math.abs(parseFloat(smallEgg.style.left)-rect.x-rect.width/2)<.01 && Math.abs(parseFloat(smallEgg.style.top)-rect.y-rect.height/2)<.01,"other players still receive avatar-targeted visual");
+    } else {
+      check(!smallEgg,"hidden avatars do not show a misplaced egg");
+    }
+    document.body.dataset.check="passed";
+    return;
+  }
   if (location.hash === "#side-bet-rules") {
     await reply(events.SYNC, { games, lobby, room:waiting });
     const verifyPayouts = (localized: boolean) => {
