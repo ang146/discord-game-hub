@@ -30,13 +30,14 @@ export function parseListRoomsRequest(payload: unknown): ListRoomsRequest {
 
 export function parseCreateRoomRequest(payload: unknown): CreateRoomRequest {
   const request = requireObject(payload);
-  requireExactKeys(request, ["roomId", "roomName"], ["gameId"]);
+  requireExactKeys(request, ["roomId", "roomName"], ["gameId", "configuration"]);
 
   const gameId = optionalNonEmptyString(request, "gameId");
   return {
     roomId: requireNonEmptyString(request, "roomId"),
     roomName: requireNonEmptyString(request, "roomName"),
     ...(gameId === undefined ? {} : { gameId }),
+    ...optionalConfiguration(request),
   };
 }
 
@@ -122,10 +123,11 @@ export function parseChangeSelectedGameRequest(
   payload: unknown,
 ): ChangeSelectedGameRequest {
   const request = requireObject(payload);
-  requireExactKeys(request, ["roomId", "gameId"]);
+  requireExactKeys(request, ["roomId", "gameId"], ["configuration"]);
   return {
     roomId: requireNonEmptyString(request, "roomId"),
     gameId: requireNonEmptyString(request, "gameId"),
+    ...optionalConfiguration(request),
   };
 }
 
@@ -145,6 +147,13 @@ export function parseUpdatePreGameConfigRequest(
     roomId: requireNonEmptyString(request, "roomId"),
     configuration: request.configuration,
   };
+}
+
+function optionalConfiguration(request: Record<string, unknown>): { configuration?: JsonObject } {
+  if (!Object.prototype.hasOwnProperty.call(request, "configuration")) return {};
+  if (!isPlainObject(request.configuration)) throw new TransportPayloadValidationError("configuration must be a JSON-safe object");
+  assertJsonObject(request.configuration);
+  return { configuration: request.configuration };
 }
 
 function requireObject(value: unknown): Record<string, unknown> {

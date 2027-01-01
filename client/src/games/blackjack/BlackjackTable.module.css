@@ -1111,3 +1111,8 @@ button.zoneArea:disabled {opacity:.64;cursor:default;}
   .shell > .controls .chips {padding-block:2px;}
   .shell > .controls .bettingControls {gap:1px;}
 }
+
+/* Waiting room chrome overlays the full canvas; the fixed action slot stays opaque above it. */
+.shell { position:relative; }
+.waitingOverlay { position:absolute; inset:0; z-index:5; pointer-events:none; }
+.shell:has(.waitingOverlay) > .controls { position:relative; z-index:6; background:#112d27; }

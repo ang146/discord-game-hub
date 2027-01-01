@@ -78,7 +78,7 @@ export interface V2SocketClient<View = BigTwoSnapshot> {
   setScoreVisibility(scorePublic: boolean): Promise<{scorePublic: boolean}>;
   resetScore(): Promise<AccountScore>;
   transferHost(roomId: string, newHostUserId: string): Promise<V2RoomSnapshot<View>>;
-  changeSelectedGame(roomId: string, gameId: string): Promise<V2RoomSnapshot<View>>;
+  changeSelectedGame(roomId: string, gameId: string, configuration?: Readonly<Record<string,V2JsonValue>>): Promise<V2RoomSnapshot<View>>;
   updatePreGameConfig(
     roomId: string,
     configuration: Readonly<Record<string, V2JsonValue>>,
@@ -235,11 +235,11 @@ export function createV2SocketClient<View = BigTwoSnapshot>(
         { roomId, newHostUserId },
         "Could not transfer host",
       ),
-    changeSelectedGame: (roomId, gameId) =>
+    changeSelectedGame: (roomId, gameId, configuration) =>
       request(
         socket,
         V2_SOCKET_EVENTS.CHANGE_SELECTED_GAME,
-        { roomId, gameId },
+        { roomId, gameId, ...(configuration === undefined ? {} : { configuration }) },
         "Could not change game",
       ),
     updatePreGameConfig: (roomId, configuration) =>

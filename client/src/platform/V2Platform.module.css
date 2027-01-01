@@ -941,7 +941,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   background: radial-gradient(ellipse, #1e2a38, #101722 83%);
 }
 
-.liveRoom .roomHeading {
+.liveRoom > .roomHeading {
   position: absolute;
   inset: 2.5vh 2vw auto;
   z-index: 4;
@@ -949,13 +949,13 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 }
 
 @media (height < 365px) {
-  .liveRoom .roomHeading:has(.gameHeading[data-mahjong="true"]) { top: 0; }
+  .liveRoom > .roomHeading:has(.gameHeading[data-mahjong="true"]) { top: 0; }
   .gameHeading[data-mahjong="true"] { line-height: 1.1; }
 }
 
-.liveRoom .roomHeaderActions { pointer-events: auto; gap: 0.7vw; }
-.liveRoom .roomHeaderActions .dangerButton,
-.liveRoom .settingsTrigger {
+.liveRoom > .roomHeading .roomHeaderActions { pointer-events: auto; gap: 0.7vw; }
+.liveRoom > .roomHeading .roomHeaderActions .dangerButton,
+.liveRoom > .roomHeading .settingsTrigger {
   font: 600 clamp(11px, 1vw, 17px) "Segoe UI", system-ui, sans-serif;
   background: #222e3c;
   color: #deebff;
@@ -964,11 +964,11 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   padding: 0 1vw;
 }
 
-.liveRoom .dangerButton:hover { background: #6f383d; }
-.liveRoom .settingsTrigger:hover { background: #35485d; }
+.liveRoom > .roomHeading .dangerButton:hover { background: #6f383d; }
+.liveRoom > .roomHeading .settingsTrigger:hover { background: #35485d; }
 .liveRoom .morePanel { background: #182534; }
 
-.liveRoom .roomHeading:has(.blackjackHeading) {
+.liveRoom > .roomHeading:has(.blackjackHeading) {
   inset: 5px max(18px, 2vw) auto;
   align-items: flex-start;
 }
@@ -1029,7 +1029,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   border-radius: 50%;
 }
 @media (max-width: 760px), (max-height: 430px) {
-  .liveRoom .roomHeading:has(.blackjackHeading) { inset: 2px 8px auto; }
+  .liveRoom > .roomHeading:has(.blackjackHeading) { inset: 2px 8px auto; }
   .blackjackHeading { --bj-info-row: 15px; grid-template-rows: 1em var(--bj-info-row) var(--bj-info-row); gap: 1.5px; padding: 1.5px 5px; font-size: 10px; }
   .blackjackRoomControls { gap: 3px; }
   .blackjackHeading button { padding: 0 4px; }
@@ -1037,7 +1037,7 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
   .blackjackRoomControls .rulesButton { padding: 0; }
 }
 @media (max-height: 370px) {
-  .liveRoom .roomHeading:has(.blackjackHeading) { inset: 2px 8px auto; }
+  .liveRoom > .roomHeading:has(.blackjackHeading) { inset: 2px 8px auto; }
   .blackjackHeading { width: 112px; }
 }
 .gameHeading {
@@ -1073,13 +1073,13 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 }
 
 @media (max-aspect-ratio: 1/1) {
-  .liveRoom .roomHeading { top: 1vh; }
+  .liveRoom > .roomHeading { top: 1vh; }
   .gameHeading span { max-width: 28vw; }
 }
 
 @media (max-width: 350px) {
   .liveRoom .gameHeading { display: none; }
-  .liveRoom .roomHeading { justify-content: flex-end; }
+  .liveRoom > .roomHeading { justify-content: flex-end; }
 }
 
 @media (min-width: 1156px) and (min-height: 581px) {
@@ -1589,3 +1589,70 @@ button.emptySeatTile:enabled:is(:hover, :focus-visible) {
 .creditsList li { display:grid; gap:3px; border-top:1px solid #85946f44; padding:8px 0 0; font-size:13px; }
 .creditsList li small { color:#b9ac91; font-size:12px; line-height:1.5; }
 .creditsList a { color:#d6bc79; text-decoration:underline; text-underline-offset:2px; }
+
+/* A shared room creation/edit dialog, with stable dimensions across games. */
+.modal.roomConfigModal[open] { height:min(600px,86vh); display:flex; flex-direction:column; overflow:hidden; }
+.roomConfigModal > header { flex:none; }
+.roomConfigForm { display:flex; flex:1; flex-direction:column; min-height:0; }
+.roomConfigScroll { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#657d63 transparent; scrollbar-gutter:stable; padding:2px 5px 3px 2px; }
+.roomConfigScroll::-webkit-scrollbar { width:6px; }
+.roomConfigScroll::-webkit-scrollbar-track { background:transparent; margin-block:3px; }
+.roomConfigScroll::-webkit-scrollbar-thumb { background:#657d63; border-radius:8px; }
+.roomConfigScroll::-webkit-scrollbar-button { display:none; }
+.roomConfigActions { flex:none; margin-top:12px; }
+.roomConfigName { margin-bottom:16px; }
+.currentGameRow { display:flex; align-items:center; gap:10px; font-size:14px; font-weight:600; margin-bottom:14px; }
+.currentGameRow > span { white-space:nowrap; }
+.currentGameRow button { min-width:150px; display:flex; align-items:center; justify-content:space-between; gap:12px; white-space:nowrap; }
+.currentGameRow button span { opacity:.65; }
+.roomSpecificConfig { border-top:1px solid #85946f44; padding-top:13px; }
+.roomConfigCheck { display:flex; align-items:center; gap:8px; margin:10px 0; font-size:14px; }
+.roomConfigCheck input { accent-color:#8fe1c3; width:16px; height:16px; }
+.roomListHeading { display:flex; align-items:center; gap:9px; }
+.roomListHeading h3 { margin:0; }
+@media(max-width:375px) { .currentGameRow{gap:6px} .currentGameRow button{min-width:0;flex:1} }
+
+/* A rules circle is independent of viewport-scaled rectangular buttons. */
+.roomView [data-shared-room-mode] .rulesButton {
+  --room-rules-size:30px;
+  width:var(--room-rules-size); height:var(--room-rules-size);
+  min-width:var(--room-rules-size); min-height:var(--room-rules-size);
+  max-width:var(--room-rules-size); max-height:var(--room-rules-size);
+  padding:0; flex:none; display:grid; place-items:center; aspect-ratio:1; border-radius:50%; line-height:1;
+}
+.roomView [data-shared-room-mode] .rulesButton span { display:block; line-height:1; font-size:13px; }
+@media(orientation:landscape) and (max-height:580px) {
+  .roomView [data-shared-room-mode] .rulesButton { --room-rules-size:25px; }
+  .roomView [data-shared-room-mode] .rulesButton span { font-size:11px; }
+}
+
+/* Same waiting room layout, over the full-sized Blackjack felt. */
+.blackjackWaitingLayer, .blackjackLiveRightOverlay {
+  position:absolute; inset:0; pointer-events:none;
+  color:#eee6d6; font-family:'DM Mono','Courier New',monospace;
+}
+.blackjackWaitingLayer::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(to bottom,rgba(17,26,18,.95) 0,rgba(17,26,18,.95) var(--shade-setting-y,15vh),rgba(17,26,18,.25) var(--shade-waiting-y,44vh),rgba(17,26,18,.25) 100%);
+}
+.blackjackWaitingLayer > .roomView { position:relative; }
+.blackjackWaitingWorkspace { grid-template:minmax(0,1fr)/minmax(0,1fr)!important; }
+.blackjackWaitingWorkspace > .tableArea { background:transparent; box-shadow:none; border-color:rgba(220,196,151,.13); }
+.blackjackWaitingWorkspace .roomMode { align-self:flex-start; width:max-content; }
+.blackjackWaitingLayer button, .blackjackLiveRightOverlay button { pointer-events:auto; }
+.blackjackLiveRightOverlay { z-index:5; }
+.liveRoom > .roomHeading.blackjackLiveInfo { top:max(18px,2vw); }
+@media (max-width:760px),(max-height:430px) { .liveRoom > .roomHeading.blackjackLiveInfo { top:8px; } }
+.blackjackLiveRightOverlay .dangerButton { background:#392623ec; }
+.blackjackLiveRightOverlay .settingsTrigger { background:#15281fec; }
+.blackjackLiveRightOverlay .dangerButton:hover:not(:disabled) { background:#4c2d29ec; }
+.blackjackLiveRightOverlay .settingsTrigger:hover:not(:disabled) { background:#273a2dec; }
+
+.sectionHeading > [data-create-room] { width:clamp(84px,8vw,116px); flex:none; }
+
+/* Keep the shared header compact enough for the dealer totals at narrow widths. */
+@media(max-width:760px) { .roomView .roomHeaderActions .dangerButton,.roomView .roomHeaderActions .settingsTrigger { padding-inline:8px; } }
+
+/* Waiting now uses the shared header; the live panel no longer reserves an empty settings row. */
+.blackjackLiveInfo .blackjackHeading { grid-template-rows:1.2em var(--bj-info-row); }
+@media(max-width:760px),(max-height:430px) { .blackjackLiveInfo .blackjackHeading { grid-template-rows:1em var(--bj-info-row); } }

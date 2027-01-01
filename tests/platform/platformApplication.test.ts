@@ -1,3 +1,5 @@
+import { blackjackRegistration } from "../../server/src/games/blackjack/runtime/blackjackGame";
+import type { V2GameView } from "../../shared/platform/v2GameView";
 import { createV2Platform } from "../../server/src/platform/attachV2Platform";
 import { BIG_TWO_GAME_DEFINITION, bigTwoRegistration } from "../../server/src/games/big-two/runtime/bigTwoGame";
 import { idleRuntime } from "../fixtures/runtime";
@@ -683,5 +685,41 @@ describe("stable application errors", () => {
 
     expect(caught).toBe(unexpectedError);
     expect(caught).not.toBeInstanceOf(PlatformApplicationError);
+  });
+});
+
+describe("atomic draft room configuration", () => {
+  test("invalid creation leaves no Room or snapshot; valid creation publishes selected settings", () => {
+    const app=new PlatformApplication<V2GameView>([bigTwoRegistration,blackjackRegistration()]);
+    try {
+      const changed=vi.fn(); app.subscribe(changed);
+      expectApplicationError(()=>createRoom(app,{gameId:"blackjack",configuration:{deckCount:3}}),"INVALID_OPERATION");
+      expect(app.listRooms({guildId:"guild-a"}).rooms).toEqual([]);
+      expect(changed).not.toHaveBeenCalled();
+      const room=createRoom(app,{gameId:"blackjack",configuration:{deckCount:4,sideBets:false,insurance:false}});
+      expect(room.selectedGame.gameId).toBe("blackjack");
+      expect(room.preGameConfiguration).toEqual({deckCount:4,sideBets:false,insurance:false});
+      expect(changed).toHaveBeenCalledTimes(1);
+    } finally {app.dispose();}
+  });
+  test("switch validates target game before mutating seats, ready state or configuration",()=>{
+    const app=new PlatformApplication<V2GameView>([bigTwoRegistration,blackjackRegistration()]);
+    try {
+      createRoom(app,{gameId:"blackjack",configuration:{deckCount:8,sideBets:true,insurance:true}});
+      app.joinRoom({guildId:"guild-a",roomId:"room-1",userId:"guest",displayName:"Guest",preference:"AUTO_SEAT"});
+      app.setReady({guildId:"guild-a",roomId:"room-1",userId:"host",ready:true});
+      const target={guildId:"guild-a",roomId:"room-1",userId:"host"};
+      const before=app.getRoom(target), changed=vi.fn();app.subscribe(changed);
+      expectApplicationError(()=>app.changeSelectedGame({...target,userId:"guest",gameId:"big-two",configuration:{botLevel:"easy"}}),"NOT_HOST");
+      expectApplicationError(()=>app.changeSelectedGame({...target,gameId:"big-two",configuration:{botLevel:"invalid"}}),"INVALID_OPERATION");
+      expect(app.getRoom(target)).toEqual(before);
+      expect(changed).not.toHaveBeenCalled();
+      const switched=app.changeSelectedGame({...target,gameId:"big-two",configuration:{botLevel:"easy"}});
+      expect(switched.selectedGame.gameId).toBe("big-two");
+      expect(switched.preGameConfiguration).toEqual({botLevel:"easy"});
+      expect(switched.seats).toHaveLength(4);
+      expect(switched.readyUserIds).toEqual([]);
+      expect(changed).toHaveBeenCalledTimes(1);
+    } finally {app.dispose();}
   });
 });

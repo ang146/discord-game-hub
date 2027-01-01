@@ -22,6 +22,7 @@ export type CreateRoomRequest = Readonly<{
   roomId: string;
   roomName: string;
   gameId?: string;
+  configuration?: JsonObject;
 }>;
 
 export type RoomRequest = Readonly<{
@@ -49,6 +50,7 @@ export type TransferHostRequest = RoomRequest &
 export type ChangeSelectedGameRequest = RoomRequest &
   Readonly<{
     gameId: string;
+    configuration?: JsonObject;
   }>;
 
 export type UpdatePreGameConfigRequest = RoomRequest &

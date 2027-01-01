@@ -47,7 +47,7 @@ test("invalid or blocked storage does not prevent using the Discord language", (
   expect(readPreference("alice")).toBe("auto");
 });
 
-test("the same lobby renders translated controls and leaves an edited room name untouched", () => {
+test("the same lobby renders translated controls without an inline room creation form", () => {
   const render = (t: typeof en) => renderToStaticMarkup(createElement(LocaleContext.Provider,
     { value: { t, preference: "auto", change: vi.fn() } },
     createElement(V2LobbyView, {
@@ -63,7 +63,8 @@ test("the same lobby renders translated controls and leaves an edited room name 
   expect(hk).toContain("房間列表");
   expect(hk).toContain(">設定</button>");
   expect(hk).not.toContain('aria-label="語言"');
-  expect(hk).toContain('value="Ready · Angus"');
+  expect(hk).not.toContain('id="v2-room-name"');
+  expect(hk).toContain("data-create-room");
   expect(hk).not.toContain("Create Room");
   expect(getDefaultV2RoomName("Angus", zhHK)).toBe("Angus 嘅房間");
 });

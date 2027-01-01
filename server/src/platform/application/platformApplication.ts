@@ -28,6 +28,7 @@ export type CreateRoomCommand = Readonly<{
   displayName: string;
   avatarUrl?: string;
   gameId?: string;
+  configuration?: JsonObject;
 }>;
 
 export type JoinRoomCommand = Readonly<{
@@ -51,7 +52,7 @@ export type TransferHostCommand = RoomMemberCommand &
   Readonly<{ newHostUserId: string }>;
 
 export type ChangeSelectedGameCommand = RoomMemberCommand &
-  Readonly<{ gameId: string }>;
+  Readonly<{ gameId: string; configuration?: JsonObject }>;
 
 export type UpdatePreGameConfigCommand = RoomMemberCommand &
   Readonly<{ configuration: JsonObject }>;
@@ -108,7 +109,7 @@ export class PlatformApplication<View = unknown> {
   sync({ guildId, userId }: { guildId: string; userId: string }) {
     const lobby = this.lobbiesByGuildId.get(guildId);
     const room = lobby && this.findMemberRoom(lobby, userId);
-    return { games: [...this.gamesById.values()].map(game => game.definition), lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers, this.scores) : null,
+    return { games: [...this.gamesById.values()].map(game => ({ ...game.definition, ...(game.defaultConfiguration && { defaultConfiguration: cloneJsonObject(game.defaultConfiguration) }) })), lobby: this.listRooms({ guildId }), room: room ? toRoomSnapshot(room, userId, this.sharingUsers, this.scores) : null,
       ...(!room && { accountScore: this.getScore({ userId }) }) };
   }
 
@@ -276,13 +277,19 @@ export class PlatformApplication<View = unknown> {
 
     const registration = this.resolveGame(command.gameId ?? this.defaultGameId);
     const selectedGame = registration.definition;
+    // Validate before creating a Room so a rejected draft cannot leave a half-created Room.
+    const configuration = command.configuration === undefined ? registration.defaultConfiguration : cloneJsonObject(command.configuration);
+    if (command.configuration !== undefined) {
+      const error = registration.configurationError?.(configuration!);
+      if (error) throw new PlatformApplicationError("INVALID_OPERATION", error);
+    }
     const room = lobby.createRoom({
       roomId: command.roomId,
       name: command.roomName,
       creator: toMemberIdentity(command),
       selectedGame,
     });
-    if (registration.defaultConfiguration) room.updatePreGameConfiguration(command.userId, cloneJsonObject(registration.defaultConfiguration));
+    if (configuration) room.updatePreGameConfiguration(command.userId, cloneJsonObject(configuration));
     return this.changed(command.guildId, room, command.userId);
   }
 
@@ -420,8 +427,16 @@ export class PlatformApplication<View = unknown> {
     this.requireHost(room, command.userId);
     if (room.activeGame) throw new PlatformApplicationError("INVALID_OPERATION", "Game in progress");
     const registration = this.resolveGame(command.gameId);
-    room.selectGame(command.userId, registration.definition);
-    if (registration.defaultConfiguration) room.updatePreGameConfiguration(command.userId, cloneJsonObject(registration.defaultConfiguration));
+    // Validate the selected game's configuration before mutating seats, readiness or game choice.
+    const configuration = command.configuration === undefined ? registration.defaultConfiguration : cloneJsonObject(command.configuration);
+    if (command.configuration !== undefined) {
+      const error = registration.configurationError?.(configuration!);
+      if (error) throw new PlatformApplicationError("INVALID_OPERATION", error);
+    }
+    if (command.configuration === undefined || room.selectedGame.gameId !== command.gameId) {
+      room.selectGame(command.userId, registration.definition);
+    }
+    if (configuration) room.updatePreGameConfiguration(command.userId, cloneJsonObject(configuration));
     return this.changed(command.guildId, room, command.userId);
   }
 

@@ -154,6 +154,7 @@ export function registerV2SocketHandlers(
         roomId: request.roomId,
         roomName: request.roomName,
         ...(request.gameId === undefined ? {} : { gameId: request.gameId }),
+        ...(request.configuration === undefined ? {} : { configuration: request.configuration }),
       }),
   );
 
@@ -268,6 +269,7 @@ export function registerV2SocketHandlers(
         userId: context.userId,
         roomId: request.roomId,
         gameId: request.gameId,
+        ...(request.configuration === undefined ? {} : { configuration: request.configuration }),
       }),
   );
 

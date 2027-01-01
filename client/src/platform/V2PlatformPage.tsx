@@ -11,6 +11,7 @@ import { useV2Platform } from "./useV2Platform";
 import { EggTargets, useEggThrows } from "./eggThrows";
 import { V2LobbyView } from "./V2LobbyView";
 import { V2RoomView } from "./V2RoomView";
+import type { RoomConfiguration } from "./RoomSettingsDialog";
 import type { OrientationClient } from "../games/big-two/bigTwoOrientation";
 import type { VoiceSource } from "./useVoiceState";
 import { getDefaultV2RoomName } from "./platformState";
@@ -49,18 +50,11 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
   const eggTargets = useEggThrows(userId, platform.room, ready, player.cue);
   useEffect(() => () => player.stopEffects(), [player, ready, platform.room?.roomId]);
   const t = useMessages();
-  const [draft, setRoomName] = useState<string>();
-  const [gameId,setGameId] = useState("big-two");
-  const roomName = draft ?? getDefaultV2RoomName(displayName, t);
-
-  function createRoom() {
-    const trimmedName = roomName.trim();
-    if (!trimmedName) return;
-    void platform.createRoom({
-      roomId: crypto.randomUUID(),
-      roomName: trimmedName,
-      gameId,
-    });
+  const roomName = getDefaultV2RoomName(displayName,t);
+  function createRoom(name:string,gameId:string,configuration:RoomConfiguration) {
+    const trimmedName=name.trim();
+    if(!trimmedName)return false;
+    return platform.createRoom({roomId:crypto.randomUUID(),roomName:trimmedName,gameId,configuration});
   }
 
   const room = platform.room;
@@ -106,15 +100,13 @@ export function V2PlatformPage({ userId, displayName, sdk, openExternalLink }: P
             ) : (
               <V2LobbyView
                 games={platform.games}
-                gameId={gameId}
-                onGameChange={setGameId}
+                gameId="big-two"
                 people={eggTargets.people}
                 lobby={platform.lobby}
                 connectionState={platform.connectionState}
                 hasError={platform.errorMessage !== null}
                 isBusy={platform.isBusy}
                 roomName={roomName}
-                onRoomNameChange={setRoomName}
                 onCreateRoom={createRoom}
                 onResetSpectatorSharing={platform.resetSpectatorSharing}
                 accountScore={platform.accountScore}
